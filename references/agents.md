@@ -367,7 +367,7 @@ subagent **看不到对话历史** —— 委派消息是它唯一的输入。�
 ```
 票目录: <python3 $IDEV/scripts/lib/doc_home.py --repo <仓根> --feature <f> --key task 的输出>
 仓根: <绝对路径>
-feature / stage / risk_tier: <来自 deliver.yaml>
+feature / stage / risk_tier: <来自 deliver.yaml；无票配方(needs_ticket: false)没有 deliver.yaml，stage 打 `-`，brief-complete 机检豁免该项——导体无处可补，不造一个假 stage>
 本步: <step.id>  kind=<kind>  label=<label>  with=<with>
 attempt: <第几次;>1 时必须附 prior_failure>
 必读: <该 kind 的落点页绝对路径>

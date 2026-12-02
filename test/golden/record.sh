@@ -428,6 +428,35 @@ YAML
 record delegation-checks-fail "$OUT" "a record that lands (exit 1) with a brief the conductor owes" -- \
   D write --feature "$FEATURE" --file "$WORK/rec-checks-fail.yaml"
 
+# A ticketless recipe (needs_ticket: false) builds no deliver.yaml, so the
+# brief's stage is "" by contract — brief-complete waives it (proposal
+# 20261202-brief-stage-ticketless). The scratch repo for this suite starts
+# with a deliver.yaml, so this scenario uses its own checkout.
+TL="$WORK/ticketless"
+mkdir -p "$TL/.git" "$TL/.idev/task/${FEATURE}/workflow"
+cat > "$TL/recipe-ticketless.yaml" <<YAML
+schema_version: 1
+id: code-review
+needs_ticket: false
+summary: no ticket
+steps:
+  - id: report
+    kind: review.report
+YAML
+printf 'schema_version: 1\nworkflow_id: x\nrecipe: %s\nfeature: %s\nstatus: running\nsteps: []\n' \
+  "$TL/recipe-ticketless.yaml" "$FEATURE" > "$TL/.idev/task/${FEATURE}/workflow/run.yaml"
+cat > "$TL/rec-ticketless.yaml" <<YAML
+step: report
+kind: review.report
+agent: idev-reviewer
+attempt: 1
+report:
+  raw: |
+    STATUS: PASS
+YAML
+record delegation-brief-ticketless "$OUT" "a ticketless recipe waives the missing stage in brief-complete" -- \
+  python3 "${IDEV}/scripts/delegation.py" --repo "$TL" write --feature "$FEATURE" --file "$TL/rec-ticketless.yaml"
+
 # --- check-feature: all six stages on one example ticket --------------------
 # The skill's own example fixtures assemble into a ticket that passes every
 # stage — the same set selfcheck.sh drives, but recorded once so the Go port

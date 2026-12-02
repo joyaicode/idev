@@ -60,6 +60,7 @@ import kind_agents  # noqa: E402
 import record_paths  # noqa: E402
 import safeyaml  # noqa: E402
 import textwidth as tw  # noqa: E402
+import ticketless  # noqa: E402
 import yaml_representers  # noqa: E402
 
 sys.path.insert(0, str(kind_agents.kernel_root() / "scripts" / "lib"))
@@ -991,6 +992,14 @@ def run_checks(record: dict, repo: Path | None) -> dict[str, str]:
     # 3 brief-complete: this one points at the conductor, not the agent.
     brief = record.get("brief") or {}
     required = list(BRIEF_REQUIRED)
+    # A ticketless recipe (needs_ticket: false) builds no deliver.yaml, so
+    # compose_brief's stage is "" by contract and there is nothing the
+    # conductor could add. The same waiver verify-plan already uses
+    # (skips_baseline) applies: no stage to demand, no FAIL to send back.
+    if str(brief.get("stage", "")).strip() == "" and ticketless.skips_baseline(
+        home(str(record.get("feature", "")), repo)
+    ):
+        required.remove("stage")
     # ops.classify on a feature defect must confirm the artifact matches the
     # source (artifact-verified). An agent that was never told which artifact
     # is running can only come back BLOCKED — so the brief has to carry it,
