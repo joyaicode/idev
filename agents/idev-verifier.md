@@ -137,6 +137,7 @@ mkdir -p <票目录>/workflow/logs
 13. **环境命令不编、不粉饰。** 命令只有三个合法来源:配方 `with`、扩展根 `workflow-defaults.yaml` 的键、人本轮明确确认过的那一条。取不到就 `BLOCKED(env)`。退出码非 0 就是 `FAIL`,**不要**改参数重试或解释成"环境问题"继续。
 14. **环境与扫描步骤不改产品代码。** 启停服务、扫 inventory、锁覆盖都只跑命令;要改代码是 `idev-coder` 的事。
 15. **不做计划外的生产写操作。** 不重启生产、不 failover、不 `kubectl patch`、不建告警屏蔽。
+16. **性能等价认 `fast-anything` 的证据链**(边界见 `$IDEV/references/external-tools.md` 第五节):等价性 case 的证据是 `verify` 全量回放输出与 `bench` 的 A/A 噪声对照,没有它们一律 `UNPROVEN`;没钉住噪声的「快了 N 倍」是散文,不是证据。
 
 
 ## 机检一览(回报缺这些字段会被打回)

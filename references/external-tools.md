@@ -1,6 +1,6 @@
-# 外部工具的边界:Langfuse / promptfoo / skill-up / DSPy
+# 外部工具的边界:Langfuse / promptfoo / skill-up / DSPy / fast-anything
 
-这四样都有用,但**它们的默认用法里有一部分与内核规约正面冲突**。这页写清各自接到哪一步、
+这几样都有用,但**它们的默认用法里有一部分与内核规约正面冲突**。这页写清各自接到哪一步、
 为什么停在那里。
 
 内核的四处明文禁令(不是建议):
@@ -122,6 +122,38 @@ python3 scripts/skill-up-eval.py --force                 # 忽略戳,再跑一�
 
 报告写在 `state/skill-up/latest`,不进 `check-feature`,不进 promote,不改
 SKILL。它回答「改了 skill 正文之后,这几条路由原词还在不在」,不回答「回答得好不好」。
+
+---
+
+## 五、fast-anything —— 只测量与等价验证,不做移植决策
+
+[fast-anything](https://github.com/el4cteo/fast-anything) 剖析热点、录制真实调用、
+验证 Rust 移植与原实现等价、可逆切入。它给 arch 的 A6 容量问、code 的回归对照、
+test 的等价性证据一个**测量入口**——「应该更快」从此有数。命令面:
+
+```bash
+fast-anything scan -- <代表性工作负载命令>   # 纯测量,零风险
+fast-anything port <id>                       # 录制调用,生成移植任务
+fast-anything verify <id>                     # 全量回放比对,不过不启用
+fast-anything bench                           # A/A 噪声对照
+fast-anything disable <id>                   # 可逆回退
+```
+
+接到哪一步,为什么停在那里:
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| `scan` / `bench` / `report` | **接** | 纯测量,产物是事实(热点表、耗时对照、PR 卡片),进回报 EVIDENCE。热点占比 <2% 不做,对齐 canon T9 上界判据 |
+| `verify` 的回放比对 | **接** | 等价性证据,是 evidence.md「用例证明」的性能版;A/A 噪声对照正是 F2「先钉测量噪声再谈提升」 |
+| `enable`(切入生产代码) | **只做数据,要点名** | 不可逆动作,同 promote/回退的 hard hold 语义。verify 全绿也只是「没撞已知硬错」,不是行为不变的证明 |
+| agent 写的 Rust 移植 | **接,但不法外** | 移植代码照进 `arch.yaml` `include: true` 写集、走 reviewer 五轴、ub_quality 基线照跑 |
+| MCP server / Claude Code 插件 | **不装** | CLI 等价;插件假设自己主控流程,与导体层冲突 |
+| 自动常驻 | **不** | 性能票点名才启用;缺 CLI 是 `UNPROVEN`,不是 FAIL(与 ub-quality 同形态) |
+
+它的三条禁止原样有效:**不改原函数、不改录制文件、verify 不过不 enable**。
+敏感负载用脱敏数据录制(`.fast/` 录制目录纳入 git.sensitive_shield 的语义面)。
+
+首张 Java 票先只放开 `scan`——port/enable 等实测过再放。
 
 ---
 

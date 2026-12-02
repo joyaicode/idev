@@ -357,7 +357,24 @@ python3 scripts/hypothesis.py check --feature <f>      # 可机检,见下
 
 **`disproven` 不删,留着。** 排除过的路径是证据链的一部分,也是下次不重走弯路的依据。
 
-## 五、这三板斧怎么联动
+## 五、性能票:先测量,再移植,可回退
+
+票面写明性能目标(SLI/耗时/吞吐)时,`fast-anything` 是 arch/code/test 三阶段共用的
+测量入口(边界见 [external-tools.md](external-tools.md) 第五节)。链路:
+
+```
+arch   A6 容量问 → scan <代表性工作负载>     ← 热点表是事实,不是「应该更快」
+                    ↓ 热点占比 <2% 不做(T9 上界判据)
+code   port <id> → 写 Rust 移植               ← 进 include 写集,走 reviewer 五轴
+test   verify <id> 全量回放 + bench A/A 对照  ← 等价性证据进 EVIDENCE;噪声没钉住不谈提升
+       enable —— 要点名(hard hold)          ← disable 可逆是唯一放行前提
+```
+
+要点:scan 的负载必须是**代表性工作负载**,测试套件不算;`bench` 变慢是否 FAIL 由票的
+verify/plan.yaml 声明,不进 check-feature 默认表(不新增门禁);缺 CLI 打 `UNPROVEN`,
+不挡交付。热点表、耗时对照、verify 回放结果都落票目录进 EVIDENCE。
+
+## 六、这三板斧怎么联动
 
 ```
 S4 根因 ──假设台账──┐
@@ -376,7 +393,7 @@ S6 现象 ────────────┘         ↓
 
 三个脚本的产物都落**票目录**,跟着票走,不进 `.scratch/`,`execution-clean` 不碰票目录。
 
-## 六、不要
+## 七、不要
 
 - 把 codegraph 的候选当成"已验证的影响面"(它是提名,不是证据)
 - `--depth` 开到 2 以上凑候选数(`one-hop-only` 会记 HARD)
@@ -384,3 +401,5 @@ S6 现象 ────────────┘         ↓
 - 假设台账里只留证成的,删掉证否的
 - 把这三样做成分数或门禁(它们是**可判定的停止条件**,不是评分)
 - 跳过 §0 三项交代直接写代码,事后补填
+- 性能票上不跑 `bench` 的 A/A 对照就报「快了 N 倍」(没钉住噪声的提升数字是散文,不是证据)
+- verify 没全绿就 `enable`,或把 `.fast/` 录制文件当可改的 fixture

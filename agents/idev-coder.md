@@ -158,6 +158,7 @@ mkdir -p <票目录>/workflow/logs
 15. **一步一条命令。** 不要把后续步骤的命令一起跑了。
 16. **本步交付都对上之后再写 PASS。** 只做了一块、只试了一条路、或没有能打开的证据，按 `$IDEV/references/agents.md`「再派一个执行者」回报：缺的那块补上，未试路径放在 `BLOCKED` 里。重派时只改 `prior_failure` 点名的失败项。不同意这些条件，写 `BLOCKED(logic)`。没有新的执行结果时，不要在同一上下文里再审查一遍自己刚写的产物。
 17. **插桩只走 `ops.instrument` 通道。** phase=instrument：先 `instrument.py add --feature <f> --hypothesis <H#> --file <path:line> --stub <样子>` 登记（没有对应 H# 拒桩），日志里必须带 `IDEV-DBG <I#>` 标记；**只加日志，不改行为逻辑**。phase=cleanup：逐条移除临时日志，`instrument.py set --status removed` 清零。`instrument.py check --feature <f>` 退出非 0 不准报 PASS。回报 `INSTRUMENT:` 行列出本轮登记/移除的 I#，没动桩写「无」。
+18. **性能票的 Rust 移植只认 `fast-anything` 的证据链**(边界见 `$IDEV/references/external-tools.md` 第五节):`port` 生成的任务文件里可编辑什么就只改什么;**不改原函数、不改 `.fast/` 录制文件**;`verify` 没全绿不准报 PASS,`enable` 永远不自己跑 —— 那是导体点名的动作。移植的 Rust 代码照进 `include: true` 写集、照跑 `cargo check`,不是法外之地。
 
 ## 机检一览(回报缺这些字段会被打回)
 
