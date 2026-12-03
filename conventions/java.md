@@ -73,5 +73,19 @@ YAGNI：单实现先写具体类型，不滥抽 `IXxx`。新能力：公开接�
 
 1. `bash ~/.cursor/skills/idev/scripts/coding-scan.sh <repo>`。先看 `java hygiene` 的 blocking（钻石 `<>`、`Collections.<T>empty*()`、`valueOf`、compiler=8 的 `List.of`、`src/main` 里从未使用的简单 getter、模块已有 Lombok 时仍手写的 `return field`、`Collections.sort` → `List.sort`、`Comparator.comparing`、循环里的 `Thread.sleep`、40 行内相同的日志句子。`Collectors.<T>toList()` 只作 note）。再看 `problems`：插件的 `convention` 不是 0，或写着 `UNPROVEN`，就不算做完。单模块可再跑 `bash ~/.cursor/skills/idev/scripts/problems-scan.sh <repo> <模块目录>`。
 2. 按该仓 compiler 打开对应的 `code-review-skill` Java 指南。compiler=8 打开 `java8.md`。
-3. 五轴：`code-review-and-quality`；安全敏感再开 `security-and-hardening` 与 plinth `124-java-secure-coding`
+3. 五轴：`code-review-and-quality`；安全敏感再开 `security-and-hardening` 与 plinth `124-java-secure-coding`；**本轮改动触及共享可变状态、线程池、锁或异步路径时**，栈指南行写 `java8+并发` 并按下面「并发栈指南」过
 4. 命中回写 `review.md` 的 `P#`/`C#`，不要只留外挂严重度标签
+
+## 并发栈指南
+
+触及共享可变状态、锁、线程池或异步路径的改动，按这五条过；判据翻译既有编号，不造新号：
+
+| 查什么 | 判据 | 不要 |
+|---|---|---|
+| 锁的粒度与持有时间 | 持锁段内只做不变量保护，I/O 与长计算移出锁外（**C19** 同层成对的延伸） | 方法级 `synchronized` 锁 this——锁对象应是私有终对象，或改 `java.util.concurrent`（插件按此形状报 blocking） |
+| 共享可变状态的可见性 | 跨线程发布的字段写明可见性手段（`volatile` / `Atomic` / final 安全发布），说不出手段就不共享（**T10**） | 「加了锁就都安全」——锁保护写、不保护发布 |
+| 不可变优先 | 能用不可变对象/局部变量的不用共享可变；`ConcurrentHashMap` 里塞可变对象不解决任何问题（**T14** 可变性默认纯值） | 用并发容器装可变状态冒充线程安全 |
+| 线程池容量与拒绝策略 | 池的容量、队列上限、拒绝策略写得出依据；`Executors.newFixedThreadPool` 的无界队列要点名为什么可接受 | `src/main` 里裸 `new Thread(` 起一次性线程（插件按此形状报 blocking）——用共享池或虚拟线程，并写关闭路径 |
+| ThreadLocal 与生命周期 | `ThreadLocal` 在请求/任务边界显式 `remove()`，覆盖异常与提前返回路径（**C19** 释放覆盖所有路径） | 依赖线程死亡兜底清理；池化线程不死，值会串请求 |
+
+五条都过写 `并发: 过`；命中写 `I*`，编号引上表。纯单线程代码（无共享无池无异步）写 `并发: 未触及`。

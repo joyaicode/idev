@@ -2113,6 +2113,8 @@ run_test test_step_land.py \
   || fail "workflow.py step / land no longer carry a delegated step from brief to record (python3 scripts/test_step_land.py)"
 run_test test_brief_ticketless.py \
   || fail "brief-complete stopped waiving stage on a ticketless recipe, or started waiving it on a ticketed one (python3 scripts/test_brief_ticketless.py)"
+run_test test_java_concurrency_shapes.py \
+  || fail "a concurrency shape detector fired on a test or a masked line, or stopped seeing method-level synchronized (python3 scripts/test_java_concurrency_shapes.py)"
 python3 "${KERNEL}/scripts/test_browser_program.py" >/dev/null 2>&1 \
   || fail "a browser program ran twice, or a click return counted as done (python3 scripts/test_browser_program.py)"
 python3 "${KERNEL}/scripts/test_ui_spec.py" >/dev/null 2>&1 \

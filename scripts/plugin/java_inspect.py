@@ -208,6 +208,40 @@ def arm_hits(text: str, rel: str) -> list[tuple[str, int, str]]:
     return hits
 
 
+# Concurrency shapes (java.md 并发栈指南): both scoped to src/main — a test
+# spinning a helper thread is legal, so tests stay out. Line-anchored (?m) so
+# a method signature on its own line is the shape; block synchronized inside
+# a method body does not start a line and stays out.
+_SYNC_METHOD = re.compile(
+    r"(?m)^[^\S\n]*(?:(?:public|protected|private|static|final|abstract|native|default|strictfp)\s+)+"
+    r"synchronized\s+[\w$<>\[\],.]+\s+(?P<name>[A-Za-z_$]\w*)\s*\("
+)
+_BARE_THREAD = re.compile(r"\bnew\s+Thread\s*\(")
+
+
+def concurrency_hits(text: str, rel: str) -> list[tuple[str, int, str]]:
+    """Two shapes from java.md's 并发栈指南, only in src/main paths."""
+    if "/src/test/" in rel or rel.startswith("src/test/") or rel.endswith("Test.java"):
+        return []
+    comments, strings = _spans(text)
+    hits = []
+    for match in _SYNC_METHOD.finditer(text):
+        if _inside(comments, match.start()) or _inside(strings, match.start()):
+            continue
+        hits.append((
+            rel, _line(text, match.start("name")),
+            "方法级 synchronized 锁 this——改锁私有终对象或用 java.util.concurrent",
+        ))
+    for match in _BARE_THREAD.finditer(text):
+        if _inside(comments, match.start()) or _inside(strings, match.start()):
+            continue
+        hits.append((
+            rel, _line(text, match.start()),
+            "src/main 裸 new Thread——用共享线程池或虚拟线程,并写关闭路径",
+        ))
+    return hits
+
+
 def _param_names(params: str) -> list[str]:
     names = []
     for part in _split_top(params):
@@ -350,7 +384,7 @@ def threshold_hits(text: str, rel: str) -> list[tuple[str, int, str]]:
 
 
 def inspect_text(text: str, rel: str) -> list[tuple[str, int, str]]:
-    return arm_hits(text, rel) + method_hits(text, rel) + canon_hits(text, rel) + threshold_hits(text, rel)
+    return arm_hits(text, rel) + method_hits(text, rel) + canon_hits(text, rel) + threshold_hits(text, rel) + concurrency_hits(text, rel)
 
 
 def inspect_repo(repo: Path, module: str = "") -> tuple[list[tuple[str, int, str]], str]:

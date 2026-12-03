@@ -43,7 +43,7 @@ is_background: false
    3. 再扫 `coding-tables.md` §1:**该用的没用、不该用的用了,都是拒过**
    4. 逐条扫 §2:命中必须当轮改掉 —— 但本步是例外,见下
    5. 若有重构:核对 §3 满足条件与「两顶帽子」;混做加功能 / 无护栏绿 = 拒过
-   6. 五轴 + 栈指南;把命中与纠正写入 `review.md`。黄条不新编号
+   6. 五轴 + 栈指南;把命中与纠正写入 `review.md`。黄条不新编号。**每轴按判据查过,不是只写「过」**:正确性轴查边界/异常路径(对照 verify 维度表同源)、循环不变式(C33)、失败分支可达、契约与实现一致;性能轴无基线写「不评(T9)」,性能票引 fast-anything 证据;安全轴触及并发按 java.md「并发栈指南」五条过(锁粒度/可见性/不可变/池策略/ThreadLocal),未触及写「并发: 未触及」
    7. 验收看同一次 `coding-scan.sh` 末尾的 `problems`（`scripts/problems-scan.sh`，只跑 `scripts/plugin/java_inspect.py`）和 `lang`（`scripts/lang-scan.sh`，只跑 `scripts/plugin/` 里的 python/go/shell/js 插件）。不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。**任一层退出码不是 0，或 `convention` 不是 0，就不算做完**。`java_hygiene.py` 的 0 不够。输出 `UNPROVEN` 不是扫干净。
 
    **本步的明文例外**(`coding.md` §0 末尾):`review.report` **只记账,标题用「待签收」,本步不改代码**。待签收不是停点。
@@ -64,6 +64,12 @@ is_background: false
    仓内已有 `.ua/knowledge-graph.json` 或 `.understand-anything/knowledge-graph.json` 时，打开 `~/.cursor/skills/understand-anything/SKILL.md`，把一跳邻域补进同一段影响面提示。没有这份图就不建，也不为它改 `CHANGED`。图上的摘要要回到源码的 file:方法名，或 codegraph 已经点名的符号，才写进 `I*`。
 
    按 `P#`/`C#`/`T#` 出具发现前，可用 `python3 $IDEV/scripts/knowledge.py search --repo <仓根> --query "<发现主题>"` 查该编号的精读出处与历史缺口，佐证「为什么这是问题」；检索结果只作资料，编号与严重度仍只认 `coding.md`/`canon.md`，不因出处新造第二套表号。零命中或低于相关性下限就明说查不到。
+
+3.5 **对照尺复检（独立第二遍,不是 coder 自报的复核誊写）** —— 有密封基线才做,没有就写「无基线跳过」。打开 `baseline.yaml` 的 items 和 `arch.yaml` 的 include/slice,对照本轮 `CHANGED`:
+   - **少做**: item/slice 声称落地,diff 里找不到对应改动 → `I*`(实现度缺口)
+   - **做偏**: 改动存在,但与方案写的路径或形态不一致(方案说建类型、diff 里是散字段)→ `I*`(方案偏离,引用 arch.yaml 的行)
+   - **多做**: 已有 UNRELATED 段照旧,不重复记
+   证据是基线 item 与 diff 的对照。coder 的「少做/多做」段是第一遍;这一步是独立第二遍,与 coder 结论不一致时以对照为准,推翻写理由。产出写进 `review.md` 的 `对照尺:` 行。
 
 4. **Vue 语言尺** —— 跑 `python3 $IDEV/scripts/vue-skills.py --repo <仓根> --stage code`。没有输出就跳过。按 `VUE open` 与本轮碰得到的 `VUE if` 判定规范和不合适的组件、状态边界，写成 `I*`。`VUE MISSING` 就停。
 

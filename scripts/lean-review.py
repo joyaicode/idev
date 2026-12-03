@@ -96,8 +96,8 @@ LENSES = {
             "grill",
         ),
         "code": (
-            "异常处理与降级、无依据代码、只有 get/set 的哑对象、关键路径质量",
-            ("conventions/coding.md 文首底线与 §0/§2", "conventions/coding-tables.md §2", "conventions/canon.md §6 F1–F7"),
+            "异常处理与降级、无依据代码、只有 get/set 的哑对象、关键路径质量、对照尺复检（少做/做偏/需求实现度，reviewer 3.5 步）",
+            ("conventions/coding.md 文首底线与 §0/§2", "conventions/coding-tables.md §2", "conventions/canon.md §6 F1–F7", "deliver/references/review.example.md 对照尺行"),
             "review-md",
         ),
         "ops": (
