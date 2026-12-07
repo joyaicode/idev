@@ -2184,6 +2184,10 @@ must_fail serial-reads.jsonl 'serial_reads=8 rounds=8'
 must_fail claude-shape.jsonl 'long_block=120000'
 must_fail claude-shape.jsonl 'serial_reads=9'
 must_fail claude-shape.jsonl 'streak=10 segment=1'
+# A long sleep in the foreground waits for a background task twice: the
+# harness wakes this session when the task ends.
+must_fail sleep-poll.jsonl 'sleep_poll=300'
+python3 "$TB" "${FIX}/sleep-bg.jsonl" >/dev/null || fail "a sleep started in the background must pass"
 python3 "$TB" "${FIX}/green.jsonl" >/dev/null || fail "green turn budget must pass"
 python3 "$TB" "${FIX}/spoken-block.jsonl" >/dev/null || fail "a long command that already spoke must pass"
 python3 "$TB" "${FIX}/suite-bg.jsonl" >/dev/null || fail "a suite started in the background must pass"

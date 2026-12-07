@@ -70,16 +70,16 @@ S8 每步按 `workflow.py next` 打出的 `DELEGATE` 行派活（`DELEGATE none`
 
 聊天回合先让人看见一句，再去做会堵住的事。一条助手消息是一个回合，里面有几次只读都算一个。
 
-1. `block_until_ms` 大于 30000 的命令发出之前，先写一句：命令、预算、在等什么。`scripts/selfcheck.sh`、`test/golden/record.sh`、`test/gate-channel.sh`、`test/lease-channel.sh` 同样先写这一句，再放后台，结束再报。
+1. `block_until_ms` 大于 30000 的命令发出之前，先写一句：命令、预算、在等什么。`scripts/selfcheck.sh`、`test/golden/record.sh`、`test/gate-channel.sh`、`test/lease-channel.sh` 同样先写这一句，再放后台，结束再报。后台任务不再用前台 `sleep` 等它：宿主会在任务结束时唤醒本会话。
 2. 连续 8 个只有工具、没有正文的回合之后，先写一句现状再继续。
 3. 不用 `claude -p` 或 `agent -p` 做存活探测。存活是一次不调用工具的一行回复。`scripts/healthcheck.sh` 和 `scripts/agent-smoke.sh` 是全量检查，与下面四条套件一样先说一句再放后台。
 4. 结构问题先跑 `scripts/codegraph-sync.sh`，再一次 `codegraph_context`。查不到就停并写明查不到。时刻和 `reason` 只认 [boost.md](references/boost.md)「索引何时更新」。代码有没有变动由脚本判定，没变就跳过。
 5. **彼此无依赖的只读调用并进一条消息。** 一轮一个只读、连着走十几轮，是人真正在等的那种慢。要看上一条结果才能决定下一条读什么，或者中间有写操作，不在此列 —— 那是有依赖，分开是对的。
 
 `scripts/turn-budget.py` 对一份转录判这些事（`serial_reads` 的判法、`--min-reads` / `--min-ratio`、
-哪些长命令名单也判：[agent-accuracy.md](agent-accuracy.md)「批量仍不是门禁」）：第一句之前的
+哪些长命令名单也判：[agent-accuracy.md](references/agent-accuracy.md)「批量仍不是门禁」）：第一句之前的
 无正文回合、连续无正文回合、`block_until_ms` 大于 30000 且前后两条都没有正文、`claude -p` /
-`agent -p` 探测。判不准是不是只读就不算只读 —— 漏报比误报便宜。**不给路径就读本会话自己的转录**
+`agent -p` 探测、前台 `sleep` 60 秒及以上。判不准是不是只读就不算只读 —— 漏报比误报便宜。**不给路径就读本会话自己的转录**
 （`scripts/lib/session_transcript.py` 定位；没有转录不算失败）。
 
 ```bash
@@ -175,4 +175,4 @@ S1 新票→deliver `req-review`（必开 `docs/SKILL.md` 与 grilling）· S2 �
 
 ## 链接
 
-先读 [使用说明](references/guide.md) · 新票 vs 小改 [s1-vs-s8](references/s1-vs-s8-playbook.md) · HITL [hitl-risk-tiers](references/hitl-risk-tiers.md) · 全图 [lifecycle](references/lifecycle.md) · 自进化 [self-evolution](references/self-evolution.md) · aisel 对照 [aisel-mapping](references/aisel-mapping.md) · spec-kit 对照 [spec-kit-mapping](references/spec-kit-mapping.md) · 自检 `scripts/syntax-check.sh` → `scripts/agents-check.py` → `scripts/agent-smoke.sh` → `scripts/healthcheck.sh`（含 late-lifecycle / second-product smoke）· 周审计 `scripts/audit-traces.sh 50`
+先读 [使用说明](references/guide.md) · 新票 vs 小改 [s1-vs-s8](references/s1-vs-s8-playbook.md) · HITL [hitl-risk-tiers](references/hitl-risk-tiers.md) · 全图 [lifecycle](references/lifecycle.md)（内含 aisel 与 spec-kit 对照）· 自进化 [self-evolution](references/self-evolution.md) · 自检 `scripts/syntax-check.sh` → `scripts/agents-check.py` → `scripts/agent-smoke.sh` → `scripts/healthcheck.sh`（含 late-lifecycle / second-product smoke）· 周审计 `scripts/audit-traces.sh 50`

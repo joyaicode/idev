@@ -190,6 +190,21 @@ class CountsPerRun(unittest.TestCase):
                        ("report-2.yaml", _record("report", 2, kind="review.report"))),
             ["first", "unscoped"])
 
+    def test_a_sibling_shard_is_not_a_retry(self) -> None:
+        # joypaas code-review read 8 shards of one report step as 7 retries;
+        # they were 8 first tries. The shard is part of the key.
+        self.assertEqual(
+            self.kinds(("R1/report-joypaas-server-1.yaml", _record("report", 1, kind="review.report", shard="joypaas-server")),
+                       ("R1/report-joypaas-manager-2.yaml", _record("report", 2, kind="review.report", shard="joypaas-manager")),
+                       ("R1/report-root-3.yaml", _record("report", 3, kind="review.report", shard="root"))),
+            ["first", "first", "first"])
+
+    def test_a_retry_inside_one_shard_still_counts(self) -> None:
+        self.assertEqual(
+            self.kinds(("R1/report-joypaas-server-1.yaml", _record("report", 1, kind="review.report", shard="joypaas-server")),
+                       ("R1/report-joypaas-server-4.yaml", _record("report", 4, kind="review.report", shard="joypaas-server"))),
+            ["first", "retry"])
+
 
 class EvalCounts(unittest.TestCase):
     def setUp(self) -> None:

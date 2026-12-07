@@ -1305,6 +1305,25 @@ def handoff_line(text: str, rounds: int, ctx: int) -> str:
     )
 
 
+# A session whose context passes this gets a line on every append. Measured
+# 2026-12-07 across thirty sessions: the median step went from 7.0s under 50k
+# tokens to 11.2s above 400k, so context alone is a slow rise. What a large
+# context does make expensive is the long step — a step writing 8k tokens or
+# more took a median 125s — because everything that step rereads is context.
+# Round count (HANDOFF_ROUNDS) says how long a session has run; this says how
+# heavy it is.
+CONTEXT_FULL = 200_000
+
+
+def context_line(ctx: int, rounds: int) -> str:
+    """The context reminder: not a stop, and not a second HANDOFF."""
+    return (
+        "CONTEXT_FULL ctx=%d rounds=%d"
+        " — 上下文超过 %dk。一次性的分析、大批量读取放进子 agent，只带回结论；"
+        "长输出分段写；这不是停点。" % (ctx, rounds, CONTEXT_FULL // 1000)
+    )
+
+
 TRIGGER_RE = re.compile(r"(?m)^(?P<indent>[ \t]+)trigger:[ \t]*(?P<value>.*)$")
 TRIGGER_LIMIT = 200
 
@@ -1629,6 +1648,8 @@ def cmd_append(path: str) -> int:
             print("RESUME %s — 新会话先读这份，按 open: 行接着跑" % packed)
         else:
             print("WARN  resume pack not written (no ticket/run for this feature)")
+    if ctx >= CONTEXT_FULL:
+        print(context_line(ctx, rounds))
     if rounds >= BUDGET_FROM_ROUND:
         budget = budget_line()
         if budget:

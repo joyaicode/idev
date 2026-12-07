@@ -118,6 +118,8 @@ python3 scripts/deletion-budget.py --since HEAD~30
 
 **该占比低于 10% 时，不新增 `references/` 页** —— 要加的内容改在已有页上改一条。
 
+**被入口点名却没人打开的页**：`cold-start-size.py` 列出的打开率为 0 的页（2026-12-07 清点：87 页里 38 页两处 trace 都没有打开记录，其中 14 页实际在会话转录里被读过，真正没人读的是 19 页），先看它是不是场景必开页（`deliver/SKILL.md`、`docs/SKILL.md` 这类由 `session-context` 的 `OPEN` 行打开、不记进 `opened` 的页）。不是必开页的，处置是合并进点名它的那一页，或者从 `SKILL.md` 正文删掉这个指针；页面本身不删，等 `usage-scan` 或删除预算走到它。打开率按内核与产品两处 trace 目录一起看：内核会话不开产品阶段页是正常的。
+
 **不约束精读沉淀。** 把书里确认的缺口落到 `conventions/` 已有页的行，不受本条约束。
 判据是打开率，不是目录名：`conventions/` 10 页里 9 页在 162 轮中被打开过
 （`coding.md` 20/162、`canon.md` 15/162，属全仓最高梯队），

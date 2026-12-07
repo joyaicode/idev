@@ -9,6 +9,9 @@ One assistant message is one round. The checks are the ones in SKILL.md
 - a Shell whose block_until_ms is over 30000, with no sentence in that
   message or the assistant message just before it
 - a command that runs `claude -p` or `agent -p`
+- a foreground `sleep N` of 60 seconds or more, with or without a log read
+  after it: waiting for a background task by sleeping in the foreground, when
+  the harness wakes this session when the task ends
 - selfcheck, golden record, gate-channel, lease-channel, healthcheck,
   or agent-smoke with block_until_ms over 30000, even after a sentence
 - read-only calls spread one per round instead of shared: a segment with
@@ -62,6 +65,8 @@ WRITE_SIGN = re.compile(
     r"|\bsed\s+-i\b"
     r"|\bgit\s+(?:add|commit|push|checkout|switch|reset|rebase|merge|stash|tag)\b"
 )
+SLEEP_POLL = re.compile(r"^\s*sleep\s+(\d+(?:\.\d+)?)(?:\s*;.*)?$")
+SLEEP_POLL_MIN = 60
 MIN_READS = 6
 MIN_RATIO = 1.5
 
@@ -98,8 +103,14 @@ def shell_cmds(tools):
     for name, raw in tools:
         if name in SHELLS:
             found.append((str(raw.get("command") or raw.get("cmd") or ""),
-                          raw.get("block_until_ms")))
+                          raw.get("block_until_ms"), bool(raw.get("run_in_background"))))
     return found
+
+
+def sleep_seconds(cmd: str) -> float:
+    """Seconds of a command that is `sleep N`, optionally followed by `; <read>`; else 0."""
+    match = SLEEP_POLL.search(cmd)
+    return float(match.group(1)) if match else 0.0
 
 
 def is_tool_result(content) -> bool:
@@ -209,7 +220,7 @@ def note_rounds(state, texts, tools):
 
 def note_shells(state, texts, shells, out):
     seg = state["seg"]
-    for cmd, block in shells:
+    for cmd, block, in_background in shells:
         ms = as_ms(block)
         if PING.search(cmd):
             out.append(f"ping segment={seg}")
@@ -217,6 +228,10 @@ def note_shells(state, texts, shells, out):
             out.append(f"long_block={ms} segment={seg}")
         if ms > 30000 and SUITE.search(cmd):
             out.append(f"suite_block={ms} segment={seg}")
+        # The harness re-invokes this session when a background task ends, so
+        # a long sleep in the foreground is waiting twice.
+        if not in_background and sleep_seconds(cmd) >= SLEEP_POLL_MIN:
+            out.append(f"sleep_poll={sleep_seconds(cmd):.0f} segment={seg}")
 
 
 def on_assistant(state, texts, tools, out):

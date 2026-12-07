@@ -1,0 +1,2 @@
+{"role": "user", "message": {"content": [{"type": "text", "text": "<user_query>\nwait\n</user_query>"}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "sleep 300", "run_in_background": true}}]}}

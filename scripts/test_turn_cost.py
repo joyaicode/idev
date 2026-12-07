@@ -84,6 +84,45 @@ class ReadOnly(unittest.TestCase):
         self.assertFalse(TB.readonly("Write", {"file_path": "f"}))
 
 
+class SleepPoll(unittest.TestCase):
+    """A long sleep in the foreground is waiting for a background task twice."""
+
+    def opened(self):
+        return (TB.event({"type": "user", "message": {"content": "继续"}}),)
+
+    def found(self, command, background=False):
+        raw = {"command": command}
+        if background:
+            raw["run_in_background"] = True
+        assistant = TB.event({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": raw}]}})
+        return self.scan([*self.opened(), assistant])
+
+    def scan(self, events, **kw):
+        return TB.scan(events, kw.pop("limit", 8), kw.pop("min_reads", TB.MIN_READS),
+                       kw.pop("min_ratio", TB.MIN_RATIO))
+
+    def test_a_long_foreground_sleep_is_reported(self):
+        for command, seconds in (("sleep 300", 300), ("sleep 240; tail -3 /tmp/x.output", 240),
+                                 ("  sleep 60", 60)):
+            self.assertEqual([f for f in self.found(command) if f.startswith("sleep_poll=")],
+                             [f"sleep_poll={seconds} segment=1"], command)
+
+    def test_a_short_sleep_is_left_alone(self):
+        self.assertEqual([f for f in self.found("sleep 30") if "sleep_poll" in f], [])
+
+    def test_the_same_sleep_in_the_background_is_not_polling(self):
+        self.assertEqual([f for f in self.found("sleep 300", background=True) if "sleep_poll" in f], [])
+
+    def test_sleep_buried_in_a_longer_command_is_not_judged(self):
+        # The command line cannot say what wraps it; a miss costs less than
+        # a false alarm, so only a command that *opens* with sleep counts.
+        for command in ("python3 -c 'import time; time.sleep(300)'",
+                        "for i in 1 2 3; do sleep 100; done",
+                        "sleep 300 && make"):
+            self.assertEqual([f for f in self.found(command) if "sleep_poll" in f], [], command)
+
+
 class Ratio(unittest.TestCase):
     """One read per round is the shape a person waits through."""
 
@@ -173,12 +212,17 @@ class Shapes(unittest.TestCase):
             "role": "assistant", "content": [{"type": "tool_use", "name": "Bash",
                                               "input": {"command": "go test ./...",
                                                         "block_until_ms": 120000}}]}})
-        self.assertEqual(TB.shell_cmds(tools), [("go test ./...", 120000)])
+        self.assertEqual(TB.shell_cmds(tools), [("go test ./...", 120000, False)])
 
     def test_shell_still_is(self):
         _, _, _, tools = TB.event(assistant_cursor(
             [("Shell", {"command": "ls", "block_until_ms": 1})]))
-        self.assertEqual(TB.shell_cmds(tools), [("ls", 1)])
+        self.assertEqual(TB.shell_cmds(tools), [("ls", 1, False)])
+
+    def test_run_in_background_flag_is_carried(self):
+        _, _, _, tools = TB.event(assistant_cursor(
+            [("Bash", {"command": "sleep 300", "run_in_background": True})]))
+        self.assertEqual(TB.shell_cmds(tools), [("sleep 300", None, True)])
 
 
 class Fixtures(unittest.TestCase):
@@ -328,6 +372,21 @@ class Handoff(unittest.TestCase):
         self.assertLessEqual(self.trace.BUDGET_FROM_ROUND, TB.MIN_READS)
         self.assertGreater(self.trace.BUDGET_FROM_ROUND, 0)
         self.assertLess(self.trace.BUDGET_FROM_ROUND, self.trace.HANDOFF_ROUNDS)
+
+    def test_context_reminder_fires_at_the_measured_knee(self):
+        # 2.5s a step under 50k tokens, 5.8s above 200k, across twelve
+        # sessions: the line belongs where the delay roughly doubles.
+        self.assertEqual(self.trace.CONTEXT_FULL, 200_000)
+        line = self.trace.context_line(245_000, 400)
+        self.assertTrue(line.startswith("CONTEXT_FULL ctx=245000 rounds=400"), line)
+        self.assertIn("200k", line)
+        self.assertIn("不是停点", line)
+
+    def test_context_reminder_is_not_a_second_handoff(self):
+        # HANDOFF is by round count and gated on the conductor's own session;
+        # this one is by context and prints wherever the append runs.
+        self.assertNotIn("HANDOFF", self.trace.context_line(300_000, 12))
+        self.assertIn("新开会话", self.trace.handoff_line('feature: "demo"\n', 137, 0))
 
 
 class AgentColdStart(unittest.TestCase):
