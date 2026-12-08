@@ -136,6 +136,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Progress on stderr, one line per section header, so a run in the background
+# can be followed by reading its output once instead of polling: which section,
+# how many there are, how long the run has taken.
+PROGRESS_N=0
+PROGRESS_TOTAL="$(grep -c '^echo "=== ' "$0")"
+progress() {
+  PROGRESS_N=$((PROGRESS_N + 1))
+  printf '[progress] %d/%d %ds %s\n' "${PROGRESS_N}" "${PROGRESS_TOTAL}" "${SECONDS}" "$1" >&2
+}
+
 # Say it once, instead of letting every yaml lock below fail for the same reason
 # — and letting the negative locks pass for it, since a non-zero exit is exactly
 # what they expect. Only yaml stops the run: every idev contract is yaml, so
@@ -144,6 +154,7 @@ trap cleanup EXIT
 # checked at all any more — the local vector lane retired on 2026-11-03
 # (attic/MOVED.md).
 echo "=== preflight: the python this run uses has what the contracts need ==="
+progress "preflight: the python this run uses has what the contracts need"
 if ! python3 -c "import yaml" 2>/dev/null; then
   echo "BLOCKED python3 is missing pyyaml" >&2
   echo "  this run used $(python3 -c 'import sys; print(sys.executable)')" >&2
@@ -288,6 +299,7 @@ unrun() {
 # not parse, an agent definition out of step with the kind table, a doc link
 # pointing at nothing. First, for the same reason go build is near-first.
 echo "=== lock: scripts parse, agents and refs agree ==="
+progress "lock: scripts parse, agents and refs agree"
 bash "${KERNEL}/scripts/syntax-check.sh" >"${SCRATCH}/idev-syntax.out" 2>&1 \
   || { tail -20 "${SCRATCH}/idev-syntax.out"; fail "a script does not parse (bash scripts/syntax-check.sh)"; }
 python3 "${KERNEL}/scripts/agents-check.py" >"${SCRATCH}/idev-agents.out" 2>&1 \
@@ -303,6 +315,7 @@ echo "OK  scripts, agents and refs"
 # deferred list — and nothing local would have said so. 23 seconds for all
 # three. `-race` stays in CI; this is the fast lane.
 echo "=== lock: the Go side builds, vets and tests ==="
+progress "lock: the Go side builds, vets and tests"
 if command -v go >/dev/null 2>&1; then
   (cd "${KERNEL}" && go build ./...) >"${SCRATCH}/idev-go.out" 2>&1 \
     || { tail -20 "${SCRATCH}/idev-go.out"; fail "go build failed (go build ./...)"; }
@@ -317,12 +330,14 @@ else
 fi
 
 echo "=== positive stages ==="
+progress "positive stages"
 for s in req-review req arch verify-plan code ops; do
   echo "--- $s ---"
   run "$s" || fail "expected PASS on $s"
 done
 
 echo "=== negative: arch without the design write-up ==="
+progress "negative: arch without the design write-up"
 python3 - <<PY
 from pathlib import Path
 Path("${DST}/design.md").rename(Path("${DST}/design.md.bak"))
@@ -334,9 +349,11 @@ Path("${DST}/design.md.bak").rename(Path("${DST}/design.md"))
 PY
 
 echo "=== negative: test stage with mode=selftest ==="
+progress "negative: test stage with mode=selftest"
 expect_fail test "selftest" "expected FAIL on test stage when plan.mode is selftest"
 
 echo "=== positive: test stage with mode=test ==="
+progress "positive: test stage with mode=test"
 python3 - <<PY
 from pathlib import Path
 import shutil
@@ -355,6 +372,7 @@ if up.exists():
 PY
 
 echo "=== negative: test mode missing unproven surfaces ==="
+progress "negative: test mode missing unproven surfaces"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/verify/plan.yaml")
@@ -368,6 +386,7 @@ shutil.copy(Path("${VERIFY}") / "plan.example.yaml", Path("${DST}/verify/plan.ya
 PY
 
 echo "=== negative: invalid ticket YAML ==="
+progress "negative: invalid ticket YAML"
 python3 - <<PY
 from pathlib import Path
 import shutil
@@ -382,6 +401,7 @@ Path("${DST}/baseline.yaml.bak").unlink()
 PY
 
 echo "=== negative: missing deliver-eval ==="
+progress "negative: missing deliver-eval"
 python3 - <<PY
 from pathlib import Path
 Path("${DST}/deliver-eval.md").unlink()
@@ -394,6 +414,7 @@ shutil.copy(Path("${DELIVER}") / "deliver-eval.example.md", Path("${DST}/deliver
 PY
 
 echo "=== negative: review.md missing 编码规范 ==="
+progress "negative: review.md missing 编码规范"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/review.md")
@@ -414,6 +435,7 @@ PY
 
 
 echo "=== negative: review coding placeholders P? ==="
+progress "negative: review coding placeholders P?"
 python3 - <<PY
 from pathlib import Path
 Path("${DST}/review.md").write_text("# R\n\n## 编码规范\n\n- 场景命中: P?\n- 气味命中: C?\n- 纠正:\n\n## 本轮允许改的路径\n\n")
@@ -426,6 +448,7 @@ shutil.copy(Path("${DELIVER}") / "review.example.md", Path("${DST}/review.md"))
 PY
 
 echo "=== negative: refactor without guard ==="
+progress "negative: refactor without guard"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/review.md")
@@ -440,6 +463,7 @@ shutil.copy(Path("${DELIVER}") / "review.example.md", Path("${DST}/review.md"))
 PY
 
 echo "=== negative: drop B3 slice ==="
+progress "negative: drop B3 slice"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/req.yaml")
@@ -454,6 +478,7 @@ shutil.copy(Path("${DELIVER}") / "req.example.yaml", Path("${DST}/req.yaml"))
 PY
 
 echo "=== negative: plan.goal rewritten ==="
+progress "negative: plan.goal rewritten"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/verify/plan.yaml")
@@ -475,6 +500,7 @@ Path("${DST}/verify/plan.yaml").write_text(text)
 PY
 
 echo "=== negative: PASS with evidence not run ==="
+progress "negative: PASS with evidence not run"
 expect_fail verify-plan "PASS without run evidence" "expected FAIL on PASS + not run"
 
 python3 - <<PY
@@ -487,6 +513,7 @@ p.write_text(p.read_text().replace("kind: feature", "kind: unknown", 1))
 PY
 
 echo "=== negative: ops kind unknown ==="
+progress "negative: ops kind unknown"
 expect_fail ops "unknown" "expected FAIL on kind=unknown"
 
 python3 - <<PY
@@ -497,6 +524,7 @@ Path("${DST}/ops.yaml").write_text(text)
 PY
 
 echo "=== negative: onboard without handoff ==="
+progress "negative: onboard without handoff"
 expect_fail ops "handoff" "expected FAIL on onboard without handoff"
 
 python3 - <<PY
@@ -508,6 +536,7 @@ shutil.copy(Path("${OPS}") / "ops.example.yaml", Path("${DST}/ops.yaml"))
 PY
 
 echo "=== negative: slice must drift ==="
+progress "negative: slice must drift"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/req.yaml")
@@ -525,6 +554,7 @@ shutil.copy(Path("${DELIVER}") / "req.example.yaml", Path("${DST}/req.yaml"))
 PY
 
 echo "=== negative: missing semantic_gate ==="
+progress "negative: missing semantic_gate"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/deliver.yaml")
@@ -543,6 +573,7 @@ shutil.copy(Path("${DELIVER}") / "deliver.example.yaml", Path("${DST}/deliver.ya
 PY
 
 echo "=== negative: test surfaces missing boundary ==="
+progress "negative: test surfaces missing boundary"
 python3 - <<PY
 from pathlib import Path
 p = Path("${DST}/verify/plan.yaml")
@@ -564,6 +595,7 @@ if up.exists():
 PY
 
 echo "=== negative: ops missing the product handoff skill ==="
+progress "negative: ops missing the product handoff skill"
 mkdir -p "${FIX}/.idev"
 printf '%s\n' 'schema_version: 1' 'marker: idev' 'id: acme' 'evolve: pilot' > "${FIX}/.idev/marker.yaml"
 printf '%s\n' 'id: acme' 'required:' '  - {label: onboard, names: [acme-onboard]}' > "${FIX}/.idev/handoff.yaml"
@@ -572,14 +604,17 @@ expect_fail_sh "handoff" "expected FAIL from check-feature when the product hand
 rm -f "${FIX}/.idev/handoff.yaml" "${FIX}/.idev/marker.yaml"
 
 echo "=== positive: product without handoff does not require another product's skills ==="
+progress "positive: product without handoff does not require another product's skills"
 IDEV_OUTBOUND_NO_HOME=1 bash "${ROOT}/outbound-skills-check.sh" --repo "${FIX}" \
   || fail "expected PASS when the product has no handoff"
 
 echo "=== positive: outbound-skills-check with repo stubs ==="
+progress "positive: outbound-skills-check with repo stubs"
 bash "${ROOT}/outbound-skills-check.sh" --repo "${FIX}" \
   || fail "expected PASS on outbound-skills-check with stubs"
 
 echo "=== negative: outbound-skills-check without the product skill ==="
+progress "negative: outbound-skills-check without the product skill"
 printf '%s\n' 'schema_version: 1' 'marker: idev' 'id: acme' 'evolve: pilot' > "${FIX}/.idev/marker.yaml"
 printf '%s\n' 'id: acme' 'required:' '  - {label: onboard, names: [acme-onboard]}' > "${FIX}/.idev/handoff.yaml"
 expect_fail_sh "handoff" "expected FAIL from check-feature when the product handoff skill is missing" 'IDEV_OUTBOUND_NO_HOME=1 bash "${ROOT}/outbound-skills-check.sh" --repo "${FIX}"'
@@ -591,10 +626,12 @@ BAD="${SCRATCH}/idev-trace-bad.yaml"
 export IDEV_TRACE_DIR="${TRACE_DIR}"
 
 echo "=== positive: trace example ==="
+progress "positive: trace example"
 "${TRACE[@]}" check "${KERNEL}/references/trace.example.yaml" \
   || fail "expected PASS on trace.example.yaml"
 
 echo "=== negative: trace missing route.why ==="
+progress "negative: trace missing route.why"
 python3 - <<PY
 from pathlib import Path
 text = Path("${KERNEL}/references/trace.example.yaml").read_text()
@@ -604,6 +641,7 @@ PY
 expect_fail_sh "route.why empty" "expected FAIL on empty route.why" '"${TRACE[@]}" check "${BAD}"'
 
 echo "=== negative: v2 missing thinking.summary ==="
+progress "negative: v2 missing thinking.summary"
 python3 - <<PY2
 from pathlib import Path
 text = Path("${KERNEL}/references/trace.example.yaml").read_text()
@@ -613,11 +651,13 @@ PY2
 expect_fail_sh "thinking.summary empty" "expected FAIL on empty thinking.summary" '"${TRACE[@]}" check "${BAD}"'
 
 echo "=== positive: trace append + last ==="
+progress "positive: trace append + last"
 "${TRACE[@]}" append "${KERNEL}/references/trace.example.yaml" >/dev/null \
   || fail "expected append to succeed"
 "${TRACE[@]}" last >/dev/null || fail "expected last after append"
 
 echo "=== positive: S2 short render ==="
+progress "positive: S2 short render"
 SHORT="${SCRATCH}/idev-trace-short.yaml"
 python3 - <<PY3
 from pathlib import Path
@@ -631,6 +671,7 @@ if echo "${OUT}" | grep -q '| thinking |'; then fail "S2 render should omit thin
 rm -f "${SHORT}"
 
 echo "=== positive: workflow recipes ==="
+progress "positive: workflow recipes"
 WF_ARGS=(--recipes-dir "${KERNEL}/workflows")
 PROD_ROOT="$(python3 -c "import json;from pathlib import Path;p=Path('${KERNEL}/state/outbound-config.json');d=json.loads(p.read_text()) if p.is_file() else {};print(d.get('product_root') or '')")"
 if [ -n "${PROD_ROOT}" ] && [ -d "${PROD_ROOT}/.idev/workflows" ] \
@@ -640,6 +681,7 @@ fi
 WF_CHECK=(python3 "${ROOT}/workflow-check.py" "${WF_ARGS[@]}")
 "${WF_CHECK[@]}" || fail "expected PASS on workflow recipes"
 echo "=== lock: entry lists kernel recipes, not product aliases ==="
+progress "lock: entry lists kernel recipes, not product aliases"
 DISC="$(mktemp -d "${TMPDIR:-/tmp}/idev-disc.XXXXXX")"
 mkdir -p "$DISC/prod"
 printf '%s\n' 'schema_version: 1' 'id: sample-ui' 'aliases: [UI自动化]' 'steps:' '  - {id: s, kind: human.gate, with: {will_write: []}}' \
@@ -665,6 +707,7 @@ if rg -q 'framework/config' "${KERNEL}/workflows/lite-change.yaml"; then
 fi
 echo "OK  entry discovery"
 echo "=== lock: execution pages resolve ticket paths through doc_home ==="
+progress "lock: execution pages resolve ticket paths through doc_home"
 IDEV_HOME="${KERNEL}"
 if rg -n 'docs/test-case/<(feature|f)>|docs/task/\*/' "$IDEV_HOME/ops" "$IDEV_HOME/verify" "$IDEV_HOME/deliver" \
   "$IDEV_HOME/workflows" "$IDEV_HOME/conventions" "$IDEV_HOME/references/operator-cheatsheet.md" \
@@ -673,10 +716,15 @@ if rg -n 'docs/test-case/<(feature|f)>|docs/task/\*/' "$IDEV_HOME/ops" "$IDEV_HO
 fi
 echo "OK  ticket paths via doc_home"
 echo "=== positive: workflow run example ==="
+progress "positive: workflow run example"
 python3 "${ROOT}/workflow-check.py" --run "${KERNEL}/references/workflow-run.example.yaml" \
   || fail "expected PASS on workflow-run.example.yaml"
 
 echo "=== positive: S8 short render ==="
+# This lock borrows TRACE from the path-view lock above it. Run alone with
+# --section it was never defined (the same failure on the committed script).
+declare -p TRACE >/dev/null 2>&1 || TRACE=(python3 "${ROOT}/trace.py")
+progress "positive: S8 short render"
 SHORT8="${SCRATCH}/idev-trace-short8.yaml"
 python3 - <<PY8
 from pathlib import Path
@@ -691,6 +739,7 @@ if echo "${OUT8}" | grep -q '| hops |'; then fail "S8 render should omit hops"; 
 rm -f "${SHORT8}"
 
 echo "=== positive: observation fields on the path ==="
+progress "positive: observation fields on the path"
 OBS_PATH="$("${TRACE[@]}" path "${KERNEL}/references/trace.example.yaml")" \
   || fail "expected path of the example to succeed"
 echo "${OBS_PATH}" | grep -q 'skills:' || fail "path missing skills"
@@ -702,6 +751,7 @@ echo "${OBS_PATH}" | grep -q 'model=inherit' || fail "path missing model on the 
 echo "${OBS_PATH}" | grep -q '4s' || fail "path missing duration"
 
 echo "=== positive: old trace without observation fields still passes ==="
+progress "positive: old trace without observation fields still passes"
 PLAIN="${SCRATCH}/idev-trace-plain.yaml"
 cat > "${PLAIN}" <<'EOF'
 schema_version: 2
@@ -723,6 +773,7 @@ EOF
 rm -f "${PLAIN}"
 
 echo "=== negative: observation fields must be well formed ==="
+progress "negative: observation fields must be well formed"
 python3 - <<PYOBS
 from pathlib import Path
 src = Path("${KERNEL}/references/trace.example.yaml").read_text()
@@ -747,6 +798,7 @@ expect_fail_sh "decisions.delegate unknown" "expected FAIL on unknown delegate" 
 expect_fail_sh "invoke.skills item missing name" "expected FAIL on skill item without name" '"${TRACE[@]}" check "${SCRATCH}/idev-trace-skill.yaml"'
 
 echo "=== positive: observation coverage is not a hard alarm ==="
+progress "positive: observation coverage is not a hard alarm"
 OBS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/idev-trace-obs.XXXXXX")"
 cp "${KERNEL}/references/trace.example.yaml" "${OBS_DIR}/20261023-001.yaml"
 python3 "${ROOT}/audit_traces_lib.py" "${OBS_DIR}" 5 >"${SCRATCH}"/idev-trace-obs.out
@@ -758,6 +810,7 @@ HC_OBS="$(sed -n 's/^HARD_COUNT=//p' "${SCRATCH}"/idev-trace-obs.out)"
 rm -rf "${OBS_DIR}"
 
 echo "=== write-config persists pilot and extra keys ==="
+progress "write-config persists pilot and extra keys"
 WCFG="${SCRATCH}/idev-outbound-cfg.json"
 printf '%s\n' '{"pilot":"joypaas","custom":"keep","joypaas_root":"/old","required":["stale"]}' > "${WCFG}"
 python3 "${ROOT}/lib/outbound_registry.py" write-config \
@@ -777,6 +830,7 @@ assert d.get("required")==["stale"], d
 PY
 
 echo "=== write-config keeps other pilot unless --force-pack ==="
+progress "write-config keeps other pilot unless --force-pack"
 printf '%s\n' '{"pilot":"example","custom":"keep","joypaas_root":"/old"}' > "${WCFG}"
 python3 "${ROOT}/lib/outbound_registry.py" write-config \
   --root "${KERNEL}" \
@@ -808,6 +862,7 @@ PY
 rm -f "${WCFG}"
 
 echo "=== resolve: current product is the pilot, install ledger is not ==="
+progress "resolve: current product is the pilot, install ledger is not"
 RTMP="$(mktemp -d "${TMPDIR:-/tmp}/idev-registry-root.XXXXXX")"
 mkdir -p "${RTMP}/handoffs" "${RTMP}/state"
 cp "${KERNEL}/handoffs/registry.yaml" "${RTMP}/handoffs/registry.yaml"
@@ -834,6 +889,7 @@ PACK="$(pack_of --repo "${HIT}")"
 rm -rf "${RTMP}" "${OTHER}" "${HIT}"
 
 echo "=== discover: marker admits an evolve pilot ==="
+progress "discover: marker admits an evolve pilot"
 DTMP="$(mktemp -d "${TMPDIR:-/tmp}/idev-discover.XXXXXX")"
 mkdir -p "${DTMP}/acme/.git" "${DTMP}/acme/.idev" "${DTMP}/bare/.git" "${DTMP}/bare/.idev" "${DTMP}/quiet/.idev"
 printf '%s\n' 'schema_version: 1' 'marker: idev' 'id: acme' 'evolve: pilot' > "${DTMP}/acme/.idev/marker.yaml"
@@ -849,6 +905,7 @@ PY
 rm -rf "${DTMP}"
 
 echo "=== link-outbound keeps other pilot ==="
+progress "link-outbound keeps other pilot"
 LTMP="$(mktemp -d "${TMPDIR:-/tmp}/idev-link-root.XXXXXX")"
 mkdir -p "${LTMP}/state"
 printf '%s\n' '{"pilot":"example","joypaas_root":"/old"}' > "${LTMP}/state/outbound-config.json"
@@ -865,6 +922,7 @@ PY
 rm -rf "${LTMP}"
 
 echo "=== heal does not silent-bind empty config ==="
+progress "heal does not silent-bind empty config"
 HTMP="$(mktemp -d "${TMPDIR:-/tmp}/idev-heal-root.XXXXXX")"
 mkdir -p "${HTMP}/state"
 IDEV_ROOT="${HTMP}" bash "${ROOT}/link-outbound-skills.sh" --heal >"${SCRATCH}"/idev-link-heal.out \
@@ -878,6 +936,7 @@ fi
 rm -rf "${HTMP}"
 
 echo "=== pack-link without --pack does not guess a product ==="
+progress "pack-link without --pack does not guess a product"
 set +e
 python3 "${ROOT}/lib/outbound_registry.py" pack-link \
   --root "${KERNEL}" >"${SCRATCH}"/idev-pack-link-nopack.out 2>&1
@@ -889,6 +948,7 @@ if grep -q 'joypaas-onboard-diagnose' "${SCRATCH}"/idev-pack-link-nopack.out; th
 fi
 
 echo "=== opt-in without pack does not write config ==="
+progress "opt-in without pack does not write config"
 OTMP="$(mktemp -d "${TMPDIR:-/tmp}/idev-link-nopack.XXXXXX")"
 mkdir -p "${OTMP}/state"
 set +e
@@ -909,6 +969,7 @@ fi
 rm -rf "${OTMP}"
 
 echo "=== lock: S8 requires one product name; no three-product aliases ==="
+progress "lock: S8 requires one product name; no three-product aliases"
 if [ -e "${KERNEL}/workflows/ui-lifecycle-batch.yaml" ]; then
   fail "ui-lifecycle-batch recipe must stay deleted"
 fi
@@ -922,12 +983,14 @@ if rg -q '三产品UI自动化|依次UI自动化' \
 fi
 
 echo "=== lock: core pages have no JoyPaaS proprietary tokens ==="
+progress "lock: core pages have no JoyPaaS proprietary tokens"
 if ! bash "${ROOT}/core-strip-check.sh" >"${SCRATCH}"/idev-core-strip.out 2>&1; then
   cat "${SCRATCH}"/idev-core-strip.out || true
   fail "core-strip-check"
 fi
 
 echo "=== lock: ops-schema is not the only handoff ==="
+progress "lock: ops-schema is not the only handoff"
 if rg -q '`kind=onboard` → `joypaas-onboard-diagnose`' "${OPS}/ops-schema.md"; then
   fail "ops-schema still maps onboard uniquely to joypaas-onboard-diagnose"
 fi
@@ -947,6 +1010,7 @@ if rg -q '先走仓库 `joypaas-frontend-test`' \
 fi
 
 echo "=== lock: no module-level ledgers (entry ledger stays local) ==="
+progress "lock: no module-level ledgers (entry ledger stays local)"
 # state/ledger.yaml is the one local entry ledger, deliberately untracked below.
 # A clean checkout therefore has no file here; requiring one would contradict the
 # published-tree residue lock.
@@ -955,11 +1019,13 @@ for m in deliver verify ops docs; do
 done
 
 echo "=== positive: unknown IDEV_PILOT does not require a kernel pack ==="
+progress "positive: unknown IDEV_PILOT does not require a kernel pack"
 IDEV_PILOT=example IDEV_OUTBOUND_NO_HOME=1 bash "${ROOT}/outbound-skills-check.sh" --repo "${FIX}" \
   || fail "expected PASS when IDEV_PILOT is not a registered pack"
 
 
 echo "=== lock: path-view runtime path ==="
+progress "lock: path-view runtime path"
 bash "${KERNEL}/scripts/path-view.sh" >"${SCRATCH}"/idev-path.out 2>&1 \
   || fail "path-view failed"
 grep -q '运行路径' "${SCRATCH}"/idev-path.out || fail "path-view missing 运行路径 header"
@@ -975,6 +1041,7 @@ fi
 echo "OK  path-view lock"
 
 echo "=== lock: single authority for routing / ticket / H-rules ==="
+progress "lock: single authority for routing / ticket / H-rules"
 BRIEF="${KERNEL}/references/agent-brief.md"
 SKILL="${KERNEL}/SKILL.md"
 CHEAT="${KERNEL}/references/operator-cheatsheet.md"
@@ -1028,6 +1095,7 @@ fi
 echo "OK  routing authority + product pipelines stay out of the kernel"
 
 echo "=== lock: product intermediates stay out of the kernel ==="
+progress "lock: product intermediates stay out of the kernel"
 SINK="${KERNEL}/scripts/lib/product_sink.py"
 PROMO="${KERNEL}/scripts/kernel-promote-check.sh"
 HERE="$(python3 "$SINK" traces)"
@@ -1108,6 +1176,7 @@ rm -rf "$PROMO_PILOT"
 echo "OK  product .idev sink + kernel promote gate"
 
 echo "=== lock: stage extensions follow the marker ==="
+progress "lock: stage extensions follow the marker"
 EXT="$(mktemp -d "${TMPDIR:-/tmp}/idev-ext.XXXXXX")"
 git -C "$EXT" init -q
 EXT="$(cd "$EXT" && pwd -P)"
@@ -1309,6 +1378,7 @@ rm -rf "$DEF"
 echo "OK  stage extensions"
 
 echo "=== lock: execution clean keeps tickets and the product line ==="
+progress "lock: execution clean keeps tickets and the product line"
 CLEAN="$(mktemp -d "${TMPDIR:-/tmp}/idev-clean.XXXXXX")"
 git -C "$CLEAN" init -q
 CLEAN="$(cd "$CLEAN" && pwd -P)"
@@ -1354,6 +1424,7 @@ rm -rf "$CLEAN"
 echo "OK  execution clean"
 
 echo "=== lock: compact summarizes before deleting ==="
+progress "lock: compact summarizes before deleting"
 COMPACT="$(mktemp -d "${TMPDIR:-/tmp}/idev-compact.XXXXXX")"
 git -C "$COMPACT" init -q
 COMPACT="$(cd "$COMPACT" && pwd -P)"
@@ -1416,6 +1487,7 @@ rm -rf "$COMPACT"
 echo "OK  compact memory"
 
 echo "=== lock: ui/localdev kinds stay, product recipe pages stay out ==="
+progress "lock: ui/localdev kinds stay, product recipe pages stay out"
 for f in \
   "${KERNEL}/scripts/ui-surface-scan.py" \
   "${KERNEL}/scripts/ui-coverage-check.py"
@@ -1437,6 +1509,7 @@ fi
 echo "OK  product recipe pages"
 
 echo "=== lock: recipe doc is opened by session-context ==="
+progress "lock: recipe doc is opened by session-context"
 RDOC="$(mktemp -d "${TMPDIR:-/tmp}/idev-recipe-doc.XXXXXX")"
 RDOC="$(cd "$RDOC" && pwd -P)"
 mkdir -p "$RDOC/.idev/workflows" "$RDOC/.idev/pack"
@@ -1463,6 +1536,7 @@ rm -rf "$RDOC"
 echo "OK  recipe doc"
 
 echo "=== lock: self-evolution scripts + workflow ==="
+progress "lock: self-evolution scripts + workflow"
 for f in \
   "${KERNEL}/references/self-evolution.md" \
   "${KERNEL}/references/process-eval.md" \
@@ -1510,6 +1584,7 @@ fi
 echo "OK  self-evolution lock"
 
 echo "=== negative: promote refuses FAIL / empty PASS ==="
+progress "negative: promote refuses FAIL / empty PASS"
 PROMOTE_FIX=$(mktemp -d)
 mkdir -p "$PROMOTE_FIX/docs/task/promo/verify" "$PROMOTE_FIX/docs/test-case"
 cat > "$PROMOTE_FIX/docs/task/promo/verify/plan.yaml" <<'YAML'
@@ -1554,6 +1629,7 @@ rm -rf "$PROMOTE_FIX"
 echo "OK  promote refuse FAIL + receipt on PASS"
 
 echo "=== negative: aligned/done without human by ==="
+progress "negative: aligned/done without human by"
 ALIGN_FIX=$(mktemp -d)
 mkdir -p "$ALIGN_FIX/docs/task/align-demo" "$ALIGN_FIX/docs/spec"
 printf 'eval\n' > "$ALIGN_FIX/docs/task/align-demo/deliver-eval.md"
@@ -1601,11 +1677,13 @@ rm -rf "$ALIGN_FIX"
 echo "OK  aligned forge + HINT"
 
 echo "=== late-lifecycle + second-product smoke ==="
+progress "late-lifecycle + second-product smoke"
 bash "${ROOT}/late-lifecycle-smoke.sh" >/dev/null || fail "late-lifecycle-smoke"
 bash "${ROOT}/second-product-smoke.sh" >/dev/null || fail "second-product-smoke"
 echo "OK  late-lifecycle + second-product smoke"
 
 echo "=== grill.md recognition ==="
+progress "grill.md recognition"
 GRILL=$(mktemp -d)
 mkdir -p "$GRILL/docs/task/grill-demo"
 printf 'eval\n' > "$GRILL/docs/task/grill-demo/deliver-eval.md"
@@ -1686,6 +1764,7 @@ rm -rf "$GRILL"
 echo "OK  grill.md"
 
 echo "=== both spec copies collapse onto docs/spec ==="
+progress "both spec copies collapse onto docs/spec"
 BOTH=$(mktemp -d)
 mkdir -p "$BOTH/docs/task/both-demo" "$BOTH/docs/spec" "$BOTH/docs/specs"
 printf 'eval\n' > "$BOTH/docs/task/both-demo/deliver-eval.md"
@@ -1723,6 +1802,7 @@ rm -rf "$BOTH"
 echo "OK  spec collapse"
 
 echo "=== lock: repo that declares docs/specs keeps the plural directory ==="
+progress "lock: repo that declares docs/specs keeps the plural directory"
 PLURAL="$(mktemp -d "${TMPDIR:-/tmp}/idev-plural.XXXXXX")"
 PLURAL="$(cd "$PLURAL" && pwd -P)"
 mkdir -p "$PLURAL/docs/agents"
@@ -1749,6 +1829,7 @@ rm -rf "$PLURAL"
 echo "OK  declared spec directory"
 
 echo "=== lock: doc home follows mattpocock and grilling ==="
+progress "lock: doc home follows mattpocock and grilling"
 DOC="$(mktemp -d "${TMPDIR:-/tmp}/idev-doc.XXXXXX")"
 DOC="$(cd "$DOC" && pwd -P)"
 TASK="$(python3 "${KERNEL}/scripts/lib/doc_home.py" --repo "$DOC" --feature demo --key task)"
@@ -1828,6 +1909,7 @@ printf '%s\n' 'restates the sealed baseline' > "$DOC/.idev/docs/spec/native-demo
 python3 "${KERNEL}/scripts/check-feature.py" --repo "$DOC" --feature native-demo --stage req-review \
   >"${SCRATCH}"/idev-doc-native.out || { rm -rf "$DOC"; cat "${SCRATCH}"/idev-doc-native.out; fail "native .idev ticket should pass req-review"; }
 echo "=== lock: docs skill is the delivery entry ==="
+progress "lock: docs skill is the delivery entry"
 DOC_SKILL="${KERNEL}/docs/SKILL.md"
 test -f "$DOC_SKILL" || fail "missing docs/SKILL.md"
 grep -q 'setup-agents-docs/SKILL.md' "$DOC_SKILL" || fail "docs skill must open setup-agents-docs"
@@ -1855,6 +1937,7 @@ rm -rf "$DOC"
 echo "OK  doc home"
 
 echo "=== lock: healthcheck counts smoke WARN and does not nest path-view ==="
+progress "lock: healthcheck counts smoke WARN and does not nest path-view"
 IDEV_ROOT="${KERNEL}" python3 - <<'PY'
 import os
 from pathlib import Path
@@ -1888,6 +1971,7 @@ print("OK  healthcheck structure")
 PY
 
 echo "=== lock: scripts with a shebang are executable ==="
+progress "lock: scripts with a shebang are executable"
 for s in "${KERNEL}/scripts/"*.sh "${KERNEL}/scripts/"*.py; do
   head -1 "$s" | grep -q '^#!' || continue
   [ -x "$s" ] || fail "script has a shebang but is not executable: ${s##*/idev/}"
@@ -1895,6 +1979,7 @@ done
 echo "OK  script exec bits"
 
 echo "=== lock: published tree keeps no run residue or real home paths ==="
+progress "lock: published tree keeps no run residue or real home paths"
 # Proposal 20261027 §6. Traces, reviews, promptfoo, proposals, lessons and the
 # verify target stay on disk for audits; they must not be in the published tree.
 # /Users/alice, /Users/x and /Users/USER in design/ and testdata are placeholders.
@@ -1915,6 +2000,7 @@ fi
 echo "OK  published tree has no run residue"
 
 echo "=== lock: kernel pages do not invent doc dirs or module ledgers ==="
+progress "lock: kernel pages do not invent doc dirs or module ledgers"
 if rg -q 'docs/debt' "${KERNEL}/conventions/evidence.md"; then
   fail "evidence.md must not name docs/debt; setup-agents-docs Rule 10 has no such directory"
 fi
@@ -1924,6 +2010,7 @@ fi
 echo "OK  doc dirs and ledgers"
 
 echo "=== lock: unbound tickets count only outside the kernel ==="
+progress "lock: unbound tickets count only outside the kernel"
 [ ! -e "${KERNEL}/scripts/pin-summary-check.sh" ] || fail "pin-summary-check.sh must stay deleted"
 UB="$(mktemp -d)"
 mkdir -p "$UB/.idev/traces"
@@ -1938,6 +2025,7 @@ grep -q '^| `feature: -` 未绑票 | 0 ' <<<"$K_OUT" \
 echo "OK  unbound scope"
 
 echo "=== lock: workflow syntax, checker and driver agree ==="
+progress "lock: workflow syntax, checker and driver agree"
 python3 - "${KERNEL}" <<'PY' || fail "workflow-schema.md kind table differs from workflow_spec.KINDS"
 import re, sys
 from pathlib import Path
@@ -2062,6 +2150,7 @@ rm -rf "$WFA"
 echo "OK  workflow syntax, checker, driver"
 
 echo "=== lock: the kind table has one source and the copies are current ==="
+progress "lock: the kind table has one source and the copies are current"
 # registry/kinds.yaml is the source; five copies are generated from it
 # (two Python tables, one JSON enum, two prose tables). A stale copy is how
 # the old five-way duplication came back, so check it here rather than
@@ -2081,6 +2170,7 @@ grep -q "^KIND_COMMANDS = _gen.KIND_COMMANDS" "${KERNEL}/scripts/lib/workflow_de
 echo "OK  one kind source"
 
 echo "=== lock: signoffs follow the risk tier ==="
+progress "lock: signoffs follow the risk tier"
 bash "${KERNEL}/test/check-feature-tiers.sh" >/dev/null 2>&1 \
   || fail "check-feature tier rules broke (bash test/check-feature-tiers.sh)"
 python3 "${KERNEL}/scripts/test_signals.py" >/dev/null 2>&1 \
@@ -2146,6 +2236,7 @@ run_test test_solo_e2e.py \
 echo "OK  tier signoffs and single writer"
 
 echo "=== lock: a gate is answered by the person's 确认 ==="
+progress "lock: a gate is answered by the person's 确认"
 if command -v go >/dev/null 2>&1; then
   bash "${KERNEL}/test/gate-channel.sh" >/dev/null 2>&1 \
     || fail "gate channel broke (bash test/gate-channel.sh)"
@@ -2160,6 +2251,7 @@ else
 fi
 
 echo "=== lock: a turn speaks before it stalls ==="
+progress "lock: a turn speaks before it stalls"
 TB="${ROOT}/turn-budget.py"
 FIX="${ROOT}/../test/fixtures/turn-budget"
 must_fail() {
@@ -2204,6 +2296,7 @@ python3 "${KERNEL}/scripts/test_session_cost.py" >/dev/null 2>&1 \
 echo "OK  turn budget"
 
 echo "=== lock: the conductor's cold start stays within budget ==="
+progress "lock: the conductor's cold start stays within budget"
 python3 "${KERNEL}/scripts/test_cold_start.py" >/dev/null 2>&1 \
   || fail "cold-start-size no longer counts only the two cold-start pages, or reads more than opened (python3 scripts/test_cold_start.py)"
 python3 "${KERNEL}/scripts/cold-start-size.py" --kernel "${KERNEL}" >"${SCRATCH}/idev-cold-start.out" 2>&1 \
@@ -2215,6 +2308,7 @@ echo "OK  cold start"
 # family as refs-check and agents-check: the kernel's own sources agreeing
 # with each other, not a judgement about anyone's code.
 echo "=== lock: every rule can be reached without remembering it ==="
+progress "lock: every rule can be reached without remembering it"
 python3 "${KERNEL}/scripts/trigger-check.py" --kernel "${KERNEL}" >"${SCRATCH}/idev-trigger.out" 2>&1 \
   || { cat "${SCRATCH}/idev-trigger.out"; fail "a canon rule has no §2 signal and no §4 thought (python3 scripts/trigger-check.py)"; }
 echo "OK  rule reachability"
@@ -2225,6 +2319,7 @@ echo "OK  rule reachability"
 # `unittest.main()` — passing because running it ran nothing. Same family as
 # rule reachability: a check reachable only by someone who thought of it.
 echo "=== lock: every test is reached, and runs when it is ==="
+progress "lock: every test is reached, and runs when it is"
 python3 "${KERNEL}/scripts/test-roster.py" --kernel "${KERNEL}" >"${SCRATCH}/idev-test-roster.out" 2>&1 \
   || { cat "${SCRATCH}/idev-test-roster.out"; fail "a test is named nowhere, asserts nothing, or broke (python3 scripts/test-roster.py)"; }
 echo "OK  test roster"
@@ -2238,6 +2333,7 @@ echo "OK  test roster"
 # the caller's own transcript. 13 seconds is a cheap way to not find that
 # out by accident.
 echo "=== lock: the golden snapshots still match ==="
+progress "lock: the golden snapshots still match"
 bash "${KERNEL}/test/golden/record.sh" --verify >"${SCRATCH}/idev-golden.out" 2>&1 \
   || { tail -30 "${SCRATCH}/idev-golden.out"; fail "golden snapshots drifted (bash test/golden/record.sh --verify)"; }
 echo "OK  golden snapshots"
@@ -2247,6 +2343,7 @@ echo "OK  golden snapshots"
 # nothing local did, so a contract broken here waited for a push to surface.
 # Folded in rather than listed in two places — CI gets it by running selfcheck.
 echo "=== lock: delegation layer smoke ==="
+progress "lock: delegation layer smoke"
 bash "${KERNEL}/scripts/agent-smoke.sh" >"${SCRATCH}/idev-smoke.out" 2>&1 \
   || { tail -30 "${SCRATCH}/idev-smoke.out"; fail "agent-smoke broke (bash scripts/agent-smoke.sh)"; }
 echo "OK  delegation smoke"

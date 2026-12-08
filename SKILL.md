@@ -70,7 +70,7 @@ S8 每步按 `workflow.py next` 打出的 `DELEGATE` 行派活（`DELEGATE none`
 
 聊天回合先让人看见一句，再去做会堵住的事。一条助手消息是一个回合，里面有几次只读都算一个。
 
-1. `block_until_ms` 大于 30000 的命令发出之前，先写一句：命令、预算、在等什么。`scripts/selfcheck.sh`、`test/golden/record.sh`、`test/gate-channel.sh`、`test/lease-channel.sh` 同样先写这一句，再放后台，结束再报。后台任务不再用前台 `sleep` 等它：宿主会在任务结束时唤醒本会话。
+1. `block_until_ms` 大于 30000 的命令发出之前，先写一句：命令、预算、在等什么。`scripts/selfcheck.sh`、`test/golden/record.sh`、`test/gate-channel.sh`、`test/lease-channel.sh` 同样先写这一句，再放后台，结束再报。后台任务不再用前台 `sleep` 等它：宿主会在任务结束时唤醒本会话。完成通知到达之前不轮询输出文件；要知道进度就读一次，`scripts/selfcheck.sh` 每跑完一段往标准错误打一行 `[progress] 第几段/共几段 已用秒数 段名`。派出子 agent 时写明预计多久。
 2. 连续 8 个只有工具、没有正文的回合之后，先写一句现状再继续。
 3. 不用 `claude -p` 或 `agent -p` 做存活探测。存活是一次不调用工具的一行回复。`scripts/healthcheck.sh` 和 `scripts/agent-smoke.sh` 是全量检查，与下面四条套件一样先说一句再放后台。
 4. 结构问题先跑 `scripts/codegraph-sync.sh`，再一次 `codegraph_context`。查不到就停并写明查不到。时刻和 `reason` 只认 [boost.md](references/boost.md)「索引何时更新」。代码有没有变动由脚本判定，没变就跳过。
