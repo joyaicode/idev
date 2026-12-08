@@ -75,6 +75,10 @@ S8 每步按 `workflow.py next` 打出的 `DELEGATE` 行派活（`DELEGATE none`
 3. 不用 `claude -p` 或 `agent -p` 做存活探测。存活是一次不调用工具的一行回复。`scripts/healthcheck.sh` 和 `scripts/agent-smoke.sh` 是全量检查，与下面四条套件一样先说一句再放后台。
 4. 结构问题先跑 `scripts/codegraph-sync.sh`，再一次 `codegraph_context`。查不到就停并写明查不到。时刻和 `reason` 只认 [boost.md](references/boost.md)「索引何时更新」。代码有没有变动由脚本判定，没变就跳过。
 5. **彼此无依赖的只读调用并进一条消息。** 一轮一个只读、连着走十几轮，是人真正在等的那种慢。要看上一条结果才能决定下一条读什么，或者中间有写操作，不在此列 —— 那是有依赖，分开是对的。
+6. **检查跟着改动走。** 只改规约页，跑 `scripts/syntax-check.sh` 和 `scripts/agents-check.py`；改了哪个脚本，跑它的那一个测试文件；全部改完再跑一次 `scripts/selfcheck.sh`。不在每改一处之后重跑全套。
+7. **一次写不完的长内容分段写。** 一段超过约 3000 token 的输出，一次生成要三十秒以上；拆成几次写，每次先写一部分。
+
+`scripts/session-cost.py` 量一份会话转录的时间去向：模型步数与延迟、工具等待、长输出步骤、上下文大小、各类命令的等待与返回正文。审查耗时先跑它，不手写解析转录的脚本。
 
 `scripts/turn-budget.py` 对一份转录判这些事（`serial_reads` 的判法、`--min-reads` / `--min-ratio`、
 哪些长命令名单也判：[agent-accuracy.md](references/agent-accuracy.md)「批量仍不是门禁」）：第一句之前的

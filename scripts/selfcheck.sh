@@ -2197,6 +2197,10 @@ python3 "$TB" "${FIX}/shared-reads.jsonl" >/dev/null || fail "the same reads sha
 # name with a dot in it, a HANDOFF that forgets it is not a stop.
 python3 "${KERNEL}/scripts/test_turn_cost.py" >/dev/null 2>&1 \
   || fail "turn-cost locks broke: read-only判定 / 比率 / 转录格式 / 会话定位 (python3 scripts/test_turn_cost.py)"
+# session-cost reads a transcript the way the timing reviews do: one message
+# is one step, tool wait is not model time, an overnight gap is not a step.
+python3 "${KERNEL}/scripts/test_session_cost.py" >/dev/null 2>&1 \
+  || fail "session-cost misreads a transcript: 分块合并 / 工具等待 / 过夜间隔 / 等人 (python3 scripts/test_session_cost.py)"
 echo "OK  turn budget"
 
 echo "=== lock: the conductor's cold start stays within budget ==="
