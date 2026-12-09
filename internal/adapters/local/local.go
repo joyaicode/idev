@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/idev/internal/adapters/kindreg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,7 +142,11 @@ func LoadPeople(paths []string) (signoff.Identity, []string, error) {
 		}
 		used = append(used, path)
 	}
-	return signoff.Identity{Whitelist: names}, used, nil
+	id, err := IdentityWithNotPeople(signoff.Identity{Whitelist: names})
+	if err != nil {
+		return signoff.Identity{}, nil, err
+	}
+	return id, used, nil
 }
 
 // --- the person's credential -------------------------------------------------
@@ -220,4 +225,15 @@ func (IDs) New() string {
 		panic(fmt.Sprintf("local: ulid: %v", err))
 	}
 	return id
+}
+
+// identityWithNotPeople fills in the refused words from the registry, so the
+// Go side and the Python side refuse the same names. A registry that cannot
+// be read is reported: carrying on without it would mean guessing the list.
+func IdentityWithNotPeople(id signoff.Identity) (signoff.Identity, error) {
+	reg, err := kindreg.Load()
+	if err != nil {
+		return signoff.Identity{}, fmt.Errorf("local: %w", err)
+	}
+	return id.WithNotPeople(reg.NotPeople()), nil
 }

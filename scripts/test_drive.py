@@ -144,7 +144,7 @@ class Drive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name) / "one"
         repo.mkdir()
-        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python", IDEV_RUN_WRITER="python",
+        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python",
                    IDEV_DATA=str(Path(tmp.name) / "data"),
                    PATH="/usr/bin" + os.pathsep + os.environ.get("PATH", ""), **GIT)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
@@ -178,7 +178,7 @@ class Drive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name) / "one"
         repo.mkdir()
-        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python", IDEV_RUN_WRITER="python",
+        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python",
                    IDEV_DATA=str(Path(tmp.name) / "data"),
                    PATH="/usr/bin" + os.pathsep + os.environ.get("PATH", ""), **GIT)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
@@ -294,7 +294,7 @@ class Drive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name) / "one"
         repo.mkdir()
-        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python", IDEV_RUN_WRITER="python",
+        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python",
                    IDEV_DATA=str(Path(tmp.name) / "data"),
                    PATH="/usr/bin" + os.pathsep + os.environ.get("PATH", ""), **GIT)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
@@ -367,7 +367,7 @@ class Drive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name) / "one"
         repo.mkdir()
-        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python", IDEV_RUN_WRITER="python",
+        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python",
                    IDEV_DATA=str(Path(tmp.name) / "data"),
                    PATH="/usr/bin" + os.pathsep + os.environ.get("PATH", ""), **GIT)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
@@ -415,7 +415,7 @@ class Drive(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         repo = Path(tmp.name) / "one"
         repo.mkdir()
-        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python", IDEV_RUN_WRITER="python",
+        env = dict(os.environ, IDEV_BIN="off", IDEV_ENGINE="python",
                    IDEV_DATA=str(Path(tmp.name) / "data"),
                    PATH="/usr/bin" + os.pathsep + os.environ.get("PATH", ""), **GIT)
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)

@@ -230,3 +230,23 @@ func indexOf(s, sub string) int {
 	}
 	return -1
 }
+
+// The refused words come from registry/kinds.yaml on both sides. A word added
+// there is refused here without editing this package, and a caller that
+// forgets to hand them in is refused by the old list rather than waved through.
+func TestNotPeopleComesFromTheRegistry(t *testing.T) {
+	words := map[string]bool{"glm": true, "agent": true, "some-new-model": true}
+	id := signoff.BlacklistOnly("idev-coder").WithNotPeople(words)
+	for _, name := range []string{"some-new-model", "glm-4.6", "agent some-new-model"} {
+		if id.IsHuman(name) {
+			t.Errorf("IsHuman(%q) = true; the word is in the registry", name)
+		}
+	}
+	if !id.IsHuman("wangwei794") {
+		t.Error("a person must still sign")
+	}
+	// Without the list the fallback still refuses what was always refused.
+	if signoff.BlacklistOnly().IsHuman("claude") {
+		t.Error("IsHuman(claude) = true with no NotPeople; the fallback list must still refuse it")
+	}
+}

@@ -22,7 +22,7 @@ authority: normative（治理点的登记表以本页为唯一真源；G 编号�
 
 | id | 治理点 | 形式 | 落点 | 权威页 |
 |---|---|---|---|---|
-| G1 | 签字权不可下放（agent 名字签字代码层拒） | go强制+机检 | `workflow_spec.is_human` 词表、`signoff/identity.go`、record 侧核对 | chat-confirm-signoff.md |
+| G1 | 签字权不可下放（agent 名字签字代码层拒） | go强制+机检 | 拒签名单只有一份：`registry/kinds.yaml` 的 `not_people`，`workflow_spec.is_human` 与 `signoff/identity.go` 都读它；另有 record 侧核对 | chat-confirm-signoff.md |
 | G2 | 回报诚实性机检（evidence-present / no-signoff-write / brief-complete / return-schema / metrics-shape） | 机检 | `delegation.py write` | agents-evolve.md |
 | G3 | AUTO 只信自己现场跑的检查（不认事先存的文件） | 机检 | `workflow.py run_auto_check` | workflow-schema.md |
 | G4 | pre_tool 三拒绝（手写 reopen_baseline / 绕 Go 引擎 / 越租约写） | best-effort hook | `hooks/pre_tool.py`；权威在 record 侧 | hitl-risk-tiers.md |
@@ -42,6 +42,22 @@ authority: normative（治理点的登记表以本页为唯一真源；G 编号�
 | G18 | 删除预算（迭代删除行数 ≥ 新增，只 WARN） | 观测 | `deletion-budget.py` | self-evolution.md |
 
 新治理点 = 本表加行 + 各自落点实现，行里写清形式（prompt / 机检 / go强制 / 观测 / best-effort hook）与权威页。**形式是事实陈述不是承诺**：prompt 级行被绕不报警，写在这里让人知道哪条防线是纸面的。
+
+## Python 与 Go 各管什么
+
+同一套规则有两份代码：Python 在 `scripts/`，Go 在 `internal/` 与 `cmd/idev`。两边不是各写一遍全部规则，而是按层分开。改之前先看改动落在哪一层。
+
+| 改动 | 落在哪一边 | 原因 |
+|---|---|---|
+| 签字门、租约、运行记录、密封基线、委派编号、审计这些带状态的写操作 | Go | 这一半在实际运行：产品仓运行记录里的租约号全部由 Go 发出 |
+| 编排、组委派包、打印提示、留痕检查、各种度量脚本 | Python | 改动最频繁的部分都在这里，与 Go 无关 |
+| 两边都要用的名单（步骤类型、执行者、拒签的名字） | `registry/kinds.yaml` | 改这一份，再跑 `python3 scripts/gen-kinds.py`；两侧都从它读，`gen-kinds.py --check` 在自检里保证副本没有过期 |
+
+- 引擎只有一个开关 `IDEV_ENGINE`。它同时决定签字门和租约走哪一边、运行记录由谁写入。以前的 `IDEV_RUN_WRITER` 已并入，不再读取。
+- Go 的领域包（如 `internal/domain/signoff`）不引用其它内部包，名单由调用方传进去。
+- 两边的行为一致性由 golden 快照（`test/golden/record.sh`）和 `test/gate-channel.sh`、`test/lease-channel.sh` 锁住。改到上表第一行的规则时，这三处要一起跑。
+
+依据与取证见 `state/proposals/20261209-python-go-boundary.md`。
 
 ## 对照 Claude hooks/permission 的差距分析
 

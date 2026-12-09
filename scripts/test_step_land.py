@@ -65,7 +65,6 @@ class StepAndLand(unittest.TestCase):
         (self.ticket / "verify" / "run.md").write_text("ran\n", encoding="utf-8")
         self.env = dict(os.environ, IDEV_BIN=binary, IDEV_DATA=str(Path(tmp.name) / "data"))
         self.env.pop("IDEV_ENGINE", None)
-        self.env.pop("IDEV_RUN_WRITER", None)
         self.run_workflow("start", "demo-code", "--feature", "demo")
         self.commands: list[str] = []
 

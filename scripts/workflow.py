@@ -524,15 +524,15 @@ def _idev_bin_path() -> str | None:
 def run_writer_go() -> bool:
     """True when Go owns the run.yaml bytes (phase 1 §6 A).
 
-    Unset → Go when the binary is on disk (thin client default).
-    IDEV_RUN_WRITER=python keeps the flock path for break-glass / no-binary.
-    IDEV_RUN_WRITER=go forces Go and fails closed if the binary is missing.
+    Follows IDEV_ENGINE (the one engine switch): python keeps the flock path
+    for break-glass / no-binary; go writes through Go when the binary is on
+    disk. IDEV_RUN_WRITER is no longer read.
     """
-    flag = (os.environ.get("IDEV_RUN_WRITER") or "").strip().lower()
-    if flag in ("python", "py"):
+    # One switch for both halves of the engine. Until 2026-12-09 IDEV_ENGINE
+    # chose the gate and lease channel and IDEV_RUN_WRITER chose who writes
+    # run.yaml, so the two could disagree; IDEV_ENGINE now settles both.
+    if not go_engine():
         return False
-    if flag == "go":
-        return True
     return _idev_bin_path() is not None
 
 
@@ -542,12 +542,12 @@ def idev_bin() -> str:
         return found
     raise Blocked(
         "run.yaml Go writer needs the idev binary: go build -o bin/idev ./cmd/idev "
-        "(or set IDEV_BIN); IDEV_RUN_WRITER=python falls back to the Python flock"
+        "(or set IDEV_BIN); IDEV_ENGINE=python falls back to the Python flock"
     )
 
 
 def save_run(path: Path, mutate) -> dict:
-    """Read-mutate-write run.yaml. When IDEV_RUN_WRITER selects Go, only Go
+    """Read-mutate-write run.yaml. When IDEV_ENGINE selects Go, only Go
     writes the bytes (and holds run.yaml.lock). Do not flock in Python first —
     that deadlocks with idev's own flock on the same sibling lock file.
     Empty-file races are closed by Go always comparing --expect-sha256,

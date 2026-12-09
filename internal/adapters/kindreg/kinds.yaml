@@ -77,6 +77,14 @@ conductor:
 # "skip the human" that the kernel exists to prevent.
 forbidden: [auto.seal, auto.accepted, skip.signoff, multi.module.load]
 
+# Names that may never sign, whoever lists them. A signer whose whole name,
+# or any one of its word tokens, is in this list is refused. The Python side
+# and the Go side both read it from here; before 2026-12-09 each kept its own
+# copy. Edit this list, run `python3 scripts/gen-kinds.py`.
+not_people: [agent, ai, cursor, assistant, claude, gpt, chatgpt, codex, gemini, grok,
+  copilot, composer, sonnet, opus, deepseek, glm, qwen, kimi, llm, bot, model,
+  subagent, conductor, system, root, human]
+
 kinds:
   # --- the conductor keeps these ------------------------------------------
   preflight.inputs:

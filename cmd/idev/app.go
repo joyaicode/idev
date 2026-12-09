@@ -1465,7 +1465,11 @@ func (a app) tokenInit(args []string) error {
 	if !a.isTTY() {
 		return errors.New("the credential is issued to a person at their own terminal, and this is not one")
 	}
-	if !(signoff.Identity{}).IsHuman(*handle) {
+	id, err := local.IdentityWithNotPeople(signoff.Identity{})
+	if err != nil {
+		return err
+	}
+	if !id.IsHuman(*handle) {
 		return fmt.Errorf("%q names an agent or a model, not a person", *handle)
 	}
 	data, err := local.DataDir()

@@ -302,19 +302,19 @@ class GoRunYamlWriter(unittest.TestCase):
         sys.path.insert(0, str(HERE / "lib"))
         import workflow  # noqa: E402
         idev = pinned_idev()
-        was = os.environ.pop("IDEV_RUN_WRITER", None), os.environ.get("IDEV_BIN")
+        was = os.environ.pop("IDEV_ENGINE", None), os.environ.get("IDEV_BIN")
         try:
-            os.environ.pop("IDEV_RUN_WRITER", None)
+            os.environ.pop("IDEV_ENGINE", None)
             if idev:
                 os.environ["IDEV_BIN"] = str(idev)
                 self.assertTrue(workflow.run_writer_go())
-            os.environ["IDEV_RUN_WRITER"] = "python"
+            os.environ["IDEV_ENGINE"] = "python"
             self.assertFalse(workflow.run_writer_go())
-            os.environ["IDEV_RUN_WRITER"] = "go"
+            os.environ["IDEV_ENGINE"] = "go"
             if idev:
                 self.assertTrue(workflow.run_writer_go())
         finally:
-            for key, val in zip(("IDEV_RUN_WRITER", "IDEV_BIN"), was):
+            for key, val in zip(("IDEV_ENGINE", "IDEV_BIN"), was):
                 if val is None:
                     os.environ.pop(key, None)
                 else:
@@ -360,13 +360,13 @@ class GoRunYamlWriter(unittest.TestCase):
                 data["steps"][0]["evidence"] = "verify/plan.yaml"
                 return data
 
-            env_was = os.environ.get("IDEV_RUN_WRITER"), os.environ.get("IDEV_BIN")
-            os.environ["IDEV_RUN_WRITER"] = "go"
+            env_was = os.environ.get("IDEV_ENGINE"), os.environ.get("IDEV_BIN")
+            os.environ.pop("IDEV_ENGINE", None)
             os.environ["IDEV_BIN"] = str(idev)
             try:
                 workflow.save_run(path, bump)
             finally:
-                for key, val in zip(("IDEV_RUN_WRITER", "IDEV_BIN"), env_was):
+                for key, val in zip(("IDEV_ENGINE", "IDEV_BIN"), env_was):
                     if val is None:
                         os.environ.pop(key, None)
                     else:

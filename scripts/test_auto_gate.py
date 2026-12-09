@@ -178,7 +178,7 @@ class AutoGate(unittest.TestCase):
 
 
 class GoWriterRecords(unittest.TestCase):
-    """IDEV_RUN_WRITER=go: workflow computes, idev run write owns the bytes."""
+    """The Go engine: workflow computes, idev run write owns the bytes."""
 
     def test_a_plan_pass_goes_through_go(self) -> None:
         idev = testenv.go_binary()
@@ -190,7 +190,7 @@ class GoWriterRecords(unittest.TestCase):
         assemble(repo)
         env = {
             **os.environ,
-            "IDEV_RUN_WRITER": "go",
+            "IDEV_ENGINE": "go",
             "IDEV_BIN": str(idev),
             "IDEV_DATA": str(repo / ".idev-data"),
             "PYTHONUNBUFFERED": "1",

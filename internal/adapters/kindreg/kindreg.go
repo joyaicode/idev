@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"fmt"
 	"sort"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -76,7 +77,10 @@ type file struct {
 	Agents        map[string]Agent `yaml:"agents"`
 	Conductor     conductorLabels  `yaml:"conductor"`
 	Forbidden     []string         `yaml:"forbidden"`
-	Kinds         map[string]Kind  `yaml:"kinds"`
+	// NotPeople are the names that may never sign. The signoff domain
+	// reads them from here, so the Python side and this side share one list.
+	NotPeople []string        `yaml:"not_people"`
+	Kinds     map[string]Kind `yaml:"kinds"`
 }
 
 // Registry is the parsed table.
@@ -85,6 +89,12 @@ type Registry struct {
 	kinds     map[string]Kind
 	forbidden map[string]bool
 	s0Agent   string
+	notPeople map[string]bool
+}
+
+// NotPeople are the names that may never sign, lowercased.
+func (r *Registry) NotPeople() map[string]bool {
+	return r.notPeople
 }
 
 var embedded *Registry
@@ -134,6 +144,7 @@ func Parse(raw []byte) (*Registry, error) {
 		agents:    make(map[string]Agent, len(f.Agents)),
 		kinds:     make(map[string]Kind, len(f.Kinds)),
 		forbidden: make(map[string]bool, len(f.Forbidden)),
+		notPeople: make(map[string]bool, len(f.NotPeople)),
 	}
 	for name, a := range f.Agents {
 		a.Name = name
@@ -147,6 +158,12 @@ func Parse(raw []byte) (*Registry, error) {
 	}
 	for _, k := range f.Forbidden {
 		r.forbidden[k] = true
+	}
+	for _, w := range f.NotPeople {
+		r.notPeople[strings.ToLower(w)] = true
+	}
+	if len(r.notPeople) == 0 {
+		return nil, fmt.Errorf("kindreg: registry lists no not_people; nobody could be refused as an agent")
 	}
 	for name, k := range f.Kinds {
 		k.Name = name

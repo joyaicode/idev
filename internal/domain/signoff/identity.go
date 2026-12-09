@@ -7,30 +7,19 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Names that are never a person.
+// Names that are never a person come from registry/kinds.yaml (`not_people`),
+// the same list the Python side reads. Identity carries them in NotPeople;
+// the domain package takes them as a value and does not import the registry.
 //
 // In idevd this is a backstop rather than the mechanism: `by` is not supplied
 // by the caller at all, it is the handle of the authenticated principal, and
 // the domain invariant is that the principal's kind is human (design §10.2,
 // threat T1). The list still matters for two things — importing historical
-// run.yaml files, and keeping byte-parity with the Python implementation
-// while both exist.
+// run.yaml files, and keeping parity with the Python implementation.
 //
 // The `idev-` prefix and the agent/assistant substrings cover the five kernel
-// agents and any added later; the words below are for models that sign under
-// their own product name.
-var agentWords = map[string]bool{
-	// the original four
-	"agent": true, "ai": true, "cursor": true, "assistant": true,
-	// models
-	"claude": true, "gpt": true, "chatgpt": true, "codex": true,
-	"gemini": true, "grok": true, "copilot": true, "composer": true,
-	"sonnet": true, "opus": true, "deepseek": true, "glm": true,
-	"qwen": true, "kimi": true,
-	// roles, which are not people
-	"llm": true, "bot": true, "model": true, "subagent": true,
-	"conductor": true, "system": true, "root": true, "human": true,
-}
+// agents and any added later; the words in NotPeople are for models that sign
+// under their own product name.
 
 var (
 	idevPrefix = regexp.MustCompile(`^idev[-_]`)
@@ -50,11 +39,33 @@ type Identity struct {
 	// Agents from registry/kinds.yaml, so a newly registered agent is
 	// refused without editing this file.
 	Agents []string
+	// NotPeople are the words that may never sign, lowercased, from the same
+	// registry. A nil NotPeople refuses every model name that was listed
+	// before the list moved to the registry, so a caller that forgets to
+	// pass it is stricter, not more permissive.
+	NotPeople map[string]bool
+}
+
+// notPeopleFallback is what a nil NotPeople falls back to: the words the
+// registry listed when this field was introduced.
+var notPeopleFallback = map[string]bool{
+	"claude": true, "gpt": true, "chatgpt": true, "codex": true,
+	"gemini": true, "grok": true, "copilot": true, "composer": true,
+	"sonnet": true, "opus": true, "deepseek": true, "glm": true,
+	"qwen": true, "kimi": true,
+	"llm": true, "bot": true, "model": true, "subagent": true,
+	"conductor": true, "system": true, "root": true, "human": true,
 }
 
 // BlacklistOnly is the policy when no people.yaml is configured.
 func BlacklistOnly(agents ...string) Identity {
 	return Identity{Agents: agents}
+}
+
+// WithNotPeople returns id reading its refused words from words.
+func (id Identity) WithNotPeople(words map[string]bool) Identity {
+	id.NotPeople = words
+	return id
 }
 
 // Warning explains why the whitelist is not in force, or "" when it is.
@@ -75,7 +86,7 @@ func (id Identity) IsHuman(by string) bool {
 		return false
 	}
 	low := strings.ToLower(strings.TrimSpace(norm.NFKC.String(name)))
-	if namesAnAgent(low) {
+	if id.namesAnAgent(low) {
 		return false
 	}
 	if idevPrefix.MatchString(low) {
@@ -98,12 +109,16 @@ func (id Identity) IsHuman(by string) bool {
 // namesAnAgent reports whether the lowercased name names an agent or a
 // model, whole or in any one of its word tokens — "glm-4.6" and "Grok Bot"
 // hit the set token by token rather than only whole.
-func namesAnAgent(low string) bool {
-	if agentWords[low] {
+func (id Identity) namesAnAgent(low string) bool {
+	words := id.NotPeople
+	if len(words) == 0 {
+		words = notPeopleFallback
+	}
+	if words[low] {
 		return true
 	}
 	for _, tok := range nameTokens.FindAllString(low, -1) {
-		if agentWords[tok] {
+		if words[tok] {
 			return true
 		}
 	}

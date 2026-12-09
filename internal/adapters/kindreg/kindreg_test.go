@@ -227,6 +227,7 @@ schema_version: 1
 agents:
   idev-coder: {role: deliver, facts: true, boost: true, s0: true, readonly_breaks: 改代码}
 forbidden: [auto.seal]
+not_people: [agent, glm]
 kinds:
   deliver.code_pass:
     page: deliver/SKILL.md
@@ -244,10 +245,36 @@ kinds:
 	if r.S0Agent() != "idev-coder" {
 		t.Errorf("S0Agent = %q", r.S0Agent())
 	}
+	if !r.NotPeople()["glm"] || r.NotPeople()["idev-coder"] {
+		t.Errorf("NotPeople = %v; want the registry's list, lowercased", r.NotPeople())
+	}
 	if !r.IsGate("human.gate") || r.AgentFor("human.gate") != kindreg.Conductor {
 		t.Error("the gate kind was not read correctly")
 	}
 	if !r.Forbidden("auto.seal") {
 		t.Error("the forbidden list was not read")
+	}
+}
+
+// A registry without the refused names must not parse: every caller would
+// fall back to an older list and a newly listed model could sign.
+func TestParseRefusesARegistryWithNoNotPeople(t *testing.T) {
+	_, err := kindreg.Parse([]byte("schema_version: 1\nagents:\n  a: {role: x}\nnot_people: []\nkinds:\n  k: {page: p, agent: a}\n"))
+	if err == nil {
+		t.Fatal("Parse accepted a registry with an empty not_people")
+	}
+}
+
+// The embedded registry is the same file the Python side reads, so the two
+// sides refuse the same names.
+func TestEmbeddedRegistryCarriesTheRefusedNames(t *testing.T) {
+	r, err := kindreg.Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for _, w := range []string{"agent", "claude", "glm", "human", "subagent"} {
+		if !r.NotPeople()[w] {
+			t.Errorf("not_people lacks %q", w)
+		}
 	}
 }

@@ -12,10 +12,15 @@ drifted and the signoff gate is no longer one rule.
 """
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import workflow_spec as w  # noqa: E402
 
@@ -245,6 +250,43 @@ class CheckRunUsesTheGate(unittest.TestCase):
 
     def test_an_empty_quote_passes(self) -> None:
         self.assertEqual(self._run("", ""), [])
+
+
+class RegistryReadWithoutPackages(unittest.TestCase):
+    """The refused names are read from the registry, with no third-party package.
+
+    This file runs on the system interpreter with nothing installed, and the
+    kernel is imported from throwaway HOMEs too (agent-smoke links the agents
+    that way). The first cut read the list with pyyaml, which broke both.
+    """
+
+    def test_a_home_with_no_site_packages_still_refuses_agents(self) -> None:
+        home = tempfile.mkdtemp(prefix="idev-signoff-")
+        self.addCleanup(shutil.rmtree, home, True)
+        env = dict(os.environ, HOME=home, PYTHONPATH="", PYTHONUSERBASE=home + "/nobody")
+        env.pop("IDEV_ROOT", None)
+        code = (
+            "import sys; from lib import workflow_spec as w;"
+            "print(len(w.AGENT_WORDS), w.is_human('wangwei794'), w.is_human('glm-4.6'), w.is_human('agent'))"
+        )
+        done = subprocess.run(
+            [sys.executable, "-I", "-c",
+             "import sys; sys.path.insert(0, %r); %s" % (str(ROOT / "scripts"), code)],
+            capture_output=True, text=True, env=env, timeout=60,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.split(), ["26", "True", "False", "False"])
+
+    def test_an_unreadable_registry_keeps_the_old_list(self) -> None:
+        # A registry that lists nothing must not leave the gate with no
+        # refused words at all: the fallback is the list as it stood.
+        words = w._read_not_people("schema_version: 1\nkinds: {}\n")
+        self.assertEqual(words, w._read_not_people("schema_version: 1\nnot_people: []\n"))
+        self.assertIn("claude", words)
+        self.assertIn("agent", w.AGENT_WORDS)
+
+    def test_the_registry_list_is_what_is_refused(self) -> None:
+        self.assertIn("glm", w._read_not_people("not_people: [GLM, 'qwen', \"kimi\"]\n"))
 
 
 if __name__ == "__main__":

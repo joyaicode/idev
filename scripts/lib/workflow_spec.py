@@ -170,32 +170,45 @@ HESITATION = ("先", "等", "再说", "待定", "也许", "可能", "吧")
 # Names that are never a person. The `idev-` prefix and the `agent`/`assistant`
 # substrings cover the five kernel agents and anything added later; the list
 # is for models that sign under their own product name.
-AGENT_WORDS = frozenset(AGENT_NAMES) | frozenset(
-    {
-        "claude",
-        "gpt",
-        "chatgpt",
-        "codex",
-        "gemini",
-        "grok",
-        "copilot",
-        "composer",
-        "sonnet",
-        "opus",
-        "deepseek",
-        "glm",
-        "qwen",
-        "kimi",
-        "llm",
-        "bot",
-        "model",
-        "subagent",
-        "conductor",
-        "system",
-        "root",
-        "human",
-    }
-)
+def _read_not_people(text: str) -> frozenset:
+    """The refused words in a registry text, lowercased; the old list when it lists none.
+
+    A registry that cannot be read, or lists nothing, must not leave the gate
+    with no refused words: the fallback is the list as it stood before it
+    moved to the registry.
+    """
+    match = re.search(r"(?m)^not_people:\s*\[(.*?)\]", text, re.S)
+    words = [w.strip().strip("'\"").lower() for w in match.group(1).split(",") if w.strip()] if match else []
+    if not words:
+        words = [
+            "claude", "gpt", "chatgpt", "codex", "gemini", "grok", "copilot", "composer",
+            "sonnet", "opus", "deepseek", "glm", "qwen", "kimi", "llm", "bot", "model",
+            "subagent", "conductor", "system", "root", "human",
+        ]
+    return frozenset(words)
+
+
+def _not_people_from_registry() -> frozenset:
+    """The words that may not sign, read from registry/kinds.yaml.
+
+    One list for the Python side and the Go side. Before 2026-12-09 the Go
+    side kept its own copy of these words, kept in step by hand.
+
+    Read with the standard library. This module is imported wherever the
+    kernel is, including from a throwaway HOME that has no packages
+    installed, so it must not need pyyaml to answer "who may sign".
+    """
+    # The registry sits beside this file: <kernel>/scripts/lib/../../registry.
+    # Measured from here rather than through roots, because this module is
+    # imported as `lib.workflow_spec` too, a form in which its own directory
+    # is not on sys.path and `import roots` fails.
+    try:
+        text = (Path(__file__).resolve().parents[2] / "registry" / "kinds.yaml").read_text(encoding="utf-8")
+    except OSError:  # pragma: no cover - a missing registry fails elsewhere first
+        text = ""
+    return _read_not_people(text)
+
+AGENT_WORDS = frozenset(AGENT_NAMES) | _not_people_from_registry()
 
 # A name is matched token by token as well as whole, so "glm-4.6" and
 # "Grok Bot" cannot slip past the whole-string set. Any [a-z0-9]+ run hits.
