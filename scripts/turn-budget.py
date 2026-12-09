@@ -184,7 +184,9 @@ def flush(state, limit, out, min_reads=MIN_READS, min_ratio=MIN_RATIO):
     if state["silent"] > limit:
         out.append(f"silent_before={state['silent']} segment={seg}")
     if state["streak_max"] > limit:
-        out.append(f"streak={state['streak_max']} segment={seg}")
+        out.append(f"streak={state['streak_max']} segment={seg} "
+                   f"(超过上限 {limit}：连续只调工具、没写一句说明；"
+                   f"下一轮先写一句现状再做)")
     rounds = state["read_rounds"]
     reads = state["reads"]
     if reads >= min_reads and rounds and reads < min_ratio * rounds:

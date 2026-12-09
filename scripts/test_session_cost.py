@@ -88,6 +88,22 @@ class Reading(unittest.TestCase):
         self.assertEqual(SC.command_kind("Agent", {"subagent_type": "idev-coder"}), "subagent")
         self.assertEqual(SC.command_kind("Read", {"file_path": "f"}), "read")
 
+    def test_report_groups_steps_by_output_and_by_context(self):
+        # Three steps: short output in a small context, short output in a
+        # large one, and a long output. The context table holds only the
+        # first two, so a long output cannot raise a context band.
+        rows = [(1.0, 50, 50_000), (3.0, 50, 350_000), (60.0, 5000, 350_000)]
+        found = {"latencies": rows}
+        text = SC.report(dict(found, path="p", steps=3, turns=1, tools=0, tools_per_message=0.0,
+                              single_tool_share=0.0, tool_wait_s=0.0, human_wait_s=0.0, model_s=64.0,
+                              step_p50_s=3.0, step_p90_s=60.0, long_steps=1, long_steps_s=60.0,
+                              big_output_steps=1, big_output_p50_s=60.0, ctx_p50=350_000, ctx_max=350_000,
+                              output_tokens=5100, result_chars=0, by_label={}))
+        self.assertIn("3000+      n=  1  p50  60.0s", text)
+        self.assertIn("0-100      n=  1", text)
+        self.assertIn("300+       n=  1  p50   3.0s", text)
+        self.assertNotIn("200-300", text)
+
     def test_an_empty_transcript_is_zero_not_an_error(self):
         path = write([])
         found = SC.measure(path)

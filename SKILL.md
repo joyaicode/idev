@@ -80,6 +80,8 @@ S8 每步按 `workflow.py next` 打出的 `DELEGATE` 行派活（`DELEGATE none`
 
 `scripts/session-cost.py` 量一份会话转录的时间去向：模型步数与延迟、工具等待、长输出步骤、上下文大小、各类命令的等待与返回正文。审查耗时先跑它，不手写解析转录的脚本。
 
+要读图里的文字，先跑 `bash scripts/ocr.sh <图片路径>`：用 macOS 自带的文字识别在本机完成，不需要账号，也不联网。识别结果只当线索，关键内容对照截图核对；小字或被裁切的部分先放大或裁出来再识别。没有 `swiftc` 的机器它退出码为 3，这时直接读图。
+
 `scripts/turn-budget.py` 对一份转录判这些事（`serial_reads` 的判法、`--min-reads` / `--min-ratio`、
 哪些长命令名单也判：[agent-accuracy.md](references/agent-accuracy.md)「批量仍不是门禁」）：第一句之前的
 无正文回合、连续无正文回合、`block_until_ms` 大于 30000 且前后两条都没有正文、`claude -p` /

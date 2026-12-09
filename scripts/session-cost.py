@@ -170,6 +170,9 @@ def measure(path: Path) -> dict:
         "output_tokens": sum(s["out"] for s in steps),
         "result_chars": sum(r[2] for r in results),
         "by_label": {k: {"n": v[0], "wait_s": v[1], "chars": v[2]} for k, v in by_label.items()},
+        # The step rows themselves, for grouping by something this script
+        # did not anticipate. Latency, output tokens, context, tool count.
+        "latencies": latencies,
     }
 
 
@@ -182,7 +185,33 @@ def _minutes(seconds: float) -> str:
     return "%.1f min" % (seconds / 60)
 
 
+def _buckets(rows: list, edges: list, pick) -> list:
+    """(label, latencies) for each band of `pick`; empty bands are left out.
+    """
+    out = []
+    bands = list(zip(edges, edges[1:] + [None]))
+    for lo, hi in bands:
+        band = [r[0] for r in rows if pick(r) >= lo and (hi is None or pick(r) < hi)]
+        if not band:
+            continue
+        if hi is None:
+            label = "%d+" % lo
+        else:
+            label = "%d-%d" % (lo, hi)
+        out.append((label, band))
+    return out
+
+
+def _bucket_lines(title: str, rows: list, edges: list, pick) -> list:
+    lines = [title]
+    for label, band in _buckets(rows, edges, pick):
+        lines.append("  %-10s n=%3d  p50 %5.1fs  p90 %5.1fs  total %s" % (
+            label, len(band), _p(band, 0.5), _p(band, 0.9), _minutes(sum(band))))
+    return lines
+
+
 def report(found: dict) -> str:
+    rows = found["latencies"]
     lines = [
         "# session-cost %s" % found["path"],
         "steps=%d turns=%d tool_calls=%d" % (found["steps"], found["turns"], found["tools"]),
@@ -196,8 +225,15 @@ def report(found: dict) -> str:
         "context p50 %dk, max %dk; output %dk tokens; tool results %dk chars" % (
             found["ctx_p50"] / 1000, found["ctx_max"] / 1000, found["output_tokens"] / 1000, found["result_chars"] / 1000),
         "",
-        "%-24s %6s %12s %12s" % ("tool", "calls", "wait", "result chars"),
     ]
+    # What a slow step is slow in. Output first: the same rows with output
+    # held under 1k tokens are then grouped by context, so the two do not
+    # mix. Tool count comes from a separate pass and is not bucketed here.
+    lines += _bucket_lines("by output tokens:", rows, [0, 100, 300, 1000, 3000], lambda r: r[1])
+    lines += _bucket_lines("by context in k tokens (output under 1k tokens):", [r for r in rows if r[1] < 1000],
+                           [0, 100, 200, 300], lambda r: r[2] // 1000)
+    lines.append("")
+    lines.append("%-24s %6s %12s %12s" % ("tool", "calls", "wait", "result chars"))
     for label, row in sorted(found["by_label"].items(), key=lambda kv: -kv[1]["wait_s"]):
         lines.append("%-24s %6d %12.1fs %12dk" % (label, row["n"], row["wait_s"], row["chars"] / 1000))
     return "\n".join(lines)
