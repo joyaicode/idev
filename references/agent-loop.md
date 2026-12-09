@@ -67,7 +67,10 @@ DOCK reason=<STOP_REASON> loop=<drive|fanout|react|land> <一行事实>
 | drive 导体步 | 8 | `drive_run.py` `CAP = 8` |
 | 无正文助手回合 | 超过 8 判 FAIL（rounds ≥6 才查） | `turn-budget.py` / SKILL.md「回合预算」 |
 | 同签名失败 | 3 次；连续 2 次无有效变化 | `failure_signature.py` 红线 |
+| 同一 `I*` 跨步骤返工 | 2 轮 `review.fix` 后仍未关闭 | `review-findings.py stats` 的 `fix-rounds:` 行（读 `review.md` 各 `I*` 下的 `fix 轮次:`） |
 | clean_pass 整轮重跑 | 默认 5（`policy.max_clean_attempts`） | `workflow.py` `CLEAN attempt=n/cap` 行 |
+
+`fix-rounds:` 是观测行，不挡步骤：打到「达到 2 轮仍未关闭」时，导体停止自动重派，把这一条的各轮改法、证据和分歧点列出来交人决定。`fix 轮次:` 由导体在该 `I*` 的节里写，复核后仍未关闭就加一；人驳回的不计。它和同签名红线各自计数：红线管同一次修复在原地打转，这一行管同一个问题换了办法还没解决。
 
 `CLEAN attempt=<n>/<cap>` 由 `workflow.py next` 从 run 的 `revisions[]`（`FAIL -> ` 前缀）与站立 FAIL 步骤派生；派不出来打 `CLEAN attempt=untracked`，不猜数。
 

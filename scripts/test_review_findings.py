@@ -47,6 +47,53 @@ class FindingLedger(unittest.TestCase):
         )
         return done.returncode, done.stdout + done.stderr
 
+    # --- the report says which code it judged ---------------------------
+
+    def test_a_report_naming_candidate_and_baseline_warns_nothing(self) -> None:
+        path = self.write_review(
+            "feature: demo\ncandidate: 工作区 +12 -3，未跟踪 1\ncode_baseline: origin/master\n"
+            "by: idev-reviewer\n\n## 正式发现\n\n### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("review-needs-candidate", out)
+
+    def test_a_report_without_them_warns_but_passes(self) -> None:
+        # The findings may still be right, so nothing is refused; the person
+        # is told the report cannot be told from a stale one.
+        path = self.write_review(
+            "feature: demo\nby: idev-reviewer\n\n## 正式发现\n\n### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review-needs-candidate", out)
+
+    def test_a_template_placeholder_is_not_a_value(self) -> None:
+        path = self.write_review(
+            "candidate: <受审的是哪个代码状态>\ncode_baseline: origin/master\n"
+            "by: idev-reviewer\n\n### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertIn("review-needs-candidate", out)
+
+    def test_a_field_quoted_in_a_finding_is_not_the_header(self) -> None:
+        path = self.write_review(
+            "by: idev-reviewer\n\n### I1 待签收\ncandidate: src/a.py 里的写法\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertIn("review-needs-candidate", out)
+
+    # --- fix rounds, for the cross-step stop ------------------------------
+
+    def test_stats_counts_fix_rounds_of_open_findings_only(self) -> None:
+        path = self.write_review(
+            "### I1 待签收\nsrc/a.py:run 有问题\n- fix 轮次: 2\n"
+            "### I2 已签收\nsrc/b.py:go 有问题\n- fix 轮次: 1\n"
+            "### I3 已解决\nsrc/c.py:go 已修\n- fix 轮次: 2\n"
+            "### I4 待签收\nsrc/d.py:go 有问题\n")
+        rc, out = self.run_cmd("stats", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("fix-rounds: I2 1", out)
+        self.assertIn("fix-rounds: I1 2 (达到 2 轮仍未关闭，交人决定)", out)
+        self.assertNotIn("fix-rounds: I3", out)
+        self.assertNotIn("fix-rounds: I4", out)
+
     # --- the four states parse ------------------------------------------
 
     def test_all_four_states_parse(self) -> None:

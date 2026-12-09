@@ -34,7 +34,7 @@ is_background: false
    python3 $IDEV/scripts/lib/doc_home.py --repo <仓根> --feature <feature> --key work
    ```
    `--key task` 是交付票。`review.md` 和 `review/shards/` 只写 `--key work`。
-2. **读代码之前先更新索引**，再打开 `$IDEV/conventions/coding.md` §0 的 Review 七步(不是编码六步 —— 你走的是「对照基线之后」那一列):
+2. **读代码之前先更新索引**，再打开 `$IDEV/conventions/coding.md` §0 的 Review 八步(不是编码七步 —— 你走的是「对照基线之后」那一列):
    ```bash
    bash $IDEV/scripts/codegraph-sync.sh --repo <仓根> research
    ```
@@ -43,8 +43,9 @@ is_background: false
    3. 再扫 `coding-tables.md` §1:**该用的没用、不该用的用了,都是拒过**
    4. 逐条扫 §2:命中必须当轮改掉 —— 但本步是例外,见下
    5. 若有重构:核对 §3 满足条件与「两顶帽子」;混做加功能 / 无护栏绿 = 拒过
-   6. 五轴 + 栈指南;把命中与纠正写入 `review.md`。黄条不新编号。**每轴按判据查过,不是只写「过」**:正确性轴查边界/异常路径(对照 verify 维度表同源)、循环不变式(C33)、失败分支可达、契约与实现一致;性能轴无基线写「不评(T9)」,性能票引 fast-anything 证据;安全轴触及并发按 java.md「并发栈指南」五条过(锁粒度/可见性/不可变/池策略/ThreadLocal),未触及写「并发: 未触及」
-   7. 验收看同一次 `coding-scan.sh` 末尾的 `problems`（`scripts/problems-scan.sh`，只跑 `scripts/plugin/java_inspect.py`）和 `lang`（`scripts/lang-scan.sh`，只跑 `scripts/plugin/` 里的 python/go/shell/js 插件）。不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。**任一层退出码不是 0，或 `convention` 不是 0，就不算做完**。`java_hygiene.py` 的 0 不够。输出 `UNPROVEN` 不是扫干净。
+   6. 报告头部的 `candidate` 与 `code_baseline` 必填(照 `review.example.md`):写明审的是哪个代码状态、差异从哪里起。代码在审查后又变了,这份报告对应的仍是当时的 `candidate`;导体据这两行判断报告是否过期,补审受影响的范围,不用旧报告推定通过。写手的 `SIMPLIFY:` 行是简化审视的记录,简化过的位置不重复提冗余类发现;没写这一行的按没审视过处理。
+   7. 五轴 + 栈指南;把命中与纠正写入 `review.md`。黄条不新编号。**每轴按判据查过,不是只写「过」**:正确性轴查边界/异常路径(对照 verify 维度表同源)、循环不变式(C33)、失败分支可达、契约与实现一致;性能轴无基线写「不评(T9)」,性能票引 fast-anything 证据;安全轴触及并发按 java.md「并发栈指南」五条过(锁粒度/可见性/不可变/池策略/ThreadLocal),未触及写「并发: 未触及」
+   8. 验收看同一次 `coding-scan.sh` 末尾的 `problems`（`scripts/problems-scan.sh`，只跑 `scripts/plugin/java_inspect.py`）和 `lang`（`scripts/lang-scan.sh`，只跑 `scripts/plugin/` 里的 python/go/shell/js 插件）。不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。**任一层退出码不是 0，或 `convention` 不是 0，就不算做完**。`java_hygiene.py` 的 0 不够。输出 `UNPROVEN` 不是扫干净。
 
    **本步的明文例外**(`coding.md` §0 末尾):`review.report` **只记账,标题用「待签收」,本步不改代码**。待签收不是停点。
    `review.fix` 在 `accept_all_findings: true` 时改全部 `I*` —— 那是 `idev-coder` 的事。

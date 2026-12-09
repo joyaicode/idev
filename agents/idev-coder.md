@@ -130,7 +130,10 @@ mkdir -p <票目录>/workflow/logs
    ```bash
    bash $IDEV/scripts/coding-scan.sh <仓根>
    ```
+   简化审视放在这一步之前，见第 9 步。
    blocking 译成 `P#`/`C#` **当轮**改。`java hygiene` 打出的黄条若落在本轮 `CHANGED` 的 Java 上，**当轮改掉**（`new ArrayList<String>()` 改成 `new ArrayList<>()`），不要留到审查里写成一段内聚。同一次扫描末尾的 `problems` 或 `lang` 退出码不是 0 就没做完；`java_hygiene` 的 0 不够，`python3 -m compileall` 的 0 也不够。这两层只跑 idev 自带插件，不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。插件不在时是 `UNPROVEN`。扫描设 `IDEV_FEATURE` 时首次运行会把起点落 `start-snapshot.yaml`（幂等，返工不重置——ub-quality 门对照它判「有没有把质量改坏」；`CRAP-HIT` 修法指 C1 拆函数 / P5 策略）。然后清废弃、对齐注释文档。前端走 `lint-fix`。黄条视为未完成。
+
+9. **任务验证通过后，对差异做一次简化审视**（`deliver.code_pass` 与 `review.fix` 都做）。范围是本任务基线到当前候选的完整差异，含测试。问三件事：有没有只被调用一次的包装、同一个决定有没有写在两处、能不能用更少的分支表达同一件事。有改动就改掉并重跑受影响的验证；没有改动也要审视过。回报写 `SIMPLIFY:` 行。自扫（第 8 步）查的是规范命中，这一步查的是冗余，两者不互相替代；`idev-reviewer` 不替你做这一步。
 
 不要 `trace.sh append` —— trace 由导体统一写。
 
@@ -231,6 +234,7 @@ RED_FIRST: <仅 review.fix:修之前那条用例红过 + 日志路径>
 INSTRUMENT: <仅 ops.instrument:本轮登记/移除的 I# 列表;没动桩写「无」>
 ASSUMED: <这轮做了什么没验的假设,每条以 [承重] 或 [非承重] 开头;没有写「无」>
 HITS: §1 <n> 命中已改 / §2 已扫 / T# <列表或无>
+SIMPLIFY: <简化审视改了什么,file:方法名 + 一句改法 + 重跑了哪条验证 | 无改动:审视过的 file:方法名 与保留理由>
 UNRELATED: <条数,未改>
 SELFTEST: <跑了什么> → PASS | FAIL(签名 <sig>,第 <n> 轮)
 COMMAND: <构建/提交步才填:实际跑的那条命令原文>

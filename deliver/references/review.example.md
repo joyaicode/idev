@@ -3,6 +3,8 @@
 feature:
 baseline_revision:
 by:
+candidate: <受审的是哪个代码状态：已提交写 HEAD 短哈希；有未提交改动写 `工作区 +<增> -<删>，未跟踪 <n>`。审查后代码又变了，这份报告对应的是旧内容>
+code_baseline: <受审差异的起点：分支或提交，如 origin/master 或上一个提交。密封基线是需求的尺，这里是代码的起点>
 
 ## I* 的四态
 

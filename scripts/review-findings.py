@@ -26,6 +26,10 @@ reason recorded, or the next round walks it again):
                            why it was not worth fixing
     finding-recurred       the same anchor was marked 已解决 in an earlier
                            round and is back — a regression signal (WARN)
+    review-needs-candidate the report header names neither the candidate it
+                           reviewed nor the code baseline (WARN) — a report
+                           does not say which state of the code it judged
+                           cannot be told from a stale one
 
     review-findings.py check --feature F [--repo DIR]
     review-findings.py stats --feature F [--repo DIR]
@@ -96,7 +100,7 @@ def anchors_of(items: list[dict]) -> set[str]:
     return out
 
 
-def check(items: list[dict], resolved_before: set[str] | None = None) -> int:
+def check(items: list[dict], resolved_before: set[str] | None = None, text: str = "") -> int:
     errors: list[str] = []
     warns: list[str] = []
     resolved_before = resolved_before or set()
@@ -129,6 +133,15 @@ def check(items: list[dict], resolved_before: set[str] | None = None) -> int:
                 "标过已解决,现在又出现在待修清单里。回归信号:要么上次的修复"
                 "没盖住这个面,要么这条 finding 是误报(那它的驳回理由更该写)")
 
+    # review-needs-candidate: a report that does not say which state of the
+    # code it judged looks as valid after the code has changed as before.
+    # WARN, not FAIL: the findings themselves may still be right.
+    header = _header_fields(text)
+    if "candidate" not in header or "code_baseline" not in header:
+        warns.append(
+            "review-needs-candidate — review.md 头部缺 candidate / code_baseline。"
+            "没写审的是哪个代码状态,报告过期了也看不出来")
+
     for warn in warns:
         print("WARN " + warn, file=sys.stderr)
     if errors:
@@ -148,12 +161,46 @@ def cmd_check(args: argparse.Namespace) -> int:
     # Earlier rounds: sections kept below a "## 既往轮次" heading, or prior
     # review backups (review.<n>.md) in the same directory.
     resolved_before = _resolved_before(path, text)
-    rc = check(items, resolved_before)
+    rc = check(items, resolved_before, text)
     if rc == 0:
         by = _count_by(items)
         print("review-findings PASS %d findings (%s)"
               % (len(items), ", ".join(f"{k} {v}" for k, v in by.items())))
     return rc
+
+
+HEAD_FIELD = re.compile(r"(?m)^(candidate|code_baseline):\s*(\S.*)$")
+
+
+def _header_fields(text: str) -> dict[str, str]:
+    """candidate and code_baseline from the report header, as written.
+
+    Only lines above the first `## ` heading count, so a field quoted in a
+    finding's body does not stand in for the header.
+    """
+    head = text.split("\n## ", 1)[0]
+    found = {m.group(1): m.group(2).strip() for m in HEAD_FIELD.finditer(head)}
+    return {k: v for k, v in found.items() if not v.startswith("<")}
+
+
+def fix_rounds(items: list[dict]) -> dict[str, int]:
+    """How many review.fix rounds each still-open I* has been through.
+
+    Counted from `fix 轮次: N` lines inside a finding's own section, which
+    the conductor writes when a fix comes back and the finding stays open.
+    A closed finding (已解决 / 已驳回) is not counted, whoever closed it.
+    """
+    out: dict[str, int] = {}
+    for item in items:
+        if item["status"] not in ("待签收", "已签收"):
+            continue
+        hit = re.search(r"(?m)^\s*(?:-\s*)?fix 轮次:\s*(\d+)\s*$", item["body"])
+        if hit:
+            out[item["id"]] = int(hit.group(1))
+    return out
+
+
+FIX_CAP = 2
 
 
 def _resolved_before(path: Path, text: str) -> set[str]:
@@ -191,6 +238,11 @@ def cmd_stats(args: argparse.Namespace) -> int:
     print("findings: %d 签收 %d 解决 %d 驳回 %d open %d"
           % (len(items), by.get("已签收", 0), by.get("已解决", 0),
              by.get("已驳回", 0), open_now))
+    # Per-finding fix rounds, for the cross-step stop: the same I* through
+    # FIX_CAP rounds of review.fix and still open goes to a person.
+    rounds = fix_rounds(items)
+    for fid, n in sorted(rounds.items(), key=lambda kv: (kv[1], kv[0])):
+        print("fix-rounds: %s %d%s" % (fid, n, " (达到 %d 轮仍未关闭，交人决定)" % FIX_CAP if n >= FIX_CAP else ""))
     return 0
 
 

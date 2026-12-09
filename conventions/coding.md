@@ -44,6 +44,7 @@ YAGNI 的例外：预置与否看「重构距离」——把简单方案事后�
 4. 零命中 → 写具体类型，**不准**为对称先上模式。
 5. 每新增一个函数 / 导出，立刻扫 [coding-tables.md](coding-tables.md) §2 + §2.4 量化阈值；命中当场改，不准留到「写完再说」。气味驱动的结构整理按 §3 小步做。
 6. 写完按文首**底线**和**规范总则**回扫本轮 diff：问题没有被拆复杂，关键路径有失败处理与降级，扩展不改底层，无依据的段落已删，顺着读能指出重点，没有新的只有 get/set 的业务类型；净增的文件数和行数说得出换来什么、一文件一变更理由、单文件行数、每个新文件一种职责、每个触及文件为何必须动、条件链过了 §1、语法糖用了。自测自底向上：先测被调用者（最底层纯函数），再测调用方组装；跳层直接测顶层，失败定位不到层，不算自测。
+7. 自测通过后对本次差异做一次简化审视：有没有只被调用一次的包装、同一个决定写在两处、能用更少分支表达的写法。有改动就改掉并重跑受影响的验证；没有改动也要审视过。回扫 diff（第 6 步）查的是底线和总则，这一步查的是冗余。回报写 `SIMPLIFY:` 行，写明改了什么，或审视过哪些位置和保留理由。
 
 **Review（对照基线之后、请人签字之前）**
 
@@ -54,8 +55,9 @@ YAGNI 的例外：预置与否看「重构距离」——把简单方案事后�
 3. 再扫 §1：该用的没用、不该用的用了，都是拒过。
 4. 逐条扫 §2：命中必须当轮改掉，只记账不算过。
 5. 若有重构：核对 §3 满足条件与「两顶帽子」；混做加功能 / 无护栏绿 = 拒过。
-6. 五轴 + 栈指南。把命中与纠正写入 `review.md`「编码规范」节（模板见 review.example）；写五轴 / 栈指南 / 增强扫描。黄条不新编号，`I*` 的根据写 java.md 那一行的提示名。审查分片（FANOUT）时五轴按片分担——单模块按轴各派一片，合并后仍是整份五轴结果；「轴: <名>」行随 FINDING 保留。
-7. 验收看同一次 `coding-scan.sh` 末尾的 `problems` 和 `lang`。两边都是退出码 0，且插件 `convention` 为 0，才算这层扫完。退出码 2 是 `UNPROVEN`（插件文件不在）。`java_hygiene.py` 的 0、`python3 -m compileall` 的 0、以及「工具没装就跳过」，都不够。Java 插件另外看未收进 `try (` 的流、没有调用的私有方法、至少两处调用都是同一字面量的私有形参。Python 插件看 `== None`、裸 `except:`、可变默认参数。Go 插件看循环里的 `time.Sleep`。返回值丢掉与否要类型，正则分不清剩余参数和错误，不报。Shell 插件看分词位置上没加引号的变量；引号、命令替换里的引号、heredoc、`[[ ]]`、`$(( ))`，以及写了 `shellcheck disable=SC2086` 的那一处不算。JS/Vue 插件看 `==` / `!=`（已经是 `===` / `!==` 的不算）、`var`、以及 `v-for` 缺少 `key`。五个插件共用 `scripts/plugin/canon_smells.py`，另看 §2 里形状可判的四条：`C22` 跨对象 getter 链（流式 / builder 链不算）、`C12` 函数名含 util / helper / manager / common / data / tmp、`C9` `if` 嵌套超两层（`} else if` 不算新层）、`C7` 吞掉失败的 `catch`（只认空块与 `return []` / `{}` / `false`；`null` / `None` 是「没找到」，不算）。Go 不查 `C7`（`if err != nil { return nil }` 是惯例），Python 不查 `C22`（没有 getter 惯例），Shell 只查 `C12`。`C2` / `C3` / `C25` 仍不进插件：它们的形状分不清正当写法，误报的代价高于漏报。前端已有的 `lint-fix` 仍要跑。`delegation.py` 的 `java-hygiene` 只对照正则子集打回漏记的 Java `file:line`。
+6. 报告头写明 `candidate`（审的是哪个代码状态）和 `code_baseline`（差异从哪里起），模板见 review.example。代码在审查后又变了，这份报告对应的仍是写下的那个 `candidate`；补审受影响的范围，不用旧报告推定通过。写手的 `SIMPLIFY:` 行是简化审视的记录，没写这一行按没审视过处理。
+7. 五轴 + 栈指南。把命中与纠正写入 `review.md`「编码规范」节（模板见 review.example）；写五轴 / 栈指南 / 增强扫描。黄条不新编号，`I*` 的根据写 java.md 那一行的提示名。审查分片（FANOUT）时五轴按片分担——单模块按轴各派一片，合并后仍是整份五轴结果；「轴: <名>」行随 FINDING 保留。
+8. 验收看同一次 `coding-scan.sh` 末尾的 `problems` 和 `lang`。两边都是退出码 0，且插件 `convention` 为 0，才算这层扫完。退出码 2 是 `UNPROVEN`（插件文件不在）。`java_hygiene.py` 的 0、`python3 -m compileall` 的 0、以及「工具没装就跳过」，都不够。Java 插件另外看未收进 `try (` 的流、没有调用的私有方法、至少两处调用都是同一字面量的私有形参。Python 插件看 `== None`、裸 `except:`、可变默认参数。Go 插件看循环里的 `time.Sleep`。返回值丢掉与否要类型，正则分不清剩余参数和错误，不报。Shell 插件看分词位置上没加引号的变量；引号、命令替换里的引号、heredoc、`[[ ]]`、`$(( ))`，以及写了 `shellcheck disable=SC2086` 的那一处不算。JS/Vue 插件看 `==` / `!=`（已经是 `===` / `!==` 的不算）、`var`、以及 `v-for` 缺少 `key`。五个插件共用 `scripts/plugin/canon_smells.py`，另看 §2 里形状可判的四条：`C22` 跨对象 getter 链（流式 / builder 链不算）、`C12` 函数名含 util / helper / manager / common / data / tmp、`C9` `if` 嵌套超两层（`} else if` 不算新层）、`C7` 吞掉失败的 `catch`（只认空块与 `return []` / `{}` / `false`；`null` / `None` 是「没找到」，不算）。Go 不查 `C7`（`if err != nil { return nil }` 是惯例），Python 不查 `C22`（没有 getter 惯例），Shell 只查 `C12`。`C2` / `C3` / `C25` 仍不进插件：它们的形状分不清正当写法，误报的代价高于漏报。前端已有的 `lint-fix` 仍要跑。`delegation.py` 的 `java-hygiene` 只对照正则子集打回漏记的 Java `file:line`。
 
 **例外（仅 S8 `review.report`）**：报告步只记账，标题用「待签收」，本步不改代码。待签收不是等人签收。`review.fix` 在 `accept_all_findings: true` 时改全部 `I*`；否则只改已签收 `I*`。全文 [workflow-code-review.md](../references/workflow-code-review.md) 与 [lite-change](../workflows/lite-change.yaml)。
 
