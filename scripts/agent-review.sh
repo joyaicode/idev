@@ -101,9 +101,9 @@ if [ -d "$PROPOSALS" ]; then
 $(find "$PROPOSALS" -name '*.md' -mtime +14 2>/dev/null || true)
 EOF
 fi
-if [ -n "$stale" ]; then
-  SIGNAL=yes
-fi
+# A stale draft is reported in the receipt, and is not itself a reason to
+# write another draft: that is how 2026-11-21..29 got seven agent-*.md
+# drafts whose only content was a list of older drafts.
 
 report="$(cat <<EOF
 # agent-review  ${NOW}

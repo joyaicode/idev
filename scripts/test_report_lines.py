@@ -26,7 +26,6 @@ def load(name: str, file: str):
 
 
 agent_metrics = load("agent_metrics", "agent-metrics.py")
-langfuse_export = load("langfuse_export", "langfuse-export.py")
 
 FIELD = re.compile(r"\^.*?([A-Z][A-Z_]+):")
 EXPECTED = {
@@ -75,7 +74,7 @@ def deliver(raw: str) -> dict:
 
 class EmptyFieldStaysEmpty(unittest.TestCase):
     def test_no_field_pattern_reads_past_its_line(self) -> None:
-        fields = line_fields(delegation, delegation_return, agent_metrics, langfuse_export)
+        fields = line_fields(delegation, delegation_return, agent_metrics)
         self.assertLessEqual(EXPECTED, {label for label, _ in fields.values()})
         for where, (label, pattern) in sorted(fields.items()):
             with self.subTest(pattern=where):
@@ -133,8 +132,6 @@ class EmptyFieldStaysEmpty(unittest.TestCase):
     def test_readers_take_no_status_from_an_empty_line(self) -> None:
         record = {"report": {"raw": "STATUS:\nEVIDENCE: x.md\n"}}
         self.assertEqual(agent_metrics.status_of(record), "")
-        self.assertEqual(langfuse_export.status_of(record), "")
-        self.assertEqual(langfuse_export.evidence_of({"report": {"raw": "EVIDENCE:\nSTATUS: PASS\n"}}), "")
 
 
 if __name__ == "__main__":

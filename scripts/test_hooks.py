@@ -420,16 +420,6 @@ class SubagentStopAndTrace(unittest.TestCase):
         self.assertEqual(row["duration_ms"], 0)
         self.assertEqual(row["tool_call_count"], 0)
 
-    def test_timing_coverage_is_100_percent(self) -> None:
-        run_hook("subagent_stop.py", {"summary": "a", "duration_ms": 1, "tool_call_count": 1}, self.env)
-        run_hook("subagent_stop.py", {"summary": "b"}, self.env)  # defaults to 0
-        cov = subprocess.run(
-            [sys.executable, str(HOOKS / "timing_coverage.py")],
-            capture_output=True, text=True, env={**os.environ, **self.env},
-        )
-        self.assertEqual(cov.returncode, 0, cov.stdout + cov.stderr)
-        self.assertEqual(json.loads(cov.stdout)["coverage"], 1.0)
-
     def test_stop_writes_audit_passable_yaml(self) -> None:
         done = run_hook("stop_trace.py", {
             "status": "completed",
@@ -448,15 +438,6 @@ class SubagentStopAndTrace(unittest.TestCase):
         self.assertRegex(body, r"(?m)^calls:\s*$")
         self.assertIn("thinking:", body)
         self.assertIn("CONDUCTOR: replace with one thinking line", body)
-        # fill_thinking replaces the placeholder
-        filled = subprocess.run(
-            [sys.executable, str(HOOKS / "fill_thinking.py"),
-             "--skeleton", str(skel), "--summary", "phase1 stop skeleton"],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(filled.returncode, 0, filled.stderr)
-        self.assertIn("phase1 stop skeleton", skel.read_text(encoding="utf-8"))
-        self.assertNotIn("CONDUCTOR: replace", skel.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

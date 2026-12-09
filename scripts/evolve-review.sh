@@ -414,8 +414,17 @@ if [[ "$DRY" == "1" ]]; then
   echo "..."
   exit 0
 fi
-printf '%s\n' "$BODY" > "$OUT_DRAFT"
-echo "wrote $OUT_DRAFT"
+# No signal: the receipt below carries that, and a draft with nothing to
+# decide is only a file the curator has to age out. 2026-11-28 wrote six in
+# one day this way, each with HARD_COUNT=0 and stale drafts as the only
+# "signal" — stale drafts that were themselves written the same way.
+if [[ "$SIGNAL" == "0" ]]; then
+  OUT_DRAFT="(none: no signal this window)"
+  echo "no signal: receipt only, no draft"
+else
+  printf '%s\n' "$BODY" > "$OUT_DRAFT"
+  echo "wrote $OUT_DRAFT"
+fi
 # also copy short receipt to reviews
 RECEIPT="$REVIEWS/$(date +%Y%m%d)-evolve-review-receipt.md"
 LATEST="$REVIEWS/evolve-review-latest.md"

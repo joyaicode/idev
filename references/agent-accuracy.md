@@ -181,6 +181,6 @@ codegraph 的 MCP 说明里原话就是:`codegraph_context` 是 PRIMARY,一次�
 | 并行 agent / worktree 隔离 | 无界多开 run 和 worktree 仍不做。自测、用例设计与执行、根因只在 `fanout.py` 判定写集不相交后，同一轮派多个分片 |
 | 同一段文本上的辩论、投票、蜂群 | 再派的条件在 [agents.md](agents.md)「再派一个执行者」。分片是互补工作，先完成的一片不取消其余 |
 | 自动 apply diff(Cursor 的 apply 模型) | 我们不插在编辑器里;agent 直接用 `Write`/`Edit` |
-| 浏览器看 UI | 页面套件仍是产线的 `ui.lifecycle_run`。程序怎么提交、回执怎么取、失败后的下一段，见 [browser-program.md](browser-program.md)。回执不是根因 |
+| 浏览器看 UI | 页面套件仍是产线的 `ui.lifecycle_run`。一段程序一次提交；回执只证明发生过什么，不是根因 |
 | LLM 评分 / rubric | `evolve.md:4` 明文禁止,见 [external-tools.md](external-tools.md) |
 | 嵌入式语义检索 | 不做。本地 Milvus 那一路 2026-11-03 退役（零使用，见 `attic/MOVED.md`）。读实现走两阶段读的 codegraph 与 lessons 两路，正文仍从文件读。见 [context-stage.md](context-stage.md) |

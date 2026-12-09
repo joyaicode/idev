@@ -37,7 +37,6 @@ def _load(name: str, file: str):
 
 workflow = _load("workflow", "workflow.py")
 agent_metrics = _load("agent_metrics", "agent-metrics.py")
-langfuse_export = _load("langfuse_export", "langfuse-export.py")
 
 
 def _write(path: Path, data: dict) -> None:
@@ -141,10 +140,6 @@ class MetricsCountBothLayouts(unittest.TestCase):
     def test_agent_metrics_counts_flat_and_per_run(self) -> None:
         by_agent = agent_metrics.collect(self.repo, None)[0]
         self.assertEqual(by_agent["idev-reviewer"].delegated, 2)
-
-    def test_langfuse_export_takes_flat_and_per_run(self) -> None:
-        self.assertEqual(len(langfuse_export.collect(self.repo, None, None)), 2)
-
 
 CODER = {"agent": "idev-coder", "kind": "deliver.code_pass"}
 

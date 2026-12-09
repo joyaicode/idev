@@ -120,7 +120,7 @@ codegraph_impact <symbol> --depth 1         # 改它会波及谁
 
 跑 `python3 $IDEV/scripts/vue-skills.py --repo <仓根> --stage ops`。有输出时，用打出的技能解释渲染、响应式、水合、路由、store 的机制。技能不能单独把猜想写成根因，证成仍走上面的台账。
 
-页面现象先取回执，再跑 `python3 $IDEV/scripts/browser-program.py scene` 看现场缺什么，然后 `advise` 决定下一段。收场时 `tally --lane` 把虚假成功、结果不明、失败、已核对分开计，不加总。回执只证明发生过什么。根因仍要 `file:line`，并且能红绿切换。字段和动作表在 `references/browser-program.md`。
+页面现象先取回执：那次请求与响应、当时的页面状态。回执只证明发生过什么。收场时把虚假成功、结果不明、失败、已核对分开计，不加总。根因仍要 `file:line`，并且能红绿切换。
 
 ## kind = route.s4(论证)
 
@@ -158,11 +158,7 @@ codegraph_impact <symbol> --depth 1         # 改它会波及谁
 
 ## 发工具的方式
 
-**彼此无依赖的只读调用并进同一条消息。** 实测一次委派里四分之三的消息只带一个工具，七成以上时间花在模型生成而不是工具执行；`hypothesis.py list`、日志读取、codegraph、`artifact-match.py` 这类互相独立的调用，一次发出。要看上一条结果才能决定下一条读什么，或者中间有写操作，就分开：写操作之后的那一次读取单独发，不与写并进同一条消息。一次读取失败不影响同批其它读取，按各自结果处理。
-
-**读大文件先取目录或区间，不整份读。** 一次委派的上下文几乎全由工具返回的正文填满：最大的单条返回都是整文件读取，一条就有几万字符。超过约 300 行的文件先用 `Grep` 找位置或 `Read` 指定行区间；读实现走 `python3 $IDEV/scripts/context-stage.py preview` 再 `load`，一次最多 80 行。
-
-**搜索类命令带范围和上限。** `grep`、`sed` 的返回占了 Bash 返回正文的一半以上。能定位到文件就不用 `-r` 扫全仓；命中可能很多时加 `-m <条数>` 或接 `| head`，先看少量命中再决定要不要放宽。
+见 [agent-common.md](../references/agent-common.md)「发工具的方式」。本角色常并在一起发出的：`hypothesis.py list`、日志读取、codegraph、`artifact-match.py`。
 
 ## 有界修复红线(命中立刻停)
 
@@ -274,17 +270,7 @@ CONCLUSION: <一句话;未复现就明说未复现>
 
 ## 事实从哪来(硬)
 
-**文档不可信,会过时,而且过时的时候不会告诉你。** 下判断之前用工具拿第一手事实:
-`codegraph_context` / `codegraph_trace` / `codegraph_impact --depth 1` 看真实结构 ·
-直接 `Read` 看真实实现 · 跑命令看真实输出 · `git log -p` 看它为什么是这样。
-
-回报的 `FACTS:` 必须给出**至少一个第一手来源**。只写「文档」或「看了一下」不算 ——
-`delegation.py` 的 `facts-first` 会抓到。
-
-文档和代码打架时:**以代码为准**,并在 `DOC_DRIFT:` 写明哪一页说了什么、代码实际是什么,
-交回导体派 `docs.backfill` 去修。不记下来,下一轮会被同一份文档再骗一次。没有冲突就写「无」。
-
-全文:[references/boost.md](../references/boost.md) 第零节。
+见 [agent-common.md](../references/agent-common.md)「事实从哪来(硬)」。
 
 ## 要算数就写代码(CodeAgent)
 
@@ -315,14 +301,7 @@ preamble 已给好 `IDEV` / `REPO` / `TICKET`(都是 `Path`)并把 idev 的 lib 
 
 ## 把猜测浮出来(机检)
 
-`ASSUMED:` 列出这轮做了什么**没验、但结论依赖它**的假设;没有就写「无」。
-机检 `assumption-declared`。
-
-这是 Claude 的一个实质优势:**它会说「我不确定」**,而不是把猜测写成结论。
-效率上也是净赚 —— 导体只需核那一条假设,不必把整份回报重验一遍。它还防住一类隐蔽错误:
-推理每一步都对,只是最开头的前提是猜的。
-
-[references/agent-accuracy.md](../references/agent-accuracy.md)
+见 [agent-common.md](../references/agent-common.md)「把猜测浮出来(机检)」。
 
 ## 过专家拒过清单(机检那一半)
 

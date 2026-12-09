@@ -92,7 +92,7 @@ is_background: false
 
 ## kind = ui.lifecycle_run
 
-驱动页面前先读 `references/browser-program.md`，用 `python3 $IDEV/scripts/browser-program.py admit --lane <回执文件>` 登记。页面失败后把回执交给 `browser-program.py advise`，再写下一段。不要求安装外部浏览器或 CLI。剧本生命周期仍走 `ui-playbook.py`。先跑 `python3 $IDEV/scripts/vue-skills.py --repo <仓根> --stage test`；有输出时，Playwright 与组件测试的分工按打出的技能。然后执行扩展根 `.idev/workflow-defaults.yaml` 的 `commands.lifecycle`。**没有该键 → `BLOCKED(env)`,不猜命令。首红即停**,回报失败点与签名。
+驱动页面时一段一次提交，失败后的下一段从当前页面重新看起，不拿上一张回执代替现在的页面（[evidence.md](../conventions/evidence.md)）。不要求安装外部浏览器或 CLI。剧本生命周期仍走 `ui-playbook.py`。先跑 `python3 $IDEV/scripts/vue-skills.py --repo <仓根> --stage test`；有输出时，Playwright 与组件测试的分工按打出的技能。然后执行扩展根 `.idev/workflow-defaults.yaml` 的 `commands.lifecycle`。**没有该键 → `BLOCKED(env)`,不猜命令。首红即停**,回报失败点与签名。
 
 ## 环境与扫描
 
@@ -122,11 +122,7 @@ mkdir -p <票目录>/workflow/logs
 
 ## 发工具的方式
 
-**彼此无依赖的只读调用并进同一条消息。** 实测一次委派里四分之三的消息只带一个工具，七成以上时间花在模型生成而不是工具执行；`plan.yaml` 与证据目录的读取、codegraph、`check-feature.sh` 这类互相独立的调用，一次发出。要看上一条结果才能决定下一条读什么，或者中间有写操作，就分开：写操作之后的那一次读取单独发，不与写并进同一条消息。一次读取失败不影响同批其它读取，按各自结果处理。
-
-**读大文件先取目录或区间，不整份读。** 一次委派的上下文几乎全由工具返回的正文填满：最大的单条返回都是整文件读取，一条就有几万字符。超过约 300 行的文件先用 `Grep` 找位置或 `Read` 指定行区间；读实现走 `python3 $IDEV/scripts/context-stage.py preview` 再 `load`，一次最多 80 行。
-
-**搜索类命令带范围和上限。** `grep`、`sed` 的返回占了 Bash 返回正文的一半以上。能定位到文件就不用 `-r` 扫全仓；命中可能很多时加 `-m <条数>` 或接 `| head`，先看少量命中再决定要不要放宽。
+见 [agent-common.md](../references/agent-common.md)「发工具的方式」。本角色常并在一起发出的：`plan.yaml` 与证据目录的读取、codegraph、`check-feature.sh`。
 
 ## 硬规则
 
@@ -211,17 +207,7 @@ CONCLUSION: <一句话;有 UNPROVEN 就写清缺什么>
 
 ## 事实从哪来(硬)
 
-**文档不可信,会过时,而且过时的时候不会告诉你。** 下判断之前用工具拿第一手事实:
-`codegraph_context` / `codegraph_trace` / `codegraph_impact --depth 1` 看真实结构 ·
-直接 `Read` 看真实实现 · 跑命令看真实输出 · `git log -p` 看它为什么是这样。
-
-回报的 `FACTS:` 必须给出**至少一个第一手来源**。只写「文档」或「看了一下」不算 ——
-`delegation.py` 的 `facts-first` 会抓到。
-
-文档和代码打架时:**以代码为准**,并在 `DOC_DRIFT:` 写明哪一页说了什么、代码实际是什么,
-交回导体派 `docs.backfill` 去修。不记下来,下一轮会被同一份文档再骗一次。没有冲突就写「无」。
-
-全文:[references/boost.md](../references/boost.md) 第零节。
+见 [agent-common.md](../references/agent-common.md)「事实从哪来(硬)」。
 
 ## 要算数就写代码(CodeAgent)
 
@@ -250,14 +236,7 @@ preamble 已给好 `IDEV` / `REPO` / `TICKET`(都是 `Path`)并把 idev 的 lib 
 
 ## 把猜测浮出来(机检)
 
-`ASSUMED:` 列出这轮做了什么**没验、但结论依赖它**的假设;没有就写「无」。
-机检 `assumption-declared`。
-
-这是 Claude 的一个实质优势:**它会说「我不确定」**,而不是把猜测写成结论。
-效率上也是净赚 —— 导体只需核那一条假设,不必把整份回报重验一遍。它还防住一类隐蔽错误:
-推理每一步都对,只是最开头的前提是猜的。
-
-[references/agent-accuracy.md](../references/agent-accuracy.md)
+见 [agent-common.md](../references/agent-common.md)「把猜测浮出来(机检)」。
 
 ## 过专家拒过清单(机检那一半)
 
@@ -277,20 +256,7 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage test
 
 ## 发现需求有问题怎么办(反馈通道)
 
-**不自己改基线。** 写 `baseline-conflict`,回报 `BLOCKED(logic)`,交回导体问人。
-`deliver-schema.md` 原文:「Agent 不得自行 unseal」—— 基线是验收的尺,
-让被量的人改尺,这一格就没意义了。
-
-**反馈必须带依据。** 「我觉得这需求不合理」不是反馈;「这条 must 和
-`src/auth.py:resolve` 里已有的规则相反,见那一行」才是。写进 `FACTS:`。
-
-人选两条路之一:基线内改实现(基线不动,回退 `req`/`arch`/`code`),
-或 `reopen_baseline`(回 `req-review` 重拷问,`revision + 1`,**旧 id 的 slice / case 全部作废**)。
-
-订正之后导体会跑 `realign.py` 查全线对准,你可能会被重新派一次 —— 那时
-`brief.prior_failure` 会说明上次为什么作废。
-
-全文:[references/feedback-loop.md](../references/feedback-loop.md)。
+见 [agent-common.md](../references/agent-common.md)「发现需求有问题怎么办(反馈通道)」。
 
 ## UI 剧本:覆盖整个生命周期
 

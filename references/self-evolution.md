@@ -108,7 +108,7 @@ python3 scripts/deletion-budget.py --since HEAD~30
 
 `ratio > 2.0` 或「窗口内零删除」只打印 WARN，原文是「prefer a delete pass before the next kernel growth」——
 **那是一条已写明的规则，不是提醒**：触发之后的下一刀应当是删除，而不是继续新增。先减后加：先移除死代码、重复的校验和没人跟随的指针，再在更小的基础上加东西。
-配套：每周 `weekly-outcome.sh`（含 curator 与 usage-scan）· 过期提案 `evolve-curator.sh --apply` ·
+配套：过期提案 `evolve-curator.sh --apply` · 
 零用量配方 `python3 scripts/usage-scan.py --repo <product> --days 60`（确认后再 `--apply`）。
 
 ### 自建期退出条件

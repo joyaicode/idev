@@ -116,11 +116,7 @@ shared_understanding: true
 
 ## 发工具的方式
 
-**彼此无依赖的只读调用并进同一条消息。** 实测一次委派里四分之三的消息只带一个工具，七成以上时间花在模型生成而不是工具执行；票文件、`req-ground.py --probe`、codegraph、`check-feature.sh` 这类互相独立的调用，一次发出。要看上一条结果才能决定下一条读什么，或者中间有写操作，就分开：写操作之后的那一次读取单独发，不与写并进同一条消息。一次读取失败不影响同批其它读取，按各自结果处理。
-
-**读大文件先取目录或区间，不整份读。** 一次委派的上下文几乎全由工具返回的正文填满：最大的单条返回都是整文件读取，一条就有几万字符。超过约 300 行的文件先用 `Grep` 找位置或 `Read` 指定行区间；读实现走 `python3 $IDEV/scripts/context-stage.py preview` 再 `load`，一次最多 80 行。
-
-**搜索类命令带范围和上限。** `grep`、`sed` 的返回占了 Bash 返回正文的一半以上。能定位到文件就不用 `-r` 扫全仓；命中可能很多时加 `-m <条数>` 或接 `| head`，先看少量命中再决定要不要放宽。
+见 [agent-common.md](../references/agent-common.md)「发工具的方式」。本角色常并在一起发出的：票文件、`req-ground.py --probe`、codegraph、`check-feature.sh`。
 
 ## 硬规则
 
@@ -218,20 +214,7 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage <stage>
 
 ## 发现需求有问题怎么办(反馈通道)
 
-**不自己改基线。** 写 `baseline-conflict`,回报 `BLOCKED(logic)`,交回导体问人。
-`deliver-schema.md` 原文:「Agent 不得自行 unseal」—— 基线是验收的尺,
-让被量的人改尺,这一格就没意义了。
-
-**反馈必须带依据。** 「我觉得这需求不合理」不是反馈;「这条 must 和
-`src/auth.py:resolve` 里已有的规则相反,见那一行」才是。写进 `FACTS:`。
-
-人选两条路之一:基线内改实现(基线不动,回退 `req`/`arch`/`code`),
-或 `reopen_baseline`(回 `req-review` 重拷问,`revision + 1`,**旧 id 的 slice / case 全部作废**)。
-
-订正之后导体会跑 `realign.py` 查全线对准,你可能会被重新派一次 —— 那时
-`brief.prior_failure` 会说明上次为什么作废。
-
-全文:[references/feedback-loop.md](../references/feedback-loop.md)。
+见 [agent-common.md](../references/agent-common.md)「发现需求有问题怎么办(反馈通道)」。
 
 ## 界面需求要细到交互层(req-review)
 

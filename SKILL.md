@@ -112,7 +112,6 @@ python3 scripts/turn-budget.py [--max 8] [--min-reads 6] [--min-ratio 1.5] [<tra
 | `code` / `test` / `ops` | 自测、用例设计与执行、根因、审查深读、不相交的编码片：先评估再决定要不要多分片 | `fanout.py assess --feature <f> --activity selftest\|plan\|run\|rootcause\|report\|code\|fix` | [agents.md](references/agents.md) |
 | 每一格 | 再派执行者，只为上一手生成时拿不到的信息；下一轮只接失败项和证据路径 | — | [agents.md](references/agents.md)「再派一个执行者」「下一轮只接核实过的状态」「控制面对上现有部件」 |
 | `test` | UI 剧本生命周期 create→read→change→restore→cleanup | `ui-playbook.py --repo <仓>` | [idev-verifier.md](agents/idev-verifier.md)「UI 剧本」 |
-| `test` | 浏览器程序：一段一次提交；失败后的下一段听 `advise` | `browser-program.py --schema` | [browser-program.md](references/browser-program.md) |
 | `test` | 写剧本时查状态冲突，提 branch / reorder | `ui-evolve.py --repo <仓>` | [idev-coder.md](agents/idev-coder.md)「写剧本时的状态冲突」 |
 | `ops` | 根因八条强约束 + 报告三问 | `hypothesis.py check --feature <f>` | [rootcause-guards.md](references/rootcause-guards.md) |
 | `ops` | 变更窗归因：时间窗 × 变更记录（只提名，不立案） | `suspect-changes.py --repo <仓根> --window <from>..<to> --window-source <来源>` | [rootcause-guards.md](references/rootcause-guards.md) |

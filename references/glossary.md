@@ -47,7 +47,7 @@ authority: normative（术语定义以本页为准；引用处不得另行解释
 | P/C/R | 编码模式/气味/重构条件（P1–P19、C1–C40、R1–R7） | [coding-tables.md](../conventions/coding-tables.md) |
 | T/A/F | 架构范式/出门问题/AI 失败模式 | [canon.md](../conventions/canon.md) |
 | S8 配方 | 一条可被 AI 识别的流水线。产品构建的在 `<repo>/.idev/workflows/<id>.yaml`；idev `workflows/` 只留编排能力 | [workflow-schema.md](workflow-schema.md) |
-| 浏览器程序 | 一次提交的一段页面操作。回执按任务和请求号保存。会改页面的同一段程序只跑一次。失败后的下一段由该页的 `advise` 给出。不绑定某一个浏览器 | [browser-program.md](browser-program.md) |
+| 浏览器程序 | 一次提交的一段页面操作。回执按任务和请求号保存。会改页面的同一段程序只跑一次。失败后的下一段从现在的页面重新看起。不绑定某一个浏览器 | [evidence.md](../conventions/evidence.md) |
 | 两阶段读 | 先列出符号和路径的薄目录，再加载一个行区间。两路来源：codegraph 给符号位置，lessons 给该票证据里的路径；正文仍从文件读。重派时 sha256 仍一致的区间从 `reads.yaml` 重放进委派包 | [context-stage.md](context-stage.md) |
 | 知识沉淀 | 可重跑的做法先记成程序候选。两条内容不同的结果且经人确认才留下。事实仍走经验账。不执行脚本，不改提示词 | [sediment.md](sediment.md) |
 | 分片 | 同一步里按需拆开的独立工作。`fanout.py assess` 打出 `FANOUT` 才同时派多个 agent；每片只写自己的路径，导体 `merge` 后这一步只记一次。`SERIAL` 仍是一个 agent。第二份 run、人闸并行不做。写路径相交、空路径或 `**` 拒绝第二张写租约；不相交的 include 路径可以各持一张。验证租约可以按片发，每片只锁自己的路径 | `scripts/fanout.py` |

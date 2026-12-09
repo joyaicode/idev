@@ -46,7 +46,6 @@
 | `scripts/realign.py` | 需求订正后查七类漂移，给出向前的重做顺序 |
 | `scripts/ui-evolve.py` | 编写阶段查剧本状态冲突，提 branch / reorder 方案（不改文件） |
 | `scripts/ui-playbook.py` | UI 剧本生命周期：create→read→change→restore→cleanup，实体打标 |
-| `scripts/browser-program.py` | 浏览器程序准入、回执、下一步、现场和分开计的四个数。不安装浏览器，不调用外部 CLI |
 | `scripts/req-ground.py` | 密封前把需求落到既有代码：落点/影响面/冲突/边界/方向 + 竞品对比 |
 | `scripts/ui-spec.py` | 需求细到交互层：校验 `ui` 规则，生成 json-render spec + 零依赖预览 |
 | `scripts/stage-gate.py` | 七视角把关：experts.md 拒过清单里可机检的那一半（`--list`） |
@@ -58,7 +57,7 @@
 | `references/code-agent.md` · `scripts/repl.py` | 用代码表达推理：计算的源码与输出落成证据 |
 | `references/agent-accuracy.md` | 准确率护栏：借 Cursor/Claude Code 的机械约束（6 条机检） |
 | `references/external-tools.md` | Langfuse 导出 · promptfoo 回归断言 · skill-up 规则断言 · 为什么不装 DSPy |
-| `scripts/langfuse-export.py` · `promptfoo-gen.py` · `skill-up-eval.py` | 离线导出观测 · 格式断言（0 评分）· 内核变动后跑 skill-up |
+| `promptfoo-gen.py` · `skill-up-eval.py` | 格式断言（0 评分）· 内核变动后跑 skill-up |
 | `evals/` | skill-up 套件。只含 `must_contain` / `must_not_contain` |
 | `references/agents-evolve.md` · `failure-modes.md` · `agents-todo.md` | 可调试与自进化 · 失败模式清单 · 待办 |
 | `state/` | 仅导体自身会话的中间产物；产品会话写到该仓 `.idev/` |

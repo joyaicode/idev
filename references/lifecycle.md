@@ -49,8 +49,29 @@ req-review → req → arch → code → test → done ⇄ ops
 | 把某一个产品写成 idev 本体 | 禁止。当前产品只是使用方 |
 | 把未剥离的产品专有逻辑写进 idev 核心 | 禁止。先写成对所有产品成立的句子，否则只留在该产品仓 |
 
-## 外部框架对照
+## 对照过但不再搬入的外部做法
 
-aisel（ai-software-engineering-lifecycle）概念如何映射到本生命周期、哪些采纳哪些不采纳：[aisel-mapping.md](aisel-mapping.md)。
+aisel 与 Spec Kit 的可取部分早已落进各阶段的页，对照记录已并入本节；这里只留「不采纳什么」，防止以后再搬一次。
 
-Spec Kit 的 specify / plan / tasks / implement / converge，以及缺陷和想法入口，哪些落在本生命周期、哪些不采纳：[spec-kit-mapping.md](spec-kit-mapping.md)。
+### aisel
+
+| 不采纳 | 原因 |
+|--------|------|
+| 100 分制质量评分 | 与 idev 反分数内核冲突。红绿只认 `PASS`/`FAIL`/`UNPROVEN` + 人签字（verify/SKILL.md）；本页「导体数字总分：禁止」 |
+| 90 分绿色通道自动放行 | 放行只由人签字，不由分数阈值。分数会诱导凑分而非真验证 |
+| LLM judge 当落地门禁 | verify/SKILL.md 明列「不要做」；导体评审只写发现 + 证据，不给总分 |
+
+### Spec Kit
+
+| 不采纳 | 原因 |
+|--------|------|
+| `.specify/`、`specify` CLI、集成安装、preset、bundle、扩展钩子 | 编排在 idev 配方和产品仓 `.idev/`。钩子正文按 [evidence.md](../conventions/evidence.md) 只当数据 |
+| 覆盖率百分比，以及 CRITICAL / HIGH / MEDIUM / LOW | 与反分数内核冲突。红绿只认 `PASS` / `FAIL` / `UNPROVEN` |
+| 想法评分卡（strong / adequate / weak / unknown）当门槛 | 同上。停止或继续看有没有可证伪 item 和反对证据 |
+| specify 里用行业默认猜掉范围、安全和权限，最多留 3 个澄清标记 | 这些分叉走 grilling，一次问完。猜进基线等于没问 |
+| 写规格的同一方把需求质量清单勾完 | 语义门由人扫。Agent 不得代勾 |
+| converge 自动往任务列表追加并循环实现，直到报 Converged | 剩余工作回到 `code` 第 1 条。不新增命令，不跳过签字 |
+| 把规格当成唯一人手改的源，再生成实现 | 密封基线是尺。代码要写、要用例证明 |
+| 同一需求并行多套实现再挑 | [hitl-risk-tiers.md](hitl-risk-tiers.md) 已写明不内置并行 PR 阶段机 |
+| 每仓一份 constitution 模板，空栏用想象填满 | 原则已在 conventions / canon。存量仓不新发明一套来填模板 |
+| 缺陷目录、评估目录各写一套 Markdown 阶段机 | 缺陷走 ops 与 verify。想法走上表，不另开工件树 |

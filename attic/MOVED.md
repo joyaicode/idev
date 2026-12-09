@@ -54,3 +54,38 @@ rabbitmq 21）零命中。`.idev/rag/milvus.db` 10-30 建过一次，之后源�
 `scripts/context-stage.py` 本身**没有退役**。「preview 出薄目录 → load 加载一个区间」
 是省上下文的正确机制，`codegraph` 与 `lessons` 两路照常工作、不依赖 pymilvus。退掉的只是
 第三路。
+
+---
+
+## 零使用的六样 → `attic/scripts/`
+
+- 退役日期：2026-12-09
+- 人的原话：一次做完所有的，遇到需要决策的可以按推荐（架构自审查后的整理）
+- 提案：`state/proposals/20261209-architecture-consolidation.md`
+
+**为什么退：零使用，不是用得少。** 统计口径是 591 份会话转录（不含做这次统计的会话）里「作为命令被运行」的次数；对照 `hypothesis.py` 在同一口径下是 23 次，`review-findings.py` 是 25 次。
+
+| 移入 | 原位置 | 运行 | 说明 |
+|---|---|---|---|
+| `browser-program/` | `scripts/browser-program.py` 与 `lib/` 下 `browser_advise` / `browser_history` / `browser_lane` / `browser_shape`、`references/browser-program.md`、`test_browser_program.py` | 0 | 浏览器程序准入、回执、下一步。2026-10-30 加入后没有产品仓会话用过 |
+| `langfuse-export.py` | `scripts/langfuse-export.py` | 0 | Langfuse 导出器，没有接入任何阶段 |
+| `weekly-outcome.sh` | `scripts/weekly-outcome.sh` | 0 | 周度结果汇总；周度定时任务用的是 `agent-review.sh`、`evolve-review.sh`、`audit-traces.sh` |
+| `idea-inspect.sh` | `scripts/idea-inspect.sh`、`test_idea_inspect.sh` | 0 | 用本机 IntelliJ 做检查；`problems-scan` 后来明确不再调用它 |
+| `timing_coverage.py` | `hooks/timing_coverage.py` | 0 | 遥测覆盖率检查，只被自检调用 |
+| `fill_thinking.py` | `hooks/fill_thinking.py` | 0 | 往 trace 骨架里填一行思考；`trace.py append` 的 `merge_facts` 已经做了同一件事 |
+
+同批删除、未移入这里的（内容已并入别的页，取回用 `git show 025fa42:<路径>`）：
+
+| 删除 | 去向 |
+|---|---|
+| `references/aisel-mapping.md`、`references/spec-kit-mapping.md` | 「不采纳」两张表并入 `references/lifecycle.md`「对照过但不再搬入的外部做法」 |
+| `deliver/references/grill.example.md` | 没有任何文件引用它 |
+
+### 怎么接回来
+
+1. `git mv attic/scripts/<名字> <原位置>`，按上表逐个还原
+2. 引用处按提交 `025fa42` 的版本恢复：`SKILL.md` 能力表、`README.md` 脚本表、`agents/idev-verifier.md`、`agents/idev-ops.md`、`references/external-tools.md` 等
+3. `browser-program` 接回时，`scripts/lib/` 下四个模块要一起放回；`test_browser_program.py` 在提交 `025fa42` 里
+4. `langfuse-export.py` 接回时，`test_report_lines.py` 与 `test_record_paths.py` 各有一处引用要恢复
+
+**不要为了「以后可能用」接回。** 上一次退役（`rag_milvus.py`）的原因和这次一样：一个没人知道怎么用、也没人用的能力，留着只会让人以为它已经接通。

@@ -70,7 +70,7 @@ python3 scripts/hypothesis.py set --feature <f> --id H1 \
 
 一条日志证明**现象发生过**,不证明**为什么**。`proven` 必须有 `code` 级证据
 (`file:line`)解释机制 —— 见 [boost.md](boost.md) 4.1 的证据分级。
-页面回执同样只是现象，下一步见 [browser-program.md](browser-program.md)。
+页面回执同样只是现象；下一步从现在的页面重新取证。
 
 ### 排除也要举证
 

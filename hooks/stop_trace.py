@@ -3,8 +3,8 @@
 
 Structural fields (scenario, thinking.summary placeholder, one calls entry,
 extensions: []) are filled from the host payload so「字段缺失」stays at zero.
-The conductor replaces thinking.summary with one real line via
-hooks/fill_thinking.py — until then the placeholder keeps the shape valid.
+The conductor replaces thinking.summary with one real line when it appends
+its own trace — until then the placeholder keeps the shape valid.
 """
 from __future__ import annotations
 

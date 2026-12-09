@@ -9,7 +9,7 @@ authority: normative（治理点的登记表以本页为唯一真源；G 编号�
 
 1. **不打分。** 分数门禁、LLM 给回报打分、rubric——禁令四处明文（[external-tools.md](external-tools.md)）。
 2. **PASS ≠ 做对。** 每个工具的 PASS 只说明「没撞上已知的硬错」（SKILL.md「一条贯穿所有阶段的规矩」）。
-3. **签字权不下放。** `is_human()` 词表在代码层拒绝 agent 名字签字（[chat-confirm-signoff.md](chat-confirm-signoff.md)）。
+3. **签字权不下放。** 机制与依据见 [agents.md](agents.md)「为什么必须这样分」第 1 条；谁可以签见 [chat-confirm-signoff.md](chat-confirm-signoff.md)。
 
 **登记不等于新建检查。** 本表把分散的既有治理点收拢成一份可查的清单：
 「哪个环节有什么治理、以什么形式存在、权威在哪页」。新增治理（新机检、新 hook、新观测）仍走提案 → 拷问 → 人签（self-evolution.md），本表不提供任何绕路。

@@ -1,4 +1,4 @@
-# 外部工具的边界:Langfuse / promptfoo / skill-up / DSPy / fast-anything
+# 外部工具的边界:Langfuse（已退役）/ promptfoo / skill-up / DSPy / fast-anything
 
 这几样都有用,但**它们的默认用法里有一部分与内核规约正面冲突**。这页写清各自接到哪一步、
 为什么停在那里。
@@ -13,13 +13,10 @@
 
 ---
 
-## 一、Langfuse —— 只做导出器
+## 一、Langfuse —— 只做导出器（导出器已退役）
 
-```bash
-python3 scripts/langfuse-export.py --feature <f> --out /tmp/t.json
-python3 scripts/langfuse-export.py --repo <仓> --days 7 --out /tmp/week.json
-python3 scripts/langfuse-export.py --feature <f> --post    # 需要 env + SDK
-```
+导出器 `langfuse-export.py` 于 2026-12-09 移入 `attic/scripts/`：加入后从未作为命令运行过（591 份会话转录，按「作为命令运行」计 0 次，对照 `hypothesis.py` 为 23 次）。它没有接入任何阶段，留着只会让人以为观测已经接通。下面的映射保留，接回导出器时按它实现。
+
 
 映射(语义不丢):
 

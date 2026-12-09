@@ -2104,10 +2104,6 @@ run_test test_auto_gate.py \
   || fail "record AUTO passed a gate on something other than the check it ran (python3 scripts/test_auto_gate.py)"
 run_test test_hooks.py \
   || fail "client hooks install or the four oversteps broke (python3 scripts/test_hooks.py)"
-# Fixture: missing log → 100%. Live ~/.idev is not consulted (may predate §4).
-IDEV_DATA="$(mktemp -d "${TMPDIR:-/tmp}/idev-timing.XXXXXX")" \
-  python3 "${KERNEL}/hooks/timing_coverage.py" >/dev/null 2>&1 \
-  || fail "subagent-stops timing coverage lock broke (hooks/timing_coverage.py)"
 if python3 -c "import jsonschema" 2>/dev/null; then
   run_test test_delegation_return.py \
     || fail "structured delegation-return schema check broke (python3 scripts/test_delegation_return.py)"
@@ -2205,8 +2201,6 @@ run_test test_brief_ticketless.py \
   || fail "brief-complete stopped waiving stage on a ticketless recipe, or started waiving it on a ticketed one (python3 scripts/test_brief_ticketless.py)"
 run_test test_java_concurrency_shapes.py \
   || fail "a concurrency shape detector fired on a test or a masked line, or stopped seeing method-level synchronized (python3 scripts/test_java_concurrency_shapes.py)"
-python3 "${KERNEL}/scripts/test_browser_program.py" >/dev/null 2>&1 \
-  || fail "a browser program ran twice, or a click return counted as done (python3 scripts/test_browser_program.py)"
 python3 "${KERNEL}/scripts/test_ui_spec.py" >/dev/null 2>&1 \
   || fail "a screen accepted two controls with the same name, or a click return stood in for the pending state (python3 scripts/test_ui_spec.py)"
 python3 "${KERNEL}/scripts/test_context_stage.py" >/dev/null 2>&1 \
