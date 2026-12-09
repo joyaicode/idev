@@ -55,7 +55,7 @@ authority: normative（治理点的登记表以本页为唯一真源；G 编号�
 
 - 引擎只有一个开关 `IDEV_ENGINE`。它同时决定签字门和租约走哪一边、运行记录由谁写入。以前的 `IDEV_RUN_WRITER` 已并入，不再读取。
 - Go 的领域包（如 `internal/domain/signoff`）不引用其它内部包，名单由调用方传进去。
-- 两边的行为一致性由 golden 快照（`test/golden/record.sh`）和 `test/gate-channel.sh`、`test/lease-channel.sh` 锁住。改到上表第一行的规则时，这三处要一起跑。
+- 两边的行为一致性由三处锁住：`test/signoff/cases.yaml`（Python 测试和 Go 测试读同一份用例）、`test/gate-channel.sh`、`test/lease-channel.sh`。改到上表第一行的规则时，这三处要一起跑。golden 快照（`test/golden/record.sh`）跑在纯 Python 引擎上，守的是这条路的输出没有变，不比对两边。
 
 依据与取证见 `state/proposals/20261209-python-go-boundary.md`。
 
