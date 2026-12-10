@@ -510,6 +510,16 @@ shutil.copy(ops / "ops.example.yaml", ex / "ops.yaml")
 (work / ".idev" / "docs" / "spec" / "example-change.md").write_text(
     "restates the sealed baseline\n"
 )
+# Both review rounds have reported before the example ticket reaches these
+# stages (lean-review.py land writes these files). Without them check-feature
+# fails at req-review and arch on the lens round alone.
+work = work / ".idev" / "task" / "example-change"
+for stage, lenses in (("req-review", ("product",)), ("arch", ("product", "architect", "dev", "test", "ops"))):
+    folder = work / "review" / "lens" / stage
+    folder.mkdir(parents=True, exist_ok=True)
+    for lens in lenses:
+        (folder / (lens + ".md")).write_text(
+            "LENS: %s  FINDINGS: 0\n\n零 finding\n\nKNOWLEDGE: 3 轮\nUNPROVEN: 无\nREAD: -\n" % lens)
 PY
 
 for s in req-review req arch code verify-plan; do

@@ -34,6 +34,7 @@ python3 scripts/stage-gate.py --list                   # 各档查什么
 |---|---|
 | `req-review` | 验收含主观词 · 验收无可量化指标 · 无验收 · 解决方案冒充需求 · `objections` 未清空 · goal 含主观词 · 界面需求无 `ui` 块 · 已密封却无 `grounding` |
 | `req-review` 的 `grounding` | `touches` 空或没到 `file:symbol` · 冲突没挂 grill 问句 · 挂的问句在 `grill.md` 里不存在 · 无 `boundary` · 无 `direction` · 与竞品有差异却没写 why 或没拷问（`req-ground.py`） |
+| `req-review` / `arch` 的多角色再审 | 该阶段欠的视角有没回报的（`lean-review.py land` 落盘的回报） |
 | `req-review` 的 `ui` 块 | 缺 screen/intent · 必填字段无 `on_invalid` · action 无 `on_success`/`on_failure` · 缺 `states.loading`/`error` · 写了实现细节(`el-xxx`/class/css) · 含主观词（`ui-spec.py`） |
 | `req` | 故事 > 8 点 · slice 不挂 `baseline_item_id` · 丢掉基线 item |
 | `arch` | `case_intent` 不挂 item · 要改多处却无 `impact_candidates` · 无回退路径 |

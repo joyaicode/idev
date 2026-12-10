@@ -200,6 +200,16 @@ spec.mkdir(parents=True)
 (spec / "${FEATURE}.md").write_text("restates the sealed baseline\n")
 shutil.copy(Path("${VERIFY}") / "plan.example.yaml", dst / "verify" / "plan.yaml")
 shutil.copy(Path("${OPS}") / "ops.example.yaml", dst / "ops.yaml")
+# Both review rounds have reported (lean-review.py land writes these files).
+# The req-review and arch signoffs ask for them (2026-12-11); without this
+# the positive checks would fail on the lens round before the stage itself.
+work = Path("${FIX}") / ".idev" / "task" / "${FEATURE}"
+for stage, lenses in (("req-review", ("product",)), ("arch", ("product", "architect", "dev", "test", "ops"))):
+    folder = work / "review" / "lens" / stage
+    folder.mkdir(parents=True, exist_ok=True)
+    for lens in lenses:
+        (folder / (lens + ".md")).write_text(
+            "LENS: %s  FINDINGS: 0\n\n零 finding\n\nKNOWLEDGE: 3 轮\nUNPROVEN: 无\nREAD: -\n" % lens)
 PY
 
 # One broken lock must not hide the rest, so the main shell records and goes
@@ -1752,6 +1762,10 @@ shared_understanding: true
 ❓ **Q1** - **x**: y
 ➡️ z
 EOF
+# req-review asks whether the product lens has reported (2026-12-11).
+mkdir -p "$GRILL/.idev/task/grill-demo/review/lens/req-review"
+printf '%s\n' 'LENS: product  FINDINGS: 0' '' '零 finding' '' 'KNOWLEDGE: 3 轮' 'UNPROVEN: 无' 'READ: baseline.yaml' \
+  > "$GRILL/.idev/task/grill-demo/review/lens/req-review/product.md"
 (cd "$GRILL" && python3 "${ROOT}/check-feature.py" --repo "$GRILL" --feature grill-demo --stage req-review) \
   || fail "closed grill.md should pass req-review"
 python3 - <<PY
@@ -1791,6 +1805,10 @@ shared_understanding: true
 EOF
 printf 'canonical line\n' > "$BOTH/docs/spec/both-demo.md"
 printf 'legacy only line\n' > "$BOTH/docs/specs/both-demo.md"
+# req-review asks whether the product lens has reported (2026-12-11).
+mkdir -p "$BOTH/.idev/task/both-demo/review/lens/req-review"
+printf '%s\n' 'LENS: product  FINDINGS: 0' '' '零 finding' '' 'KNOWLEDGE: 3 轮' 'UNPROVEN: 无' 'READ: baseline.yaml' \
+  > "$BOTH/.idev/task/both-demo/review/lens/req-review/product.md"
 (cd "$BOTH" && python3 "${ROOT}/check-feature.py" --repo "$BOTH" --feature both-demo --stage req-review) \
   || { rm -rf "$BOTH"; fail "both spec copies should pass after collapse"; }
 test ! -e "$BOTH/docs/specs/both-demo.md" || { rm -rf "$BOTH"; fail "legacy spec file should be removed"; }
@@ -1906,6 +1924,12 @@ EOF
 rm -rf "$DOC/docs"
 mkdir -p "$DOC/.idev/docs/spec"
 printf '%s\n' 'restates the sealed baseline' > "$DOC/.idev/docs/spec/native-demo.md"
+# The req-review signoff now asks whether every lens has reported (2026-12-11).
+# This ticket owes the product lens; record its reply so the ticket passes
+# for the reasons this lock is about.
+mkdir -p "$DOC/.idev/task/native-demo/review/lens/req-review"
+printf '%s\n' 'LENS: product  FINDINGS: 0' '' '零 finding' '' 'KNOWLEDGE: 3 轮' 'UNPROVEN: 无' 'READ: baseline.yaml' \
+  > "$DOC/.idev/task/native-demo/review/lens/req-review/product.md"
 python3 "${KERNEL}/scripts/check-feature.py" --repo "$DOC" --feature native-demo --stage req-review \
   >"${SCRATCH}"/idev-doc-native.out || { rm -rf "$DOC"; cat "${SCRATCH}"/idev-doc-native.out; fail "native .idev ticket should pass req-review"; }
 echo "=== lock: docs skill is the delivery entry ==="

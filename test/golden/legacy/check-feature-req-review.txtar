@@ -21,6 +21,7 @@ PASS  review_questions empty
 PASS  baseline.original_request verbatim
 PASS  baseline.assumptions complete
 PASS  baseline grounding blocks complete
+PASS  lens round complete: every lens this stage owes has reported
 PASS  deliver-eval.md exists
 PASS  no agent-filled signoff by
 PASS  no staged generatedverify

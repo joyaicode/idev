@@ -29,6 +29,16 @@ shutil.copy(idev / "ops" / "references" / "ops.example.yaml", ex / "ops.yaml")
 (ex / "grill.md").write_text("convention: grilling\nfrontier: empty\nshared_understanding: true\n\n"
                              "❓ **Q1** - **scope**: x\n➡️ keep\n")
 (work / ".idev" / "docs" / "spec" / "ex.md").write_text("x\n")
+# Both review rounds have reported (lean-review.py land writes these files);
+# without them the signoff fails on the lens round before the case under
+# test is reached.
+work = work / ".idev" / "task" / "ex"
+for stage, lenses in (("req-review", ("product",)), ("arch", ("product", "architect", "dev", "test", "ops"))):
+    folder = work / "review" / "lens" / stage
+    folder.mkdir(parents=True, exist_ok=True)
+    for lens in lenses:
+        (folder / (lens + ".md")).write_text(
+            "LENS: %s  FINDINGS: 0\n\n零 finding\n\nKNOWLEDGE: 3 轮\nUNPROVEN: 无\nREAD: -\n" % lens)
 PY
 
 # edit <file> <python expression over d>: rewrite one ticket YAML in place.

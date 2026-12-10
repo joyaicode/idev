@@ -11,6 +11,7 @@ OK  current product has no idev marker
 product-checks PASS
 PASS  product checks
 PASS  annotations settled and recorded
+PASS  lens round complete: every lens this stage owes has reported
 PASS  baseline sealed
 PASS  req.baseline_revision matches
 PASS  every baseline item has a slice

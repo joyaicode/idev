@@ -452,6 +452,23 @@ def _round_dir(repo: Path, feature: str, stage: str) -> Path:
     return doc_home.homes(repo, feature)["work"] / "review" / "lens" / stage
 
 
+def round_open(repo: Path, feature: str, stage: str) -> list[str]:
+    """The lenses this stage owes that have not reported. Empty means the round is done.
+
+    check-feature asks this before a signoff, so the answer has to stand
+    on its own. No baseline on the ticket means nothing to challenge: done.
+    """
+    home = ticket(repo, feature)
+    if not (home / "baseline.yaml").is_file():
+        return []
+    try:
+        result = assess(repo, feature, stage)
+    except Exception as exc:  # noqa: BLE001 — a check that cannot read the ticket must not crash the gate
+        raise SystemExit("lean-review round_open: %s" % exc) from exc
+    folder = _round_dir(repo, feature, stage)
+    return [s["id"] for s in result["shards"] if not (folder / ("%s.md" % s["id"])).is_file()]
+
+
 def cmd_brief(args: argparse.Namespace) -> int:
     repo = (args.repo or Path.cwd()).resolve()
     result = assess(repo, args.feature, args.stage)

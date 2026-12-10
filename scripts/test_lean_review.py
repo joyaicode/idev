@@ -301,6 +301,33 @@ class LensAssess(unittest.TestCase):
             self.mod.sys.stdin = real_stdin
         self.assertIn("WARN 回报缺 KNOWLEDGE:、UNPROVEN:、READ:", buf.getvalue())
 
+    # ---- the signoff gate: every lens has reported ------------------------
+
+    def _arch_ticket(self) -> None:
+        self._baseline('feature: lr\ngoal: "g"\nnon_goal: "n"\nitems:\n  - id: B1\n    must: "m"\n')
+        self._deliver("P1")
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+
+    def test_round_is_open_until_every_lens_has_reported(self) -> None:
+        self._arch_ticket()
+        self.assertEqual(self.mod.round_open(self.repo, "lr", "arch"),
+                         ["product", "architect", "dev", "test", "ops"])
+        folder = self.mod._round_dir(self.repo, "lr", "arch")
+        folder.mkdir(parents=True)
+        (folder / "architect.md").write_text("LENS: architect  FINDINGS: 0\n", encoding="utf-8")
+        self.assertEqual(self.mod.round_open(self.repo, "lr", "arch"),
+                         ["product", "dev", "test", "ops"], "one lens back is not the round")
+        for lens in ("product", "dev", "test", "ops"):
+            (folder / ("%s.md" % lens)).write_text("LENS: %s  FINDINGS: 0\n" % lens, encoding="utf-8")
+        self.assertEqual(self.mod.round_open(self.repo, "lr", "arch"), [])
+
+    def test_a_ticket_with_no_baseline_owes_no_round(self) -> None:
+        # The whole-repo recipe and a ticketless review have no baseline to
+        # challenge against.
+        self._deliver("P1")
+        (self.home / "arch.yaml").write_text('approach: "a"\n', encoding="utf-8")
+        self.assertEqual(self.mod.round_open(self.repo, "lr", "arch"), [])
+
     def test_brief_refuses_a_stage_whose_lenses_merge_into_an_existing_wave(self):
         # code / test / ops lenses ride an existing delegation brief; there is
         # no separate lens brief to print there.

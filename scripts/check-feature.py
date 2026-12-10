@@ -15,6 +15,7 @@ already-accepted plan.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import re
 import subprocess
@@ -1104,6 +1105,43 @@ def _check_assumptions(baseline: dict, errors: list[str]) -> None:
         ok("baseline.assumptions complete")
 
 
+def check_lens_round(repo: Path, feature: str, stage: str, errors: list[str]) -> None:
+    """Every review point is reviewed by every role it owes (lean-review, 2026-12-10).
+
+    The round runs at req-review and arch as independent sub-agents; each
+    lens's reply is recorded by `lean-review.py land`. A ticket with no
+    baseline has nothing to challenge against and owes nothing. The check
+    is skipped when the round cannot be read; that is said, not passed.
+    """
+    # lean-review.py has a dash in its name, like session-cost.py; load it
+    # by path so the gate and the round read the same roster.
+    spec = importlib.util.spec_from_file_location(
+        "lean_review_gate", Path(__file__).resolve().parent / "lean-review.py")
+    if spec is None or spec.loader is None:
+        print("SKIP lens round: lean-review.py not loadable")
+        return
+    lean_review = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(lean_review)
+    except Exception as exc:  # noqa: BLE001 — said, then skipped; never a silent pass
+        print("SKIP lens round: lean-review.py failed to load (%s)" % exc)
+        return
+    if not (homes(repo, feature)["task"] / "baseline.yaml").is_file():
+        return
+    try:
+        waiting = lean_review.round_open(repo, feature, stage)
+    except SystemExit as exc:
+        print("SKIP lens round: %s" % exc)
+        return
+    if not waiting:
+        ok("lens round complete: every lens this stage owes has reported")
+        return
+    fail("lens round not finished at %s: %s has not reported. Send each with "
+         "`lean-review.py brief --stage %s --lens <lens>` and record the reply with "
+         "`lean-review.py land`; every role takes part before the signoff"
+         % (stage, ",".join(waiting), stage), errors)
+
+
 def load_ticket(path: Path, errors: list[str]) -> dict:
     if not path.is_file():
         return {}
@@ -1621,7 +1659,13 @@ def main() -> int:
     sealing = args.stage == "req" and tier in SEAL_WITH_REQ and scalar(baseline, "sealed") != "true"
 
     if args.stage == "req-review" or sealing:
+        # The requirement round is asked for where the baseline is judged
+        # ready to seal: at req-review, or at req for a tier that seals there.
         check_baseline_ready(root, repo, baseline, errors)
+        check_lens_round(repo, args.feature, "req-review", errors)
+    if args.stage == "arch":
+        # The arch signoff reads a design; its round is asked for here.
+        check_lens_round(repo, args.feature, "arch", errors)
 
     if args.stage in ("req", "arch", "code", "test", "verify-plan"):
         # code-review and other needs_ticket:false runs have no baseline.
