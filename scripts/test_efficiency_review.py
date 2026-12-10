@@ -112,6 +112,117 @@ class DoneAgain(unittest.TestCase):
         self.assertEqual([row["kind"] for row in found["kinds"]], ["verify.plan"])
 
 
+class Retrieval(unittest.TestCase):
+    """A knowledge round is counted from the command that ran it."""
+
+    def _searches(self, *commands: str) -> dict:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        project = Path(tmp.name) / "projects" / "-Users-x-one"
+        project.mkdir(parents=True)
+        rows = []
+        for i, command in enumerate(commands):
+            rows.append(json.dumps({"message": {"role": "assistant", "content": [
+                {"type": "tool_use", "name": "Bash", "id": "t%d" % i, "input": {"command": command}}]}}))
+        (project / "s1.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        old_glob = ER.glob.glob
+        ER.glob.glob = lambda pattern, recursive=False: [str(project / "s1.jsonl")]
+        self.addCleanup(setattr, ER.glob, "glob", old_glob)
+        return ER.retrieval(NOW - timedelta(days=1))
+
+    def test_a_search_is_a_round_and_a_read_is_not(self) -> None:
+        found = self._searches(
+            "python3 /k/scripts/knowledge.py search --repo /Users/x/go/src/one --query \"缓存失效\"",
+            "python3 /k/scripts/knowledge.py read --repo /Users/x/go/src/one --id a.md:1234",
+        )
+        self.assertEqual((found["searches"], found["reads"]), (1, 1))
+        self.assertEqual(found["by_repo"], [{"repo": "one", "rounds": 1, "reads": 1}])
+
+    def test_three_chained_searches_count_as_three_rounds(self) -> None:
+        found = self._searches(
+            "cd /Users/x/go/src/one && python3 /k/scripts/knowledge.py search --repo . --query a; "
+            "python3 /k/scripts/knowledge.py search --repo . --query b; "
+            "python3 /k/scripts/knowledge.py search --repo . --query c",
+        )
+        self.assertEqual((found["searches"], found["by_repo"][0]["repo"]), (3, "one"))
+
+    def test_a_repo_given_as_a_variable_is_named_from_an_assignment_in_the_command(self) -> None:
+        # `--repo $REPO` says nothing on its face; a `REPO=/path` earlier in
+        # the same command does. The host records no working directory per call.
+        found = self._searches('REPO=/Users/x/go/src/one; python3 /k/scripts/knowledge.py search --repo "$REPO" --query a')
+        self.assertEqual(found["by_repo"], [{"repo": "one", "rounds": 1, "reads": 0}])
+        # A cd before the call names a `--repo .`.
+        found = self._searches("cd /Users/x/go/src/two && python3 /k/scripts/knowledge.py search --repo . --query a")
+        self.assertEqual(found["by_repo"], [{"repo": "two", "rounds": 1, "reads": 0}])
+        # A variable set in an earlier call cannot be seen: counted, unnamed.
+        found = self._searches("python3 /k/scripts/knowledge.py search --repo $REPO --query a")
+        self.assertEqual((found["searches"], found["by_repo"][0]["repo"]), (1, "-"))
+
+    def test_mentions_are_not_rounds(self) -> None:
+        # grep, a heredoc body, an echo and a git diff only mention the script.
+        found = self._searches(
+            "grep -rn knowledge.py scripts/",
+            "cat > /tmp/p.py <<'PY'\n# knowledge.py search\nPY",
+            "echo knowledge.py search --repo x",
+            "git diff -- scripts/knowledge.py",
+            # A command quoted inside a pasted script did not run in a shell.
+            "python3 - <<'PY'\ncmd = \"cd /x && python3 /k/scripts/knowledge.py search --repo . --query a\"\n"
+            "print(cmd)\nPY",
+            "cat > /tmp/t.txt <<EOF\npython3 /k/scripts/knowledge.py search --repo x --query a\nEOF",
+        )
+        self.assertEqual(found["searches"], 0)
+
+    def test_compare_reports_the_searches(self) -> None:
+        earlier = {"slow": {}, "delegations": {}, "retrieval": {"searches": 6}}
+        found = {"slow": {}, "delegations": {}, "retrieval": {"searches": 21}}
+        self.assertIn("knowledge searches              6 ->       21", ER.compare(found, earlier))
+
+
+class Signals(unittest.TestCase):
+    """The retrieval signals: a review that searched nothing, or searched too little."""
+
+    def _now(self, searches: int, reviewed: int) -> dict:
+        row = {"kind": "review.report", "n": reviewed, "p50_s": 1.0, "max_s": 1.0, "total_s": 1.0,
+               "retries": 0, "failed_checks": 0}
+        return {"slow": {"foreground_sleep_s": 0.0, "long_steps": 0, "long_steps_s": 0.0, "model_s": 100.0},
+                "repeated": {"test_runs": 0, "tests": []},
+                "conductor": {"turns": 3, "asks": 0, "gate_request": 0, "terminal": 0},
+                "delegations": {"kinds": [row] if reviewed else []},
+                "retrieval": {"searches": searches, "reads": 0, "by_repo": []}}
+
+    def test_no_search_beside_reviews_is_a_signal(self) -> None:
+        self.assertTrue(any(h.startswith("no-retrieval:") for h in ER.signals(self._now(0, 4))))
+
+    def test_three_rounds_per_record_is_not_a_signal(self) -> None:
+        # Each lens owes at least three rounds, so four records and twelve
+        # searches is exactly the floor, and the floor is not a finding.
+        hits = ER.signals(self._now(12, 4))
+        self.assertFalse([h for h in hits if "retrieval" in h], hits)
+
+    def test_few_searches_beside_reviews_is_a_signal(self) -> None:
+        # Four records and eleven searches: above zero (so not no-retrieval),
+        # below three per record (twelve).
+        self.assertFalse(any(h.startswith("no-retrieval:") for h in ER.signals(self._now(11, 4))))
+        hits = ER.signals(self._now(11, 4))
+        self.assertTrue(any(h.startswith("few-retrieval:") for h in hits), hits)
+
+    def test_no_reviews_makes_no_retrieval_signal(self) -> None:
+        # A day with no review records has nothing to compare the searches with.
+        self.assertFalse([h for h in ER.signals(self._now(0, 0)) if "retrieval" in h])
+
+    def test_the_older_signals_are_unchanged(self) -> None:
+        now = self._now(12, 4)
+        now["slow"]["foreground_sleep_s"] = 300.0
+        self.assertTrue(any(h.startswith("foreground-sleep: 5 min") for h in ER.signals(now)))
+        earlier = {"slow": {"foreground_sleep_s": 600.0}, "delegations": {}}
+        # 300s is not below half of 600s, so this is neither improved nor regressed.
+        hits = ER.signals(now, earlier)
+        self.assertFalse([h for h in hits if h.startswith(("improved:", "regressed:"))], hits)
+        now["slow"]["foreground_sleep_s"] = 200.0
+        hits = ER.signals(now, earlier)
+        self.assertTrue(any(h.startswith("improved:") for h in hits), hits)
+
+
 class Compare(unittest.TestCase):
     def test_compare_says_whether_a_number_moved_and_never_why(self) -> None:
         earlier = {"slow": {"model_s": 600.0, "foreground_sleep_s": 120.0, "tool_wait_s": 1.0, "long_steps_s": 1.0,

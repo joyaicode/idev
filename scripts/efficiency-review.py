@@ -281,6 +281,137 @@ def delegations(repos: list[Path], cutoff: datetime) -> dict:
             "failed_checks": sum(failed.values())}
 
 
+# A real retrieval: the command's own program is knowledge.py, not a grep or
+# a heredoc that mentions it. `search` is a round; `read` is reading a hit.
+# A call is `python3 <path>/knowledge.py search|read`. Only the interpreter
+# form counts: a bare `knowledge.py …` after an echo, a grep pattern, or
+# inside a heredoc body is a mention. `cd X; …` and `&&` chaining are the
+# normal shapes, so the program may follow `;`, `&&`, `||`, `|` or the start.
+_RETRIEVAL = re.compile(
+    r"(?:\A|[;&|]\s*|\s)python[\d.]*\s+(?:\S*[/\s])?\S*knowledge\.py\s+(search|read)\b")
+_REPO = re.compile(r"--repo\s+(\S+)")
+# The last `cd X;` before the call, wherever it sits in the command.
+# `cd X` at the start of the command or after a separator; the `cd` must
+# stand as its own word (a `cd` inside a quoted string does not count).
+_LAST_CD = re.compile(r"(?:\A|[;&|(])\s*cd\s+([^\s;&|)]+)")
+# `NAME=/some/path` assignments earlier in the same command.
+_ASSIGN = re.compile(r"(?:\A|[;&|]\s*)([A-Za-z_][A-Za-z0-9_]*)=('|\"|)(/[^\s'\";&|]+)\2(?=[\s;&|]|\Z)")
+
+
+def _tool_commands(path: Path) -> list[str]:
+    """Every Bash command in one transcript, in order. A failed read yields nothing.
+
+    This host does not record each call's working directory (the input holds
+    ``command`` and ``description`` only), so where ``--repo .`` or
+    ``--repo $REPO`` points is read from the command text itself.
+    """
+    out: list[str] = []
+    try:
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if '"tool_use"' not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                content = (row.get("message") or {}).get("content")
+                if not isinstance(content, list):
+                    continue
+                for block in content:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" \
+                            and block.get("name") == "Bash":
+                        command = str((block.get("input") or {}).get("command") or "")
+                        if command:
+                            out.append(_without_heredocs(command))
+    except OSError:
+        pass
+    return out
+
+
+_HEREDOC_OPENER = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n")
+
+
+def _without_heredocs(command: str) -> str:
+    """The command with heredoc bodies removed.
+
+    A script pasted after `python3 - <<'PY'` often quotes a command as a
+    sample or writes it into a file; none of that ran as a shell command.
+    Everything from the line after the opener to the closing line is
+    dropped. A body that is never closed runs to the end. The scan resumes
+    right after the opener, on the text that follows the removed body, so
+    it always moves forward and always ends.
+    """
+    at = 0
+    while True:
+        m = _HEREDOC_OPENER.search(command, at)
+        if not m:
+            return command
+        close = re.search(r"(?m)^[ \t]*" + re.escape(m.group(2)) + r"[ \t]*(?:\n|$)", command[m.end():])
+        end = m.end() + close.end() if close else len(command)
+        command = command[:m.end()] + command[end:]
+        at = m.end()
+
+
+def _repo_label(command: str, hit: "re.Match[str]") -> str:
+    """Which repo one retrieval was run against, from the command text.
+
+    The host does not record a working directory per call, so `--repo .`
+    and `--repo $VAR` are resolved from what the command itself says: the
+    last `cd X;` (followed by a separator, so a `cd` inside a string does
+    not count) and `VAR=/path` assignments made earlier in the command.
+    Whatever is set outside this command cannot be seen, so that stays "-".
+    """
+    before = command[:hit.start()]
+    repo = _REPO.search(command, hit.end())
+    given = (repo.group(1) if repo else "").strip("\"'")
+    if given and given not in (".", "./") and not given.startswith("$"):
+        return Path(given.rstrip("/")).name
+    if given.startswith("$"):
+        name = given.lstrip("$")
+        found = None
+        for m in _ASSIGN.finditer(before):
+            if m.group(1) == name:
+                found = m.group(3)
+        if found:
+            return Path(found.rstrip("/")).name
+    cd = None
+    for m in _LAST_CD.finditer(before):
+        cd = m.group(1).rstrip("/&")
+    return Path(cd).name if cd else "-"
+
+
+
+def retrieval(cutoff: datetime) -> dict:
+    """How often the distilled knowledge was retrieved, per repo, in the window.
+
+    Counted from tool calls, not from pages or reports: a report can say
+    "3 rounds" and the transcript is what says whether it happened. One
+    command that chains three searches counts three. A search against a repo
+    that is not whitelisted answers "no whitelist" and cannot be read off
+    the command, so the returns are counted too.
+    """
+    rounds: Counter = Counter()
+    reads: Counter = Counter()
+    for name in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/**/*.jsonl"), recursive=True)):
+        path = Path(name)
+        try:
+            if path.stat().st_mtime < cutoff.timestamp():
+                continue
+        except OSError:
+            continue
+        for command in _tool_commands(path):
+            for hit in _RETRIEVAL.finditer(command):
+                label = _repo_label(command, hit)
+                if hit.group(1) == "search":
+                    rounds[label] += 1
+                else:
+                    reads[label] += 1
+    out = [{"repo": r, "rounds": rounds[r], "reads": reads[r]} for r in sorted(set(rounds) | set(reads))]
+    out.sort(key=lambda row: -row["rounds"])
+    return {"searches": sum(rounds.values()), "reads": sum(reads.values()), "by_repo": out[:TOP]}
+
+
 def product_repos() -> list[Path]:
     import json
 
@@ -340,6 +471,11 @@ def report(found: dict) -> str:
     listed = sum(row["n"] for row in d["kinds"])
     if listed < d["records"]:
         lines.append("... %d records of other kinds not listed" % (d["records"] - listed))
+    k = found["retrieval"]
+    lines += ["", "## knowledge retrieval (knowledge.py in Bash calls, main sessions and sub-agents)",
+             "searches=%d reads=%d" % (k["searches"], k["reads"])]
+    for row in k["by_repo"]:
+        lines.append("%-44s searches=%4d reads=%3d" % (row["repo"], row["rounds"], row["reads"]))
     lines += ["", "## repeated",
              "test runs %d over %d test files" % (r["test_runs"], r["test_files"]),
              "%-76s %5s" % ("the same test file, run most often", "times")]
@@ -373,8 +509,66 @@ def compare(now: dict, before: dict) -> list[str]:
     a, b = before["delegations"].get("retries"), now["delegations"].get("retries")
     if a is not None and b is not None:
         out.append("%-24s %8d -> %8d" % ("delegations done again", a, b))
+    a, b = before.get("retrieval", {}).get("searches"), now.get("retrieval", {}).get("searches")
+    if a is not None and b is not None:
+        out.append("%-24s %8d -> %8d" % ("knowledge searches", a, b))
     out.append("raw totals move with how much work was done; read them beside sessions and records")
     return out
+
+
+# The records whose executors owe a KNOWLEDGE: line (delegation.py
+# knowledge-declared). A window with these and no retrieval is the shape the
+# retrieval floor exists for.
+REVIEW_KINDS = ("review.report", "deliver.advance", "verify.plan", "verify.run", "ops.classify")
+
+
+def signals(now: dict, before: dict | None = None) -> list[str]:
+    """What in this turn's numbers is worth a person's attention.
+
+    The thresholds name the shapes this loop exists for: sleeping in the
+    foreground, long single steps, one test file run far more often than the
+    rest, a review that retrieved nothing. They are not a score and block nothing.
+    """
+    s, r = now["slow"], now["repeated"]
+    hits: list[str] = []
+    if s["foreground_sleep_s"] >= 60:
+        hits.append("foreground-sleep: %.0f min of sleeping in the foreground" % (s["foreground_sleep_s"] / 60))
+    if s["long_steps"] and s["long_steps_s"] / max(1, s["model_s"]) >= 0.30:
+        hits.append("long-steps: %d steps over 30s take %.0f%% of model time" % (
+            s["long_steps"], 100 * s["long_steps_s"] / max(1, s["model_s"])))
+    if r["test_runs"] and r["tests"]:
+        top_file, top_n = r["tests"][0]
+        median = sorted(n for _, n in r["tests"])[len(r["tests"]) // 2]
+        if top_n >= 8 and top_n >= 4 * max(1, median):
+            hits.append("repeated-test: %s ran %d times; the median test file ran %d" % (top_file, top_n, median))
+    conductor = now["conductor"]
+    if conductor["gate_request"] or conductor["terminal"]:
+        hits.append("conductor: opened %d gate(s) for a signoff and asked for %d line(s) to be run; "
+                    "a signoff is the person's words in the conversation, or machine checks" % (
+                        conductor["gate_request"], conductor["terminal"]))
+    if conductor["turns"] and conductor["asks"] >= 6 * conductor["turns"]:
+        hits.append("conductor: offered a choice %d times in %d turns; each offer costs the person a turn" % (
+            conductor["asks"], conductor["turns"]))
+    k = now.get("retrieval") or {}
+    reviewed = sum(row["n"] for row in now["delegations"]["kinds"] if row["kind"] in REVIEW_KINDS)
+    if reviewed and not k.get("searches"):
+        hits.append("no-retrieval: %d review and stage records, and no knowledge search at all" % reviewed)
+    if reviewed >= 3 and k.get("searches", 0) < 3 * reviewed:
+        hits.append("few-retrieval: %d knowledge searches beside %d review and stage records; "
+                    "each lens owes at least 3 rounds before it concludes" % (k.get("searches", 0), reviewed))
+    for row in now["delegations"]["kinds"]:
+        if row["n"] >= 4 and row["retries"] * 4 >= row["n"]:
+            hits.append("done-over: %s was sent back and done again %d of %d" % (
+                row["kind"], row["retries"], row["n"]))
+            break
+    if before is not None:
+        b = before["slow"]
+        was, is_ = b.get("foreground_sleep_s", 0), s["foreground_sleep_s"]
+        if was >= 60 and is_ < was / 2:
+            hits.append("improved: foreground sleep %.0f -> %.0f min" % (was / 60, is_ / 60))
+        elif was < 60 and is_ >= 120:
+            hits.append("regressed: foreground sleep %.0f -> %.0f min" % (was / 60, is_ / 60))
+    return hits
 
 
 def main(argv: list[str]) -> int:
@@ -392,6 +586,7 @@ def main(argv: list[str]) -> int:
         "repeated": repeated(cutoff),
         "delegations": delegations(repos, cutoff),
         "conductor": overreach(cutoff),
+        "retrieval": retrieval(cutoff),
         "since": [],
     }
     if args.since:

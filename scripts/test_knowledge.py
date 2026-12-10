@@ -137,6 +137,17 @@ class KnowledgeTest(unittest.TestCase):
         _, out = self._search("不存在的词")
         self.assertIn("零命中", out)
 
+    def test_the_id_search_prints_is_the_id_read_takes(self):
+        # A lens round copies the id off a search line and reads it. The line
+        # used to print 12 characters of the hash and read refused every one.
+        self._write("docs/design/arch.md", "# 架构总览\n\n实例账本 采信\n")
+        self._sync()
+        _, out = self._search("账本")
+        first = out.splitlines()[0].split(" · ")[0]
+        self.assertRegex(first, r"^docs/design/arch\.md:[0-9a-f]{64}$")
+        rc, text = _run(knowledge.cmd_read, id=first, repo=str(self.repo))
+        self.assertEqual((rc, "实例账本" in text), (0, True))
+
     def test_search_empty_query_is_error(self):
         self._write("docs/design/arch.md", "# 架构\n\n实例账本\n")
         rc, out = self._search("")
@@ -255,7 +266,9 @@ class KnowledgeTest(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
         rc, out = _run(knowledge.cmd_search, repo=str(idev), query="需求 边界", feature="", top=10, json=False)
         self.assertEqual(rc, 0, out)
-        paths = [line.split(" · ")[0] for line in out.splitlines() if line.strip()]
+        # The first field is the id (path:hash); the path is what precedes
+        # the last colon.
+        paths = [line.split(" · ")[0].rsplit(":", 1)[0] for line in out.splitlines() if line.strip()]
         self.assertEqual(paths[0], "deliver/references/req-quality.md", paths)
         note = "scripts/docs/notes/book-精读缺口.md"
         self.assertLess(paths.index("conventions/canon.md"), paths.index(note), paths)

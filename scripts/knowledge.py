@@ -3,8 +3,8 @@
 
 五个子命令：
   sync   扫描白名单目录，按内容 hash 增量重索引（新增 / 更新 / 删除）
-  search 全文检索，输出 来源路径·章节·hash·适用范围·状态
-  read   按 --id PATH:REV 读原文，返回前再验一次 hash
+  search 全文检索，每行第一个字段就是 --id（路径:hash），后面是章节·适用范围·状态
+  read   按 --id PATH:REV 读原文，返回前再验一次 hash；id 照抄 search 的输出
   doctor FTS5 探针、白名单解析、索引/真源一致性、孤儿条目
   questions 跑验收问题集，Top-5 来源命中 >= 90%
 
@@ -393,7 +393,9 @@ def cmd_search(args: argparse.Namespace) -> int:
         print("零命中")
     else:
         for r in rows:
-            print(f"{r[0]} · {r[1]} · {r[2][:12]} · {r[3]} · {r[4]}")
+            # The whole hash, because this line is the id `read` takes
+            # (PATH:REV). A truncated one can never be read back.
+            print(f"{r[0]}:{r[2]} · {r[1]} · {r[3]} · {r[4]}")
     return 0
 
 

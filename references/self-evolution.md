@@ -55,7 +55,7 @@ Nudge 话术示例：「这次踩到 X，要不要我按 evolve 写一条提案�
 
 `bash scripts/efficiency-cycle.sh`，每天一次（定时任务由 `scripts/install-daily-efficiency.sh` 安装，每天 09:20）。
 
-1. **评估**：`scripts/efficiency-review.py --days 1` 量最近一天。慢看三样：各命令种类的等待时间、前台 `sleep`、超过 30 秒的单步；重复看两样：同一个测试文件被运行了多少次、哪些步骤被打回重做。委派留痕只数窗口内开始的记录。
+1. **评估**：`scripts/efficiency-review.py --days 1` 量最近一天。慢看三样：各命令种类的等待时间、前台 `sleep`、超过 30 秒的单步；重复看两样：同一个测试文件被运行了多少次、哪些步骤被打回重做。委派留痕只数窗口内开始的记录。另量一样：炼化知识被检索了多少次（会话转录里真实运行的 `knowledge.py search`，按仓名分列；有审查和阶段推进的留痕却一次检索都没有、或检索次数不到留痕数的三分之一时报信号）。
 2. **对比**：与上一个周期的数字并排（`efficiency-previous.json`），报告里多一段「since last time」。
 3. **起草**：有信号时写 `state/reviews/efficiency-draft.md`，列出本周期的信号和对比，改法留空。没有信号时只写报告。
 

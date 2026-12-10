@@ -45,45 +45,23 @@ fi
 #    The thresholds name the shapes this loop exists for: sleeping in the
 #    foreground, long single steps, one test file run far more often than the
 #    rest. They are not a score and do not block anything.
-SIGNAL="$(python3 - "$TMP/now.json" "$PREVIOUS" <<'PY'
-import json, sys
+SIGNAL="$(python3 - "$TMP/now.json" "$PREVIOUS" "$S" <<'PY'
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+# The thresholds live in efficiency-review.py so they can be tested; this
+# heredoc only loads them and prints the result.
+_spec = importlib.util.spec_from_file_location("er", Path(sys.argv[3]) / "efficiency-review.py")
+er = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(er)
 now = json.load(open(sys.argv[1]))
 try:
     before = json.load(open(sys.argv[2]))
 except (OSError, ValueError):
     before = None
-s, r = now["slow"], now["repeated"]
-hits = []
-if s["foreground_sleep_s"] >= 60:
-    hits.append("foreground-sleep: %.0f min of sleeping in the foreground" % (s["foreground_sleep_s"] / 60))
-if s["long_steps"] and s["long_steps_s"] / max(1, s["model_s"]) >= 0.30:
-    hits.append("long-steps: %d steps over 30s take %.0f%% of model time" % (
-        s["long_steps"], 100 * s["long_steps_s"] / max(1, s["model_s"])))
-if r["test_runs"] and r["tests"]:
-    top_file, top_n = r["tests"][0]
-    median = sorted(n for _, n in r["tests"])[len(r["tests"]) // 2]
-    if top_n >= 8 and top_n >= 4 * max(1, median):
-        hits.append("repeated-test: %s ran %d times; the median test file ran %d" % (top_file, top_n, median))
-conductor = now["conductor"]
-if conductor["gate_request"] or conductor["terminal"]:
-    hits.append("conductor: opened %d gate(s) for a signoff and asked for %d line(s) to be run; "
-                "a signoff is the person's words in the conversation, or machine checks" % (
-                    conductor["gate_request"], conductor["terminal"]))
-if conductor["turns"] and conductor["asks"] >= 6 * conductor["turns"]:
-    hits.append("conductor: offered a choice %d times in %d turns; each offer costs the person a turn" % (
-        conductor["asks"], conductor["turns"]))
-for row in now["delegations"]["kinds"]:
-    if row["n"] >= 4 and row["retries"] * 4 >= row["n"]:
-        hits.append("done-over: %s was sent back and done again %d of %d" % (
-            row["kind"], row["retries"], row["n"]))
-        break
-if before is not None:
-    b = before["slow"]
-    was, is_ = b.get("foreground_sleep_s", 0), s["foreground_sleep_s"]
-    if was >= 60 and is_ < was / 2:
-        hits.append("improved: foreground sleep %.0f -> %.0f min" % (was / 60, is_ / 60))
-    elif was < 60 and is_ >= 120:
-        hits.append("regressed: foreground sleep %.0f -> %.0f min" % (was / 60, is_ / 60))
+hits = er.signals(now, before)
 print("signal=%s" % ("yes" if hits else "no"))
 for hit in hits:
     print("HIT " + hit)
