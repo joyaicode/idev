@@ -107,9 +107,9 @@ is_background: false
 | `localdev.start` | 起本地服务 | 扩展根 `commands.start`;`{target}` 换服务名,缺省 `all`;工作目录用 `coding_root` 与 `products.<product>.dir` |
 | `localdev.stop` | 停本地服务 | 扩展根 `commands.stop`,目录同上 |
 | `localdev.approval_off` | 关审批开关 | 扩展根 `commands.approval_off`。**只跑那条命令本身**,不要改产线路由或配置里的开关 |
-| `ui.surface_scan` | 扫 frontend views + locale | `python3 $IDEV/scripts/ui-surface-scan.py` → `e2e/inventory.json` |
+| `ui.surface_scan` | 扫前端，列出每个页面、弹窗、表单、输入控件、按钮和模板里的权限条件 | `python3 $IDEV/scripts/ui-surface-scan.py --root <前端包根> --all --out e2e/inventory.json`。`--all` 把这五类都标成必覆盖；清单里已有 `wave` 的 token 要先并回新清单，不要让人工分好的批次丢失 |
 | `ui.playbook_sync` 的验收 | 剧本生命周期是否完整 | `python3 $IDEV/scripts/ui-playbook.py --repo <仓>` |
-| `ui.coverage_lock` | 锁覆盖 | `python3 $IDEV/scripts/ui-coverage-check.py`;`required` token 必须出现在 e2e 且挂 wave |
+| `ui.coverage_lock` | 锁覆盖 | `python3 $IDEV/scripts/ui-coverage-check.py --inventory e2e/inventory.json --e2e e2e`;`required` token 必须出现在 e2e 且挂 wave。看两样：`percent=` 是否 100，以及下面按类别的 `已覆盖/总数`——按钮全中而权限条件只中 2/52，总数也说明不了覆盖 |
 
 **没有该键 → `BLOCKED(env)`,不猜命令。** 命令输出落盘再给路径:
 

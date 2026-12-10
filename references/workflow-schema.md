@@ -88,7 +88,7 @@
 | `localdev.stop` | — | 执行扩展根 `commands.stop`。没有该键 → 预检 BLOCKED。目录与 start 相同 |
 | `localdev.approval_off` | — | 执行扩展根 `commands.approval_off`。没有该键 → 预检 BLOCKED。不要改产线路由或配置里的审批开关 |
 | `ui.lifecycle_run` | verify / shell | 全量生命周期 UI：执行扩展根 `commands.lifecycle`（或 plan 勾选的全量 suite）；没有该键 → 预检 BLOCKED。首红即停 |
-| `ui.surface_scan` | shell | 扫描 frontend views + locale → `e2e/inventory.json`（`ui-surface-scan.py`） |
+| `ui.surface_scan` | shell | 扫描前端：页面、弹窗、表单、输入控件、按钮、模板里的权限条件 → `e2e/inventory.json`（`ui-surface-scan.py --all`） |
 | `ui.coverage_lock` | shell | `required` token 必须出现在 e2e 且挂 wave（`ui-coverage-check.py`） |
 | `ui.playbook_sync` | conventions/coding | 按 inventory 建设或进化 wave / helper；写只打本轮资源 |
 | `ui.fix_deposit` | conventions/docs + evidence | 根因分析 → 修复 → 沉淀 lessons；回填 inventory.wave 后再锁 |

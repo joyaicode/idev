@@ -267,7 +267,7 @@ kinds:
   ui.surface_scan:
     page: scripts/ui-surface-scan.py
     lands: "shell"
-    note: "扫描 frontend views + locale → `e2e/inventory.json`（`ui-surface-scan.py`）"
+    note: "扫描前端：页面、弹窗、表单、输入控件、按钮、模板里的权限条件 → `e2e/inventory.json`（`ui-surface-scan.py --all`）"
     agent: idev-verifier
     lease: verify
     verify: none
