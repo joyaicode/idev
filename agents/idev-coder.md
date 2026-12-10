@@ -210,6 +210,8 @@ mkdir -p <票目录>/workflow/logs
 
 ## 回报格式
 
+产物(`review.md`、日志、自测输出)每写完一段就落盘;下面的回报段是最后一条消息,只有这些行,不复述产物正文:
+
 ```
 STATUS: PASS | FAIL | UNPROVEN | BLOCKED(brief) | BLOCKED(env) | BLOCKED(logic) | BLOCKED(domain)
 EVIDENCE: <review.md 路径>

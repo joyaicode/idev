@@ -229,6 +229,8 @@ python3 $IDEV/scripts/failure_signature.py check --feature <f>
 
 ## 回报格式
 
+产物(plan.yaml、证据、台账、报告)每写完一段就落盘;下面的回报段是最后一条消息,只有这些行,不复述产物正文:
+
 ```
 STATUS: PASS | FAIL | UNPROVEN | BLOCKED(brief) | BLOCKED(env) | BLOCKED(logic) | BLOCKED(domain)
 EVIDENCE: <hypotheses.yaml / ops.yaml / lessons 路径 + 关键日志路径>

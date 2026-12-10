@@ -126,9 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     lib.append_jsonl(lib.data_dir() / "subagent-stops.jsonl", row)
     out = {"ok": True, "duration_ms": row["duration_ms"], "tool_call_count": row["tool_call_count"]}
     if not str(payload.get("summary") or "").strip():
+        # The message is for the subagent, in its own next turn if the host
+        # delivers one. It names the return as the report lines that go in
+        # the last message, and the file first: a subagent that did the work
+        # and then stopped without either is what happened on 2026-12-10.
         out["followup_message"] = (
-            "idev: subagent stopped without a summary; "
-            "submit the delegation return (CHANGED / CONCLUSION) before the conductor records"
+            "idev: 产物先落盘,再把回报段作为最后一条消息交回"
+            "(STATUS 到 CONCLUSION,只有这些行);只说「正在撰写」不算交回"
         )
     print(json.dumps(out, ensure_ascii=False))
     return 0

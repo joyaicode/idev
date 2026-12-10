@@ -409,6 +409,31 @@ class SubagentStopAndTrace(unittest.TestCase):
         self.assertEqual(row["duration_ms"], 12)
         self.assertEqual(row["tool_call_count"], 3)
 
+    def test_a_stop_without_a_summary_is_told_to_put_the_report_in_its_file(self) -> None:
+        # 2026-12-10: a reviewer did all its checks, wrote no report and
+        # returned nothing. What it is told to do must be what this host
+        # accepts: the report in its file, then the return lines as the last
+        # message. The old text named "CHANGED / CONCLUSION" as a hand-back
+        # action, which nothing here provides.
+        done = run_hook("subagent_stop.py", {
+            "status": "completed",
+            "modified_files": ["evidence/round2/probe.py"],
+            "duration_ms": 3900000,
+            "tool_call_count": 198,
+            "summary": "",
+        }, self.env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        followup = json.loads(done.stdout)["followup_message"]
+        self.assertIn("落盘", followup)
+        self.assertIn("STATUS", followup)
+        self.assertNotIn("CHANGED", followup)
+
+    def test_a_stop_with_a_summary_is_not_told_anything(self) -> None:
+        done = run_hook("subagent_stop.py", {
+            "status": "completed", "summary": "STATUS: PASS\nEVIDENCE: review.md",
+        }, self.env)
+        self.assertNotIn("followup_message", json.loads(done.stdout))
+
     def test_subagent_stop_defaults_timing_to_zero(self) -> None:
         done = run_hook("subagent_stop.py", {
             "status": "completed",

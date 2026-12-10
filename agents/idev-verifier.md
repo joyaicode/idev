@@ -178,6 +178,8 @@ mkdir -p <票目录>/workflow/logs
 
 ## 回报格式
 
+产物(plan.yaml、证据、台账、报告)每写完一段就落盘;下面的回报段是最后一条消息,只有这些行,不复述产物正文:
+
 ```
 STATUS: PASS | FAIL | UNPROVEN | BLOCKED(brief) | BLOCKED(env) | BLOCKED(logic) | BLOCKED(domain)
 EVIDENCE: <plan.yaml 或 report.md 路径>

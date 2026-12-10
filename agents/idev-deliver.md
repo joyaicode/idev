@@ -169,6 +169,8 @@ shared_understanding: true
 
 ## 回报格式
 
+产物(baseline、arch、设计文档)每写完一节就落盘;下面的回报段是最后一条消息,只有这些行,不复述产物正文:
+
 ```
 STATUS: PASS | FAIL | UNPROVEN | BLOCKED(brief) | BLOCKED(env) | BLOCKED(logic) | BLOCKED(domain)
 EVIDENCE: <本阶段产物路径,多个逐行列>
