@@ -109,6 +109,29 @@ class Reading(unittest.TestCase):
         self.assertEqual(len(found["turns_with"]), 1)
         self.assertIn("落地吗", found["turns_with"][0]["asked"][0])
 
+    def test_the_ritual_confirm_is_an_offer(self) -> None:
+        # 2026-12-11: the person had answered 确认 / 按推荐 five rounds running.
+        # Each closing line below can only be answered that way.
+        for text in (
+            "下一步需要你确认：要不要加这条门禁？",
+            "请确认后我继续。",
+            "如果同意，我就按提案落地。",
+            "要我继续做下一步吗？",
+            "回复「确认」我就提交。",
+        ):
+            with self.subTest(text=text):
+                self.assertRegex(text, CO.ASK)
+
+    def test_a_real_stop_is_not_the_ritual(self) -> None:
+        # Naming the one thing that needs the person (a push) is a real stop.
+        for text in (
+            "推送需要你点名。",
+            "两个方案取舍取决于你的偏好，我写不出推荐。",
+            "还缺一样只有你知道的信息：目标环境的版本。",
+        ):
+            with self.subTest(text=text):
+                self.assertNotRegex(text, CO.ASK)
+
     def test_asking_whether_to_open_a_ticket_is_an_offer(self) -> None:
         # Whether to open a ticket, and which one, is idev's own mechanism.
         found = self.measure(
