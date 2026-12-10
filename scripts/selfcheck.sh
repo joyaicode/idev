@@ -2071,11 +2071,11 @@ gate_out="$(python3 "${KERNEL}/scripts/workflow-check.py" "$WFT/nogate.yaml" 2>&
   DEL="$(python3 "${KERNEL}/scripts/delegation.py" dir --feature demo)" || exit 140
   mkdir -p "$DEL"
   printf '%s\n' 'step: a' 'attempt: 1' 'kind: deliver.code_pass' 'agent: idev-coder' 'report:' \
-    '  raw: "STATUS: PASS\nEVIDENCE: r.md\nFACTS: codegraph src/app.py:main and git diff\nDOC_DRIFT: none\nASSUMED: none\nSCOPE: src/app.py:main\nCHANGE_KIND: local\nCANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\n"' \
+    '  raw: "STATUS: PASS\nEVIDENCE: r.md\nFACTS: codegraph src/app.py:main and git diff\nDOC_DRIFT: none\nKNOWLEDGE: none\nASSUMED: none\nSCOPE: src/app.py:main\nCHANGE_KIND: local\nCANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\n"' \
     > "$DEL/a-1.yaml"
   "$W" record a PASS --feature demo --evidence r.md --verified-by idev-reviewer --verify-evidence r.md >/dev/null 2>&1 && exit 143
   printf '%s\n' 'step: review' 'attempt: 1' 'kind: review.report' 'agent: idev-reviewer' 'report:' \
-    '  raw: "STATUS: PASS\nEVIDENCE: r.md\n"' > "$DEL/review-1.yaml"
+    '  raw: "STATUS: PASS\nEVIDENCE: r.md\nKNOWLEDGE: none\n"' > "$DEL/review-1.yaml"
   "$W" record a PASS --feature demo --evidence r.md --verified-by idev-reviewer --verify-evidence r.md >/dev/null || exit 144
   "$W" record g PASS --feature demo --by mallory --quote 确认 >/dev/null 2>&1 && exit 15
   "$W" record g PASS --feature demo --by assistant --quote 确认 >/dev/null 2>&1 && exit 16

@@ -79,8 +79,9 @@ DEFAULT_NOT_WHEN = "单次出现且无复现"
 
 
 def review_path(feature: str, repo: Path | None) -> Path:
+    """Where the report is, in the work directory or still on the ticket."""
     base = (repo or Path.cwd()).resolve()
-    return doc_home.homes(base, feature)["work"] / "review.md"
+    return doc_home.intermediate(base, feature, "review.md")
 
 
 def top_module(anchor: str) -> str:

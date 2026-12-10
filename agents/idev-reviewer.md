@@ -80,7 +80,7 @@ is_background: false
    ```
    做五轴 + 栈指南;blocking 项译成 `P#` / `C#`。
 6. 写 `--key work` 的 `review.md`(照 `$IDEV/deliver/references/review.example.md`):必须写清 §1 命中 / 零命中、§2 已扫、命中的 `T#`、`审查者: idev-reviewer`、带数字的 `文件与行数`(取 coding-scan 的 size 段)。单文件超过 400 行、说不出职责的新文件、说不出为何动的触及文件,译成 `C#` / `T#`。每条发现给编号 `I*`,状态标**待签收**。与人轮复合核的轮次里，`review.fix` 修完且 verify 绿的 `I*` 由你把标题改成**已解决**；人点名不修的改成**已驳回**并紧跟一行 `驳回: <理由>`（`review-findings.py check` 机检锚点与理由）。与本轮无关的脏文件写进 UNRELATED 段,**不改它们**。编码者自己写过的编码规范节由你重写。`EVIDENCE` 写这一份的仓库相对路径。
-7. 回报(见下)。不要 `trace.sh append` —— trace 由导体统一写,本步不另开账。
+7. 回报(见下)。不要 `trace.sh append` —— trace 由导体统一写,本步不另开账。被直接点名（委派包里没有 `本步:` 行）时同样把 `review.md` 写进 `--key work` 目录、带回完整的回报段：导体要靠 `EVIDENCE` 和回报里的检查行给这次审查留痕，报告只留在回复里就等于没有审过。
 
 ## 发工具的方式
 
@@ -139,6 +139,7 @@ EVIDENCE: <review.md 的绝对路径>
 FINDINGS: <I* 条数>(blocking <n> / 一般 <n>)
 FINDING_STATES: <待签收 <n> / 已签收 <n> / 已解决 <n> / 已驳回 <n>>(复核轮按 review-findings stats)
 UNRELATED: <条数>
+KNOWLEDGE: <检索了几轮、用了哪些关键词、读到的出处（path·章节）；没有检索写「无」>
 FACTS: codegraph <用了什么> | 源码 <路径:行> | 命令 <输出路径> | git <commit>
 DOC_DRIFT: 无 | <文档页> 说 X,代码实际 Y(建议派 docs.backfill)
 ASSUMED: <这轮没验的假设,每条以 [承重] 或 [非承重] 开头;没有写「无」>
@@ -187,9 +188,9 @@ preamble 已给好 `IDEV` / `REPO` / `TICKET`(都是 `Path`)并把 idev 的 lib 
 
 见 [agent-common.md](../references/agent-common.md)「把猜测浮出来(机检)」。
 
-## 多角色镜头（lean-review --stage code，按需）
+## 多角色镜头（lean-review --stage code，每次审查都跑）
 
-触发命中（P0 / grounding.conflicts / assumptions / 人点名）时，导体把 `lean-review.py assess --stage code` 打出的镜头清单附进你的委派包：**dev**（异常处理与降级 / 无依据代码 / 哑对象，尺：coding.md 文首底线与 §2）、**test**（自测覆盖影响面 / 断言是否用户现象，尺：plan-schema + evidence.md 红绿判据）、**ops·SRE**（关键路径异常 / 回退可执行 / 观测面随行为变更，尺：canon A6）。同一上下文按镜头过，**不另派、不第二波**；每条 finding 引用尺原文 + 写失败场景，写 `review.md` 的 I*/P#，走既有 `review.fix`。零 finding 合法且要明说——为凑数提的问题在 review.fix 会被逐条核对，赔掉的是审查者的信用。五律全条目见 lean-review SCOPE 行：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法 / 旧 finding 不推定、参与过修复的镜头本轮更换。**五轴分片时镜头清单附进 `lens-correctness` 片的委派包**（见下节），单 reviewer 语义不变。
+导体把 `lean-review.py assess --stage code` 打出的镜头清单附进你的委派包：**dev**（异常处理与降级 / 无依据代码 / 哑对象，尺：coding.md 文首底线与 §2）、**test**（自测覆盖影响面 / 断言是否用户现象，尺：plan-schema + evidence.md 红绿判据）、**ops·SRE**（关键路径异常 / 回退可执行 / 观测面随行为变更，尺：canon A6）。同一上下文按镜头过，**不另派、不第二波**；每条 finding 引用尺原文 + 写失败场景，写 `review.md` 的 I*/P#，走既有 `review.fix`。零 finding 合法且要明说——为凑数提的问题在 review.fix 会被逐条核对，赔掉的是审查者的信用。五律全条目见 lean-review SCOPE 行：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法 / 旧 finding 不推定、参与过修复的镜头本轮更换。每个镜头下结论前按 SCOPE 行做够知识检索（`knowledge.py search` 至少 3 轮，读命中原文，逐轮收窄），次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论，拿不到的事实回 `UNPROVEN(事实)`。**五轴分片时镜头清单附进 `lens-correctness` 片的委派包**（见下节），单 reviewer 语义不变。
 
 ## 分片模式（FANOUT）
 

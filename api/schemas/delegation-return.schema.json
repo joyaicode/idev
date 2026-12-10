@@ -27,6 +27,12 @@
       "pattern": "^\\s*(无|[Nn]one|-|[Nn]/?[Aa]|不适用|0|\\[承重\\]|\\[非承重\\])"
     },
 
+    "knowledge": {
+      "description": "How many retrieval rounds were run against the distilled knowledge, with which keywords and what was read (lean-review.py KNOWLEDGE_MIN states the floor). '无' is a valid answer and has to be written: silence is not the same as nothing.",
+      "type": "string",
+      "minLength": 1
+    },
+
     "scope": {
       "description": "What the agent intended to change, decided before touching anything.",
       "type": "array",

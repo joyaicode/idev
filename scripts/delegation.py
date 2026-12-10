@@ -221,6 +221,9 @@ CHANGED_LINE = delegation_return.line_field("CHANGED")
 REVERT_LINE = delegation_return.line_field("REVERT")
 RED_FIRST_LINE = delegation_return.line_field("RED_FIRST")
 ASSUMED_LINE = delegation_return.line_field("ASSUMED")
+# How many retrieval rounds the executor ran against the distilled
+# knowledge, and what it read (lean-review.py KNOWLEDGE_MIN states the floor).
+KNOWLEDGE_LINE = delegation_return.line_field("KNOWLEDGE")
 # One assumption per ASSUMED line, tagged by whether the conclusion rests on
 # it. Only a load-bearing one stops the run for a person's decision.
 LOAD_BEARING = "[承重]"
@@ -371,6 +374,21 @@ def check_accuracy(record: dict) -> dict[str, str]:
                 else "FAIL:FACTS 没点名来源 —— 服务名/符号名只能来自拓扑(codegraph)、"
                      "工具返回、源码或用户输入,禁止凭经验编造")
         # No FACTS line at all is facts-first's finding, not this one's.
+
+    # knowledge-declared: the executor says how many retrieval rounds it
+    # ran against the distilled knowledge (lean-review's KNOWLEDGE_MIN) and
+    # what it read. Same contract as ASSUMED: silence and a declared zero
+    # are different facts. What cannot be checked from the report is whether
+    # the rounds were real — that is what the transcript and the reviewer
+    # are for; here only the declaration is enforced.
+    if agent in kind_agents.FACTS_AGENTS or (agent == "idev-deliver" and kind == "deliver.advance"):
+        km = KNOWLEDGE_LINE.search(raw)
+        if km is None:
+            out["knowledge-declared"] = (
+                "FAIL:KNOWLEDGE 行缺失 —— 写检索了几轮、用了哪些关键词、读到的出处;"
+                "没有检索就写「无」。零检索也要交代,它和漏写是两件事")
+        else:
+            out["knowledge-declared"] = "PASS"
 
     if agent == "idev-ops" and kind == "ops.classify":
         # Only for kind=feature: onboard/runtime are handed off, and patrol

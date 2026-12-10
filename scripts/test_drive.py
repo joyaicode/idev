@@ -218,7 +218,7 @@ class Drive(unittest.TestCase):
         report = (
             "STATUS: PASS\nEVIDENCE: a/one.go\n"
             "FACTS: codegraph a/one.go and git diff\n"
-            "DOC_DRIFT: none\nASSUMED: none\n"
+            "DOC_DRIFT: none\nKNOWLEDGE: none\nASSUMED: none\n"
             "SCOPE: a/one.go\nREAD: a/one.go\nCHANGED: a/one.go\n"
             "REVERT: git checkout -- a/one.go\n"
             "CHANGE_KIND: local\nCANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\n"

@@ -43,6 +43,13 @@ LOCK_PATH = INDEX_DIR / "knowledge.lock"
 # 但按主题找条目、找哪本书覆盖了什么，仍需要一条检索路。
 WHITELIST: dict[str, list[str]] = {
     "joypaas": ["docs/design", ".idev/pack", ".cursor", "docs/adr"],
+    # 2026-12-10: the three other product repos on this machine. Their design
+    # notes, conventions and specs are the product half of "distilled
+    # knowledge"; without them a lens round on these repos could retrieve
+    # nothing, and all four lens rounds observed that month did exactly that.
+    "kafka-project": ["docs/design", "docs/convention", "docs/specs", "docs/runbook", ".cursor"],
+    "rabbitmq-project": ["docs/design", "docs/spec", "docs/product-docs", ".cursor"],
+    "zookeeper-project": ["docs/design", "docs/convention", "docs/specs", ".cursor"],
     "idev": ["conventions", "scripts/docs/notes", "deliver", "references", "docs"],
 }
 

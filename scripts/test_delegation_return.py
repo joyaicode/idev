@@ -79,6 +79,21 @@ class ExtractAndValidate(unittest.TestCase):
             self.assertIn(f"ASSUMED: {data['assumed']}", got)
             self.assertNotIn("ASSUMED: stale", got)
 
+    def test_knowledge_from_json_lands_as_its_own_line(self) -> None:
+        data = json.loads(VALID.read_text(encoding="utf-8"))
+        data["knowledge"] = "3 轮（快照 → 缓存失效 → 派生数据）；读 conventions/canon.md §3 T10"
+        got = dret.apply_as_main("STATUS: PASS\nEVIDENCE: r.md\nASSUMED: 无\n", data)
+        self.assertIn("KNOWLEDGE: 3 轮", got)
+        self.assertEqual(got.count("KNOWLEDGE:"), 1)
+        # A stale prose line is overwritten, not kept beside the JSON's.
+        got = dret.apply_as_main("STATUS: PASS\nKNOWLEDGE: stale\n", data)
+        self.assertIn(f"KNOWLEDGE: {data['knowledge']}", got)
+        self.assertNotIn("KNOWLEDGE: stale", got)
+        # No knowledge in the JSON: the prose line, or its absence, stands.
+        data.pop("knowledge")
+        got = dret.apply_as_main("STATUS: PASS\nKNOWLEDGE: 无\n", data)
+        self.assertIn("KNOWLEDGE: 无", got)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

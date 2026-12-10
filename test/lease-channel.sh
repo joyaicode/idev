@@ -49,7 +49,7 @@ reviewed() {
 # report CHANGED: a coder record that passes its machine checks and names
 # what it changed, so record PASS gets as far as the lease.
 report() {
-  local raw="STATUS: PASS\\nEVIDENCE: r.md\\nFACTS: codegraph src/app.py:main and git diff\\nDOC_DRIFT: none\\nASSUMED: none"
+  local raw="STATUS: PASS\\nEVIDENCE: r.md\\nFACTS: codegraph src/app.py:main and git diff\\nDOC_DRIFT: none\\nKNOWLEDGE: none\\nASSUMED: none"
   raw+="\\nSCOPE: $1\\nREAD: $1\\nCHANGED: $1\\nREVERT: git checkout -- $1"
   raw+="\\nCHANGE_KIND: local\\nCANON_TRIGGER: none\\nTABLE_HIT: none\\nIDEA_HITS: none\\n"
   printf '%s\n' 'step: c' 'attempt: 1' 'kind: deliver.code_pass' 'agent: idev-coder' 'report:' \
@@ -125,7 +125,7 @@ PY
 # fenced to the ticket directory, not a write lease over product code.
 vreport() {
   local raw="STATUS: PASS\\nEVIDENCE: v.md\\nFACTS: ran the cases, output in verify/run.log\\nDOC_DRIFT: none"
-  raw+="\\nASSUMED: none\\nCHANGED: $1\\n"
+  raw+="\\nKNOWLEDGE: none\\nASSUMED: none\\nCHANGED: $1\\n"
   printf '%s\n' 'step: r' 'attempt: 1' 'kind: verify.run' 'agent: idev-verifier' 'report:' \
     "  raw: \"$raw\"" > "$(records)/r-1.yaml"
 }

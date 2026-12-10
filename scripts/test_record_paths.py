@@ -210,7 +210,7 @@ class EvalCounts(unittest.TestCase):
         (ticket / "workflow").mkdir(parents=True)
         (ticket / "workflow" / "run.yaml").write_text("run_id: R2\nstatus: running\nsteps: []\n", encoding="utf-8")
         base = ticket / "workflow" / "delegations"
-        review = "STATUS: PASS\nEVIDENCE: review.md\nFACTS: read src/a.py and git diff\nDOC_DRIFT: none\nASSUMED: none\n"
+        review = "STATUS: PASS\nEVIDENCE: review.md\nFACTS: read src/a.py and git diff\nDOC_DRIFT: none\nKNOWLEDGE: none\nASSUMED: none\n"
         fix = _record("fix", 3, at="2026-10-24T20:20:00+08:00", raw=review, kind="review.fix", **{"agent": "idev-coder"})
         _write(base / "report-1.yaml", _record("report", 1, at="2026-10-19T22:13:00+08:00", raw=review, kind="review.report"))
         _write(base / "report-2.yaml", _record("report", 2, at="2026-10-21T17:39:00+08:00", raw=review, kind="review.report",

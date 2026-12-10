@@ -114,6 +114,7 @@ report:
     STATUS: PASS
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CONCLUSION: smoke
@@ -196,6 +197,7 @@ report:
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
     SCOPE: scripts/delegation.py:check_accuracy
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CHANGE_KIND: 追加行为
@@ -257,6 +259,7 @@ report:
   raw: |
     STATUS: PASS
     EVIDENCE: ${TICKET}/review.md
+    KNOWLEDGE: 无
     CHECKS: no-signoff-write=PASS
     GATE: check-feature req = PASS
     GATE: stage-gate req = PASS
@@ -301,6 +304,7 @@ report:
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
     SCOPE: scripts/delegation.py:check_accuracy
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CONCLUSION: 改完了,但没交代 §0
@@ -329,6 +333,7 @@ report:
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
     SCOPE: scripts/delegation.py:check_accuracy
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CHANGE_KIND: 追加行为
@@ -357,6 +362,7 @@ report:
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
     SCOPE: scripts/delegation.py:check_accuracy
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CHANGE_KIND: 追加行为
@@ -392,6 +398,7 @@ report:
     STATUS: PASS
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: ${TICKET}/review.md
     CONCLUSION: smoke
@@ -424,6 +431,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 看了文档
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
 YAML
 expect 1 "reject 文档-only as a fact source" -- \
@@ -492,6 +500,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     SCOPE: a.py:f
     READ: a.py:f, b.py:g
@@ -520,6 +529,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     SCOPE: a.py:f, b.py:g
     READ: a.py:f
@@ -547,6 +557,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     SCOPE: a.py:f
     READ: a.py:f
@@ -573,6 +584,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     SCOPE: a.py:f
     READ: a.py:f
@@ -623,6 +635,7 @@ report:
     EVIDENCE: ${TICKET}/review.md
     FACTS: 源码 scripts/delegation.py:250
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     CHANGE_KIND: 追加行为
     CANON_TRIGGER: 无
@@ -1614,6 +1627,7 @@ report:
     KIND: feature
     FACTS: codegraph_context + 源码 scripts/trace.py:45
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
 YAML
 expect 1 "a feature defect must confirm the artifact" -- \
@@ -1638,6 +1652,7 @@ report:
     KIND: onboard
     FACTS: 源码 scripts/trace.py:45
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
 YAML
 expect 0 "a handoff kind does not need the artifact check" -- \
@@ -2357,6 +2372,7 @@ report:
     KIND: onboard
     FACTS: 商品服务的缓存层
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
 YAML
 expect 1 "a service name from recall is refused" -- \
@@ -2552,6 +2568,7 @@ report:
     EVIDENCE: ${SG_HOME}/review.md
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     CHECKS: evidence-present
     SUGGEST: 定义里「认语言」那一步没说清多语言仓怎么办
@@ -2707,6 +2724,7 @@ report:
     IDEA_HITS: 零命中
     FACTS: 源码 a.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     SCOPE: a.py:f
 YAML

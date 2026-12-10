@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from doc_home import homes  # noqa: E402
+import doc_home  # noqa: E402
 from product_sink import product_repo  # noqa: E402
 
 try:
@@ -93,7 +93,7 @@ def _finding_stats(repo: Path | None, feat: str) -> str:
     """
     if feat == "-" or repo is None:
         return "n/a"
-    review = repo / ".idev" / "task" / feat / "review.md"
+    review = doc_home.intermediate(repo, feat, "review.md")
     if not review.is_file():
         return "0"
     sys.path.insert(0, str(Path(__file__).resolve().parent))

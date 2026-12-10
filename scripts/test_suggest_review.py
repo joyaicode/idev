@@ -20,7 +20,7 @@ NOW = dt.datetime.now().astimezone().isoformat(timespec="seconds")
 def report(suggest: str, conclusion: str = "已审完。") -> str:
     return (
         "STATUS: PASS\nEVIDENCE: review.md\nFACTS: codegraph 查到 src/app.py:main\nDOC_DRIFT: 无\n"
-        f"ASSUMED: 无\nSUGGEST:{(' ' + suggest) if suggest else ''}\nCONCLUSION: {conclusion}\n"
+        f"KNOWLEDGE: 无\nASSUMED: 无\nSUGGEST:{(' ' + suggest) if suggest else ''}\nCONCLUSION: {conclusion}\n"
     )
 
 

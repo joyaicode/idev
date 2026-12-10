@@ -147,6 +147,7 @@ report:
     EVIDENCE: docs/task/f1/review.md
     FACTS: 源码 src/Thing.java:10 | 命令 mvn test 退出码 0
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
 """
     with tempfile.TemporaryDirectory() as tmp:

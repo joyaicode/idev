@@ -79,6 +79,82 @@ class FindingLedger(unittest.TestCase):
         rc, out = self.run_cmd("check", "--feature", "demo")
         self.assertIn("review-needs-candidate", out)
 
+    # --- the five axes: a bare verdict is not a check ----------------------
+
+    def test_each_axis_needs_something_beside_its_verdict(self) -> None:
+        self.write_review(
+            "feature: demo\n\n### I1 待签收\nsrc/a.py:run 有问题\n\n"
+            "- 五轴: 正确性过（6 个场景有单测）；可读性过；架构过（未引入新抽象）；安全过；性能不评（T9）\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("axis-without-reason — 可读性、安全", out)
+
+    def test_axes_with_a_reason_are_not_reported(self) -> None:
+        self.write_review(
+            "### I1 待签收\nsrc/a.py:run 有问题\n\n"
+            "- 正确性：6 个场景均有对应单测\n- 可读性：变更方向清晰\n- 架构：未引入新抽象\n"
+            "- 安全：无新增敏感信息\n- 性能：无新增循环\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("axis-without-reason", out)
+
+    def test_an_axis_on_its_own_line_with_nothing_after_the_colon(self) -> None:
+        self.write_review(
+            "### I1 待签收\nsrc/a.py:run 有问题\n\n- 正确性：有单测\n- 可读性：\n- 性能：\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertIn("axis-without-reason — 可读性、性能", out)
+
+    def test_the_report_is_found_on_the_ticket_too(self) -> None:
+        # The reviewer is told to write under the work directory. A report
+        # that is only on the deliverable ticket is still a report: three
+        # kafka-project tickets had one there and were answered "no review.md".
+        ticket = self.repo / "docs" / "task" / "demo"
+        ticket.mkdir(parents=True)
+        # A real ticket carries deliver.yaml; without it the layout is the
+        # native one and the work directory is the ticket itself.
+        (ticket / "deliver.yaml").write_text("feature: demo\nstage: code\n", encoding="utf-8")
+        (ticket / "review.md").write_text("### I1 待签收\nsrc/a.py:run 有问题\n", encoding="utf-8")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review-findings PASS 1 findings", out)
+
+    # --- a lens round is due and the report has no trace of it ------------
+
+    def test_a_ticket_that_is_due_a_lens_round_is_reported_when_none_is_recorded(self) -> None:
+        home = self.repo / ".idev" / "task" / "demo"
+        (home / "baseline.yaml").write_text(
+            "goal: x\nassumptions:\n  - 本地环境的耗时与用户实际感受一致\nitems: []\n", encoding="utf-8")
+        self.write_review("### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lens-not-recorded", out)
+
+    def test_a_recorded_lens_round_is_not_reported(self) -> None:
+        home = self.repo / ".idev" / "task" / "demo"
+        (home / "baseline.yaml").write_text("goal: x\nassumptions:\n  - a\nitems: []\n", encoding="utf-8")
+        self.write_review("### I1 待签收\nsrc/a.py:run 有问题\n\n- 多角色镜头（dev / test / ops）: 零 finding\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertNotIn("lens-not-recorded", out)
+
+    def test_every_report_on_a_ticket_with_a_baseline_owes_the_lens_round(self) -> None:
+        # 2026-12-10: the round no longer depends on the risk tier or on the
+        # ticket admitting its own premise risk. A plain P1 ticket with no
+        # assumptions is still reviewed by every role.
+        home = self.repo / ".idev" / "task" / "demo"
+        (home / "baseline.yaml").write_text("goal: x\nitems: []\n", encoding="utf-8")
+        self.write_review("### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertIn("lens-not-recorded", out)
+
+    def test_a_report_with_no_baseline_is_not_asked_for_a_lens_round(self) -> None:
+        # The whole-repo recipe and a ticketless review have no baseline to
+        # challenge against; nothing is owed there.
+        home = self.repo / ".idev" / "task" / "demo"
+        home.mkdir(parents=True, exist_ok=True)
+        self.write_review("### I1 待签收\nsrc/a.py:run 有问题\n")
+        rc, out = self.run_cmd("check", "--feature", "demo")
+        self.assertNotIn("lens-not-recorded", out)
+
     # --- fix rounds, for the cross-step stop ------------------------------
 
     def test_stats_counts_fix_rounds_of_open_findings_only(self) -> None:

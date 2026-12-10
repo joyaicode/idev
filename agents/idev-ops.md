@@ -253,6 +253,7 @@ CHECK: hypothesis.py check = PASS | FAIL(<哪条>)
 证据级别: code(file:line) | repro | log | doc —— 根因必须到 code
 影响范围: baseline <n> 条 / guard <n> 条(guard 从 codegraph_impact 提名)
 红线: 未命中 | 命中<哪条>
+KNOWLEDGE: <检索了几轮、用了哪些关键词、读到的出处（path·章节）；没有检索写「无」>
 FACTS: codegraph <用了什么> | 源码 <路径:行> | 命令 <输出路径> | git <commit>
 DOC_DRIFT: 无 | <文档页> 说 X,代码实际 Y(建议派 docs.backfill)
 CHECKS: evidence-present=PASS|FAIL  no-signoff-write=PASS  report-parsed=PASS
@@ -440,4 +441,4 @@ python3 $IDEV/scripts/sediment.py transform --feature <f> --id S1 \
 
 ## 多角色镜头（lean-review --stage ops，恒触发）
 
-ops 票存在即触发。镜头附进你的委派包：**ops·SRE**（假设可证伪 / 证据链断点 / 变更记录查过没，尺：evidence.md 闭环与排查递进 + 产线 pack 运维知识）、**dev**（修复是否落在产生现象的那一层 / 是否在错误修复上叠补丁，尺：evidence.md 闭环 5/6 + 有界修复红线）、现象涉用户可感知时加 **product**。finding 进**假设台账**（`hypothesis.py add`，可证伪动作 + 证据路径），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。
+ops 票存在即触发。镜头附进你的委派包：**ops·SRE**（假设可证伪 / 证据链断点 / 变更记录查过没，尺：evidence.md 闭环与排查递进 + 产线 pack 运维知识）、**dev**（修复是否落在产生现象的那一层 / 是否在错误修复上叠补丁，尺：evidence.md 闭环 5/6 + 有界修复红线）、现象涉用户可感知时加 **product**。finding 进**假设台账**（`hypothesis.py add`，可证伪动作 + 证据路径），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。每个镜头下结论前按 SCOPE 行做够知识检索（`knowledge.py search` 至少 3 轮，读命中原文，逐轮收窄），次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论，拿不到的事实回 `UNPROVEN(事实)`。

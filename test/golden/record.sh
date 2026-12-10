@@ -200,6 +200,7 @@ report:
     FACTS: 源码 docs/x.md:1
     DOC_DRIFT: 无
     CHANGED: review.md
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: docs/x.md
     CONCLUSION: golden
@@ -235,6 +236,7 @@ report:
     FACTS: 源码 review.md:1
     DOC_DRIFT: 无
     CHANGED: verify/plan.yaml
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: review.md
     CONCLUSION: golden
@@ -263,6 +265,7 @@ report:
     STATUS: PASS
     FACTS: 源码 scripts/workflow.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: [承重] 测试库开跑前是空的
     CHANGED: verify/selftest.md
     EVIDENCE: $WORK/.idev/task/${FEATURE}/review.md
@@ -342,6 +345,7 @@ report:
     STATUS: PASS
     FACTS: codegraph_context + 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: $WORK/.idev/task/${FEATURE}/review.md
     CONCLUSION: golden
@@ -374,6 +378,7 @@ report:
     STATUS: PASS
     FACTS: 源码 scripts/delegation.py:1
     DOC_DRIFT: 无
+    KNOWLEDGE: 无
     ASSUMED: 无
     EVIDENCE: $WORK/.idev/task/${FEATURE}/review.md
     CHANGED: deliver.yaml
@@ -423,6 +428,7 @@ attempt: 1
 report:
   raw: |
     STATUS: PASS
+    KNOWLEDGE: 无
     EVIDENCE: $WORK/.idev/task/${FEATURE}/review.md
 YAML
 record delegation-checks-fail "$OUT" "a record that lands (exit 1) with a brief the conductor owes" -- \
@@ -453,6 +459,7 @@ attempt: 1
 report:
   raw: |
     STATUS: PASS
+    KNOWLEDGE: 无
 YAML
 record delegation-brief-ticketless "$OUT" "a ticketless recipe waives the missing stage in brief-complete" -- \
   python3 "${IDEV}/scripts/delegation.py" --repo "$TL" write --feature "$FEATURE" --file "$TL/rec-ticketless.yaml"

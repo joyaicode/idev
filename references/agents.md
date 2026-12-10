@@ -9,6 +9,8 @@
 
 执行者被直接点名时同样守回合预算。正文在 [SKILL.md](../SKILL.md)「回合预算」。
 
+**直接点名也要留痕。** 不经配方、导体自己派执行者（例如人要求「独立审查这块代码」）时，回报照样交给 `python3 scripts/delegation.py write --feature <票>` 落一份记录：`step` 写这次的事（如 `report`），`kind` 写它属于哪一类（如 `review.report`），`started_at` / `finished_at` 照记。没有这份记录，这次工作在耗时、重派和各项检查的统计里都不存在，也就没人能发现它哪里做得慢或做得浅。记录写在票的 `workflow/delegations/` 下，不需要先有配方的运行。
+
 ## skill 与 agent:职责分离,共同合作
 
 本层**同时**用两种机制,各做各不能互相替代的事:
@@ -274,7 +276,7 @@
 
 **指导别的角色。** 只写本领域约束和证据路径，不写对方的工件，不改密封基线。角色之间不直接对话。`SUGGEST` 仍只说本定义哪一步含糊。
 
-**lean-review 视角轮。** 多角色镜头挑战（`scripts/lean-review.py --stage req-review|arch|code|test|ops`）覆盖全阶段，归现有执行者委派，不新增第六个执行者。**归并点各阶段不同**：req-review / arch 的 finding 转 grill 问句（独立子代理——这两个阶段没有既有审查波）；code 并入 `idev-reviewer` 波写 `review.md` I*/P#（走 review.fix，不问人）；test 并入 `idev-verifier` 波修维表 UNPROVEN 或补 case；ops 并入 `idev-ops` 委派进假设台账。有波的阶段镜头附进波委派包，不另派不第二波。运维 / SRE 镜头的尺是 canon A6 与产线 pack 运维知识。触发沿用三条件（P0 / grounding.conflicts / assumptions / 人点名）加各阶段自然闸；ops 票恒触发（它本就是闭环）。五律（引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法 / 旧 finding 不推定、修复者更换）见 [lean-review 的正文](../deliver/SKILL.md)。
+**lean-review 视角轮。** 多角色镜头挑战（`scripts/lean-review.py --stage req-review|arch|code|test|ops`）覆盖全阶段，归现有执行者委派，不新增第六个执行者。**归并点各阶段不同**：req-review / arch 的 finding 转 grill 问句（独立子代理——这两个阶段没有既有审查波）；code 并入 `idev-reviewer` 波写 `review.md` I*/P#（走 review.fix，不问人）；test 并入 `idev-verifier` 波修维表 UNPROVEN 或补 case；ops 并入 `idev-ops` 委派进假设台账。有波的阶段镜头附进波委派包，不另派不第二波。运维 / SRE 镜头的尺是 canon A6 与产线 pack 运维知识。每个阶段闸都跑，不看风险档；票的内容只决定派哪些视角（有界面项才派 UI 设计，触及配置才派运维）。每个视角下结论前先读尺，再用 `knowledge.py search` 至少检索 3 轮并读命中原文，次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论。五律（引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法 / 旧 finding 不推定、修复者更换）见 [lean-review 的正文](../deliver/SKILL.md)。
 
 1. **顺手约束。** 做本步时发现别的角色必须遵守的本领域约束，写回报 `GUIDE:`。没有写 `无`。非空时 `delegation.py write` 打出 `HANDOFF`，导体把原文抄进下一角色委派包的 `领域约束:` 行。
 2. **卡住再咨询。** 本步做不下去，是因为问题落在另一个执行者的领域：`STATUS: BLOCKED(domain)`，`DOMAIN:` 写上表五个名字之一，不写自己。这不是 `SIGNAL`，不问人。`delegation.py write` 打出 `CONSULT <执行者>`。导体另派该领域角色一次。委派包加 `咨询: <原 step>`，并附上对方回报原文。被咨询的角色只回 `GUIDE` 和 `EVIDENCE`，不写原步骤的工件。咨询回来后，导体把 `GUIDE` 抄进原角色的重派委派包。没有 `BLOCKED(domain)` 时不另开咨询。咨询这一轮若也做不下去，回报 `BLOCKED(logic)`；若仍写 `BLOCKED(domain)`，`write` 打出 `CONSULT none` 并带信号 `consult does not nest`，导体问人，不再套娃。`DOMAIN` 缺了、写了自己、或不是上表五个名字，`write` 打出 `REBRIEF`，导体不猜，按 `BLOCKED(brief)` 打回。

@@ -238,6 +238,7 @@ COMMAND: <构建/提交步才填:实际跑的那条命令原文>
 EXIT: <构建/提交步才填:退出码>
 GATE: <git.commit_push 才填:human.gate 已过 = 是/否(否则不跑)>
 红线: 未命中 | 命中<哪条>
+KNOWLEDGE: <检索了几轮、用了哪些关键词、读到的出处（path·章节）；没有检索写「无」>
 FACTS: codegraph <用了什么> | 源码 <路径:行> | 命令 <输出路径> | git <commit>
 DOC_DRIFT: 无 | <文档页> 说 X,代码实际 Y(建议派 docs.backfill)
 CHECKS: evidence-present=PASS|FAIL  no-signoff-write=PASS|FAIL  report-parsed=PASS

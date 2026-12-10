@@ -148,6 +148,9 @@ def apply_as_main(raw: str, structured: dict) -> str:
             text = ASSUMED_LINE.sub(line, text, count=1)
         else:
             text = text.rstrip() + "\n" + line + "\n"
+    knowledge = structured.get("knowledge")
+    if knowledge:
+        text = _replace_or_append(text, KNOWLEDGE_LINE, f"KNOWLEDGE: {knowledge}")
     return text
 
 
@@ -166,3 +169,4 @@ EVIDENCE_LINE = line_field("EVIDENCE", r".*$")
 CHANGED_LINE = line_field("CHANGED", r".*$")
 CONCLUSION_LINE = line_field("CONCLUSION", r".*$")
 ASSUMED_LINE = line_field("ASSUMED", r".*$")
+KNOWLEDGE_LINE = line_field("KNOWLEDGE", r".*$")

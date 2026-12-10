@@ -222,6 +222,18 @@ class KnowledgeTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             knowledge._resolve_repo(str(self.root / "does-not-exist"))
 
+    def test_every_product_repo_with_a_role_in_review_is_whitelisted(self):
+        # 2026-12-10: lens rounds ran on these repos and every knowledge.py
+        # search in them answered "no whitelist" — zero retrieval, and so
+        # conclusions drawn from the ruler page alone.
+        for name in ("kafka-project", "rabbitmq-project", "zookeeper-project"):
+            repo = self.root / name
+            (repo / "docs" / "design").mkdir(parents=True)
+            (repo / "docs" / "design" / "a.md").write_text("# 设计\n\n列表页缓存失效\n", encoding="utf-8")
+            rc, out = _run(knowledge.cmd_sync, repo=str(repo), feature="")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("+1", out, name)
+
     def test_idev_whitelist_repo(self):
         idev = self.root / "idev"
         (idev / "conventions").mkdir(parents=True)

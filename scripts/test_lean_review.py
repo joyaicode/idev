@@ -9,6 +9,11 @@ table / the hypothesis ledger). A finding routed to the wrong carrier
 either wakes the person for something review.fix would have fixed, or
 quietly dies in a file nobody reads.
 
+Every stage gate runs the round since 2026-12-10, so the roster no longer
+depends on the risk tier; what a ticket can hit still narrows it. Each lens
+also states the retrieval floor it owes before concluding (KNOWLEDGE_MIN),
+which the executor's KNOWLEDGE: line is read against.
+
     python3 scripts/test_lean_review.py
 """
 from __future__ import annotations
@@ -52,19 +57,40 @@ class LensAssess(unittest.TestCase):
     def _lenses(self, result: dict) -> set[str]:
         return {s["id"] for s in result["shards"]}
 
-    def test_p1_with_no_risk_skips(self) -> None:
+    def test_p1_runs_at_every_gate(self) -> None:
+        # 2026-12-10: the round is not an amplifier for risky tickets any
+        # more. A plain P1 ticket still gets the lenses its content can hit.
         self._baseline('feature: lr\ngoal: "g"\nnon_goal: "n"\nitems:\n  - id: B1\n    must: "m"\n')
         self._deliver("P1")
-        result = self.mod.assess(self.repo, "lr", "req-review")
-        self.assertEqual(result["decision"], "SKIP")
+        for stage in self.mod.STAGES:
+            result = self.mod.assess(self.repo, "lr", stage)
+            self.assertEqual(result["decision"], "LENS", stage)
+            self.assertTrue(result["shards"], "stage %s owed no lens" % stage)
 
-    def test_p0_triggers_even_on_a_plain_ticket(self) -> None:
+    def test_arch_gate_always_owes_the_architect(self) -> None:
+        # The person's ask: role architects take part in every review. The
+        # arch gate is the one that reads a design, so the architect lens is
+        # owed there whatever the tier or the content.
+        self._baseline('feature: lr\ngoal: "g"\nnon_goal: "n"\nitems:\n  - id: B1\n    must: "m"\n')
+        self._deliver("P1")
+        for stage in self.mod.STAGES:
+            result = self.mod.assess(self.repo, "lr", stage)
+            if stage == "arch":
+                self.assertIn("architect", self._lenses(result))
+            elif stage == "req-review":
+                # A requirement names no design yet; the architect challenges
+                # the plan, not the words of the requirement.
+                self.assertNotIn("architect", self._lenses(result))
+
+    def test_p0_and_p1_owe_the_same_req_review_roster(self) -> None:
         self._baseline('feature: lr\ngoal: "g"\nnon_goal: "n"\nitems:\n  - id: B1\n    must: "m"\n')
         self._deliver("P0")
-        result = self.mod.assess(self.repo, "lr", "req-review")
-        self.assertEqual(result["decision"], "LENS")
-        self.assertIn("product", self._lenses(result))
-        self.assertNotIn("architect", self._lenses(result), "plain req-review owes no architect lens")
+        p0 = self._lenses(self.mod.assess(self.repo, "lr", "req-review"))
+        self._deliver("P1")
+        p1 = self._lenses(self.mod.assess(self.repo, "lr", "req-review"))
+        self.assertEqual(p0, p1, "the risk tier no longer decides who reviews")
+        self.assertIn("product", p1)
+        self.assertNotIn("architect", p1, "plain req-review owes no architect lens")
 
     def test_ui_item_adds_ui_lens_only_where_it_exists(self) -> None:
         self._baseline(
@@ -163,6 +189,27 @@ class LensAssess(unittest.TestCase):
         result = self.mod.assess(self.repo, "lr", "ops")
         self.assertNotIn("product", self._lenses(result))
 
+    def test_every_lens_states_the_retrieval_floor(self) -> None:
+        # The person's ask: more retrieval rounds before a conclusion. The
+        # floor is stated in the brief the lens reads, so a lens cannot
+        # finish without knowing how many rounds it owes.
+        self._risky()
+        for stage in self.mod.STAGES:
+            for shard in self.mod.assess(self.repo, "lr", stage)["shards"]:
+                self.assertEqual(shard["knowledge_min"], self.mod.KNOWLEDGE_MIN, shard["id"])
+                self.assertIn("knowledge.py search", shard["scope"], shard["id"])
+                self.assertIn("%d 轮" % self.mod.KNOWLEDGE_MIN, shard["scope"], shard["id"])
+                self.assertIn("KNOWLEDGE:", shard["scope"], "the lens was not told where to report it")
+                self.assertIn("第一手证据", shard["scope"], "the evidence rule left the brief")
+        self.assertGreaterEqual(self.mod.KNOWLEDGE_MIN, 3)
+
+    def test_render_carries_the_retrieval_floor_and_evidence_rule(self) -> None:
+        self._risky()
+        text = self.mod.render(self.mod.assess(self.repo, "lr", "arch"), "lr")
+        self.assertIn("knowledge.py search 至少检索 %d 轮" % self.mod.KNOWLEDGE_MIN, text)
+        self.assertIn("KNOWLEDGE:", text)
+        self.assertIn("第一手证据", text)
+
     def test_render_names_the_wave_merge_per_stage(self) -> None:
         self._risky()
         for stage, expect in (
@@ -179,3 +226,4 @@ class LensAssess(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

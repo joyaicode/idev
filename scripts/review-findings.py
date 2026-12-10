@@ -30,6 +30,11 @@ reason recorded, or the next round walks it again):
                            reviewed nor the code baseline (WARN) — a report
                            does not say which state of the code it judged
                            cannot be told from a stale one
+    axis-without-reason  one of the five axes says 过 with nothing after it
+                           (WARN) — "性能过" is a sentence, not a check
+    lens-not-recorded    the report is on a ticket with a baseline, so a lens
+                           round is due at every review, and the report has no
+                           trace of one (WARN)
 
     review-findings.py check --feature F [--repo DIR]
     review-findings.py stats --feature F [--repo DIR]
@@ -68,8 +73,14 @@ WHY_RE = re.compile(r"(?:驳回|理由|why)\s*[:：]\s*([^\n]+)")
 
 
 def review_path(feature: str, repo: Path | None) -> Path:
+    """Where the report is, in the work directory or still on the ticket.
+
+    The reviewer is told to write under --key work. Three tickets in
+    kafka-project had their report only on the deliverable ticket, and this
+    answered "no review.md" for them, so nothing in them was checked.
+    """
     base = (repo or Path.cwd()).resolve()
-    return doc_home.homes(base, feature)["work"] / "review.md"
+    return doc_home.intermediate(base, feature, "review.md")
 
 
 def parse(text: str) -> list[dict]:
@@ -100,7 +111,8 @@ def anchors_of(items: list[dict]) -> set[str]:
     return out
 
 
-def check(items: list[dict], resolved_before: set[str] | None = None, text: str = "") -> int:
+def check(items: list[dict], resolved_before: set[str] | None = None, text: str = "",
+        home: Path | None = None) -> int:
     errors: list[str] = []
     warns: list[str] = []
     resolved_before = resolved_before or set()
@@ -141,6 +153,16 @@ def check(items: list[dict], resolved_before: set[str] | None = None, text: str 
         warns.append(
             "review-needs-candidate — review.md 头部缺 candidate / code_baseline。"
             "没写审的是哪个代码状态,报告过期了也看不出来")
+    bare = axis_without_reason(text)
+    if bare:
+        warns.append(
+            "axis-without-reason — %s 只写了结论,后面没有依据。"
+            "每一轴按判据查过并写明查了什么,不是只写「过」" % "、".join(bare))
+    if lens_not_recorded(home or Path.cwd(), text):
+        warns.append(
+            "lens-not-recorded — 每个审查都跑一轮多角色视角(lean-review, 2026-12-10 起不再看风险档);"
+            "这张票有密封基线,报告里却没有这一轮的记录"
+            "(命中写进 I*/P#,零命中写明「零 finding」)")
 
     for warn in warns:
         print("WARN " + warn, file=sys.stderr)
@@ -161,12 +183,66 @@ def cmd_check(args: argparse.Namespace) -> int:
     # Earlier rounds: sections kept below a "## 既往轮次" heading, or prior
     # review backups (review.<n>.md) in the same directory.
     resolved_before = _resolved_before(path, text)
-    rc = check(items, resolved_before, text)
+    rc = check(items, resolved_before, text, path.parent)
     if rc == 0:
         by = _count_by(items)
         print("review-findings PASS %d findings (%s)"
               % (len(items), ", ".join(f"{k} {v}" for k, v in by.items())))
     return rc
+
+
+AXIS = re.compile(r"(正确性|可读性|架构|安全|性能)(过|通过)?")
+LENS = re.compile(r"镜头|lean-review|多角色|视角再审|lens-")
+
+
+AXIS_WORD = re.compile(r"正确性|可读性|架构|安全|性能")
+# What may stand between an axis word and its reason: the verdict words, a
+# colon, and separators.
+VERDICT = re.compile(r"^\s*(?:基本)?(?:通过|过|命中|不通过|未评|不评|未触及|不适用)?\s*[:：]?\s*")
+
+
+def axis_without_reason(text: str) -> list[str]:
+    """The five axes written as a bare verdict, with no evidence beside them.
+
+    Both spellings count: the five on one line ("五轴: 正确性过（…）；性能过")
+    and one per line ("- 性能：无新增循环"). What follows an axis word up to
+    the next axis or the end of the line, with the verdict words and the
+    separators dropped, is its reason; nothing left means there was none.
+    "性能不评（T9）" and "安全过（并发未触及）" carry one, "性能过" and
+    "- 性能：" do not.
+    """
+    bare: list[str] = []
+    for line in text.splitlines():
+        words = list(AXIS_WORD.finditer(line))
+        # A line is one of the five-axis lines when it says so, when it
+        # holds more than one axis word, or when it is a list item that
+        # opens with an axis word ("- 性能：").
+        if "五轴" not in line and len(words) < 2 and not (
+                words and re.match(r"^\s*(?:-|\*)?\s*", line[: words[0].start()])):
+            continue
+        for n, word in enumerate(words):
+            rest = line[word.end(): words[n + 1].start() if n + 1 < len(words) else len(line)]
+            # in "架构/安全/性能通过" the axes share one verdict; the slash
+            # that joins them is not a reason
+            reason = VERDICT.sub("", rest.lstrip("/ \t")).strip(" \t；;，,、/").strip()
+            if not reason or reason in ("无", "不评", "未评", "未触及", "不适用"):
+                bare.append(word.group(0))
+    return list(dict.fromkeys(bare))
+
+
+def lens_not_recorded(home: Path, text: str) -> bool:
+    """True when the ticket is due a lens round and the report has no trace of it.
+
+    Every review now owes the round (lean-review.py, 2026-12-10), so the
+    question is only whether this report is one that a lens round could
+    have merged into: a report on a ticket with a sealed baseline. The
+    whole-repo recipe (code-review) has no baseline to challenge against
+    and a ticketless review has no ticket, so neither is asked. What the
+    report must show is only that the round happened, not what it found.
+    """
+    if not (home / "baseline.yaml").is_file():
+        return False
+    return not LENS.search(text)
 
 
 HEAD_FIELD = re.compile(r"(?m)^(candidate|code_baseline):\s*(\S.*)$")

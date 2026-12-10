@@ -19,13 +19,17 @@ merge — each stage has its own carrier:
 Stages with an existing delegation wave (code/test/ops) merge the lenses
 INTO that wave's brief — no second dispatch. Only req-review / arch
 (which have no reviewer wave) dispatch independent sub-agents. The
-trigger stays the same three conditions plus the stage's natural gate;
-no new stops, no machine checks.
+stage's natural gate decides when the round runs; no new stops.
 
-Trigger (any): risk_tier P0, or the ticket admits its own premise risk
-(grounding.conflicts / assumptions non-empty), or the person names the
-round. Absent those, skipping lean-review is legal — this is an
-amplifier, not a gate, and check-feature never asks for it.
+Every stage gate runs the round (2026-12-10): a review point is where
+the person would otherwise read one executor's output alone. Ops tickets
+were always on. Each lens carries the rulers it challenges against AND a
+minimum number of knowledge-retrieval rounds (knowledge.py search →
+read the hit → refine the query from what the hit said) the lens must
+complete before it concludes: one query rarely names the topic the way
+the distilled notes do, and a conclusion drawn without them is a guess
+dressed as expertise. This tool does NOT run those searches — it only
+states the floor, so a report can be checked against it.
 
 Three anti-padding rules live in the prompt pages, not here: a finding
 must cite the ruler it violates, must name the failure scenario, and zero
@@ -155,6 +159,15 @@ MERGE_HINTS = {
     "hypothesis": "产出是 hypothesis.py 新假设条目（可证伪动作 + 证据路径），不进 grill",
 }
 
+# Retrieval rounds a lens owes before it concludes. Three is the floor from
+# the measured cases: the one knowledge.py caller that resolved a topic took
+# one query and stopped, and every lens round that ran without retrieval
+# cited the ruler page and nothing distilled. More rounds only pay when each
+# one refines the last, so the number is a floor on informed queries, not on
+# keystrokes. Three was chosen over two: it leaves room for a wide first
+# query, a narrowed second, and a third on the strongest hit's neighbours.
+KNOWLEDGE_MIN = 3
+
 
 def _load(path: Path) -> dict:
     if not path.is_file():
@@ -179,25 +192,9 @@ def assess(repo: Path, feature: str, stage: str) -> dict:
     arch = _load(home / "arch.yaml")
     ops_doc = _load(home / "ops.yaml")
 
-    # --- trigger: absent a reason to run, say so and stop ----------------
-    # Same three conditions at every stage; the stage's natural gate is the
-    # timing, not the trigger.
-    tier = str(deliver.get("risk_tier") or "").strip().upper()
-    has_conflicts = any(
-        isinstance(item, dict) and item.get("grounding", {}).get("conflicts")
-        for item in (baseline.get("items") or [])
-        if isinstance(item, dict)
-    )
-    has_assumptions = bool(baseline.get("assumptions"))
-    if stage == "ops":
-        # An ops ticket exists because something went wrong; the challenge
-        # round is the closed loop's own step, not an extra.
-        triggered = True
-    else:
-        triggered = tier == "P0" or has_conflicts or has_assumptions
-    if not triggered:
-        return {"decision": "SKIP", "reason": "risk_tier=%s, no grounding conflicts, no assumptions"
-                % (tier or "unset(P1)")}
+    # --- when: every stage gate. A review point is where one executor's
+    # output would otherwise be read alone; the risk tier only ever said
+    # how likely that is to matter, not whether the roles take part.
 
     # --- candidates: lenses defined for this stage, narrowed by content --
     candidates = sorted(LENSES)
@@ -253,13 +250,17 @@ def assess(repo: Path, feature: str, stage: str) -> dict:
             "scope": (
                 "%s 视角再审（%s 阶段）；只挑疑问不改工件；每条 finding 必须引用领域尺原文"
                 "（%s）的具体条款出处并写失败场景，且标注【阻塞】或【建议】；"
-                "零 finding 合法且要明说；拿不到的事实回 UNPROVEN(事实) 不猜；"
+                "零 finding 合法且要明说；拿不到的事实回 UNPROVEN(事实) 不猜，没有第一手证据不下结论；"
+                "下结论前先做够知识检索：先读尺，再用 knowledge.py search 至少检索 %d 轮"
+                "（每轮换一组关键词，读命中的原文，按读到的内容收窄下一轮）；"
+                "检索次数与命中的出处写进回报的 KNOWLEDGE: 行，查不到就明说查不到，不凭记忆补；"
                 "旧 finding 不推定本轮仍成立，参与过修复的镜头本轮更换；%s"
-                % (lens, stage, "；".join(rulers), hint)
+                % (lens, stage, "；".join(rulers), KNOWLEDGE_MIN, hint)
             ),
             "challenge": challenge,
             "rulers": list(rulers),
             "merge": merge,
+            "knowledge_min": KNOWLEDGE_MIN,
         })
     order = {"product": 0, "ui": 1, "architect": 2, "dev": 3, "test": 4, "ops": 5}
     shards.sort(key=lambda s: order[s["id"]])
@@ -283,8 +284,7 @@ def render(result: dict, feature: str) -> str:
     if result["decision"] == "SKIP":
         return "\n".join([
             "SKIP lean-review %s" % result["reason"],
-            "DOCK LENS-SKIP 触发条件未命中（P0 / grounding.conflicts / assumptions / 人点名）；"
-            "不跑不违规，本工具不是门禁",
+            "DOCK LENS-SKIP 触发条件未命中；不跑不违规，本工具不是门禁",
         ])
     stage = result["stage"]
     lines = [
@@ -297,7 +297,10 @@ def render(result: dict, feature: str) -> str:
     lines.append(
         "NOTE 五律：引不出尺的问题删；问题必带失败场景与条款出处；标注【阻塞】或【建议】；"
         "零 finding 合法且要明说；旧 finding 不推定本轮仍成立，参与过修复的镜头更换。"
-        "finding 按 %s 归并，不另开文件、不另请签、不新停点。" % _merge_note(result["shards"])
+        "没有第一手证据不下结论，拿不到的事实写 UNPROVEN(事实)。"
+        "每个视角下结论前用 knowledge.py search 至少检索 %d 轮，读命中原文，次数与出处写进回报的 KNOWLEDGE: 行。"
+        "finding 按 %s 归并，不另开文件、不另请签、不新停点。"
+        % (KNOWLEDGE_MIN, _merge_note(result["shards"]))
     )
     return "\n".join(lines)
 

@@ -88,6 +88,27 @@ class Signals(unittest.TestCase):
         )
         self.assertEqual(delegation.optional_line(raw, delegation.DOMAIN_LINE), "")
 
+    def test_knowledge_line_is_declared_or_fails(self):
+        facts = dict(record(""), agent="idev-reviewer", kind="review.report")
+        # A report that does not say whether it retrieved is indistinguishable
+        # from one that retrieved zero times; silence fails.
+        checks = delegation.check_accuracy(dict(facts, report={"raw": "STATUS: PASS\n"}))
+        self.assertTrue(checks["knowledge-declared"].startswith("FAIL"), checks["knowledge-declared"])
+        # A declared zero passes: "did not retrieve" is a fact worth having.
+        checks = delegation.check_accuracy(dict(facts, report={"raw": "STATUS: PASS\nKNOWLEDGE: 无\n"}))
+        self.assertEqual(checks["knowledge-declared"], "PASS")
+        checks = delegation.check_accuracy(dict(facts, report={
+            "raw": "STATUS: PASS\nKNOWLEDGE: 3 轮（快照 → 缓存失效 → 派生数据）；读 conventions/canon.md §3 T10\n"}))
+        self.assertEqual(checks["knowledge-declared"], "PASS")
+        # deliver.advance drafts the baseline and the design; it owes the
+        # same declaration. Other deliver kinds (docs.backfill) do not.
+        checks = delegation.check_accuracy({"agent": "idev-deliver", "kind": "deliver.advance",
+                                            "report": {"raw": "STATUS: PASS\n"}})
+        self.assertTrue(checks["knowledge-declared"].startswith("FAIL"), checks["knowledge-declared"])
+        checks = delegation.check_accuracy({"agent": "idev-deliver", "kind": "docs.backfill",
+                                            "report": {"raw": "STATUS: PASS\n"}})
+        self.assertNotIn("knowledge-declared", checks)
+
     def test_untagged_assumption_fails_the_check(self):
         checks = delegation.check_accuracy(record("STATUS: PASS\nASSUMED: 测试库是空的\n"))
         self.assertTrue(checks["assumption-tagged"].startswith("FAIL"))

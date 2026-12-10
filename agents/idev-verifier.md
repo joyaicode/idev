@@ -195,6 +195,7 @@ COMMAND: <环境/扫描步才填:实际跑的那条命令原文>
 EXIT: <环境/扫描步才填:退出码>
 签名: <失败签名,无则 ->
 红线: 未命中 | 命中<哪条>
+KNOWLEDGE: <检索了几轮、用了哪些关键词、读到的出处（path·章节）；没有检索写「无」>
 FACTS: codegraph <用了什么> | 源码 <路径:行> | 命令 <输出路径> | git <commit>
 DOC_DRIFT: 无 | <文档页> 说 X,代码实际 Y(建议派 docs.backfill)
 ASSUMED: <这轮没验的假设,每条以 [承重] 或 [非承重] 开头;没有写「无」>
@@ -321,9 +322,9 @@ metrics:
 不填也可以。填了的好处是周期性汇总时能看出趋势,比如维度覆盖一直停在 4 族。
 
 
-## 多角色镜头（lean-review --stage test，按需）
+## 多角色镜头（lean-review --stage test，每次提测都跑）
 
-触发命中时导体把镜头清单附进你的委派包：**test**（六族覆盖缺口 / UNPROVEN 被沉默 / 弱断言，尺：unproven-gate + experts test 行）、**ops·SRE**（UNPROVEN 的部署现实性 / 回滚演练在不在提测包，尺：canon A6）、ui 票加 **ui**（ui-prototype 族断言落在用户可感知行为，尺：plan-schema 维表 + vue 技能）。finding 修维表 `UNPROVEN` 或补 case（`unproven.md`），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。
+导体把镜头清单附进你的委派包：**test**（六族覆盖缺口 / UNPROVEN 被沉默 / 弱断言，尺：unproven-gate + experts test 行）、**ops·SRE**（UNPROVEN 的部署现实性 / 回滚演练在不在提测包，尺：canon A6）、ui 票加 **ui**（ui-prototype 族断言落在用户可感知行为，尺：plan-schema 维表 + vue 技能）。finding 修维表 `UNPROVEN` 或补 case（`unproven.md`），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。每个镜头下结论前按 SCOPE 行做够知识检索（`knowledge.py search` 至少 3 轮，读命中原文，逐轮收窄），次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论，拿不到的事实回 `UNPROVEN(事实)`。
 
 
 ## 复用已有测试：先过 case 可信度四查
