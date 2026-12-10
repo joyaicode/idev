@@ -56,7 +56,7 @@ python3 scripts/process-eval.py scan --traces <traces 目录> --except <起草�
 
 `DO` 那一行是当轮要做的事。`rule=H1` 做还开着的事，不改密封基线的 goal / items / non_goal，不记 stop，不写 next。`rule=chat-confirm` 把这一步做完；检查没过就改到通过。`rule=drive-auto` 采纳 `--recommend`，`decide --all-open --source auto`，不停。
 
-硬停（两档都是 `ASK`，不做 `CORRECT`）：解封/启封/开封/unseal、打开基线、回退/回滚/rollback、promote、生产写/上线生产/write-to-production、`git push`、经验入库（繁简混写归一）。否定+短语（不要回退 / 無需生產寫 / 不必 promote / no promote 等）不硬停；`要不要回退` 这类 A不A 仍硬停。NFKC+去零宽；CJK 词内空白等价（生产 写）；ASCII 词边认「准备git push」。`STATUS: ＰＡＳＳ` 可代决；`STATUS：PASS`（全角冒号）仍不认。权威 `scripts/lib/drive_mode.py`。
+硬停（两档都是 `ASK`，不做 `CORRECT`）：解封/启封/开封/unseal、打开基线、回退/回滚/rollback、promote、生产写/上线生产/write-to-production、`git push`、推送、经验入库（繁简混写归一）。**提交不是停点**：提交到本地分支可以撤回，推送才影响别人；停问的句子里只有「提交」而没有推送时，它是普通停问，`drive=auto` 且带了推荐就按推荐做，不在每轮结尾等人说「提交」；「提交并推送」点名了推送，仍是硬停。否定+短语（不要回退 / 無需生產寫 / 不必 promote / no promote 等）不硬停；`要不要回退` 这类 A不A 仍硬停。NFKC+去零宽；CJK 词内空白等价（生产 写）；ASCII 词边认「准备git push」。`STATUS: ＰＡＳＳ` 可代决；`STATUS：PASS`（全角冒号）仍不认。权威 `scripts/lib/drive_mode.py`。
 
 软停（`frontier` / `BLOCKED` / `ARTIFACT` / `SIGNAL` / `baseline conflict` / `未决` / `承重` / 矛盾 / 冲突 / 不清楚）：`assisted` 为 `ASK`；`auto` 且带了 `--recommend` 为 `CORRECT`（`id=drive-auto`）。否定+短语（不矛盾 / 无需冲突）不软停。`auto` 下其它普通停问（非硬停、非决策闸、无人原话）只要带了 `--recommend` 也是 `CORRECT`。
 

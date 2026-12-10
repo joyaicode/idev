@@ -14,6 +14,9 @@ Reads what is already on disk and writes nothing but its report:
 - delegation records in the product checkouts the install knows about:
     duration per kind, how many were sent back and done again, records whose
     checks failed.
+- the conductor's own behaviour in the same transcripts (conductor-overreach):
+    choices it offered that it could have made, lines it asked the person to
+    run, gates it opened for a signoff.
 
 It measures. What to change is not its call; `--since` only says whether a
 number moved. Exit 0 whenever it ran, 2 when --since names a missing file.
@@ -40,6 +43,11 @@ _spec = importlib.util.spec_from_file_location(
 session_cost = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(session_cost)
 
+_overreach = importlib.util.spec_from_file_location(
+    "conductor_overreach", Path(__file__).resolve().parent / "conductor-overreach.py")
+conductor_overreach = importlib.util.module_from_spec(_overreach)
+_overreach.loader.exec_module(conductor_overreach)
+
 TOP = 8
 
 
@@ -52,6 +60,37 @@ def _cutoff(days: int) -> datetime:
 # that did not pass. Anything else in that field is the writer describing a
 # sibling shard, a new review round or a person stopping the last one.
 _SENT_BACK = re.compile(r"检查未过|必须修掉")
+
+
+def overreach(cutoff: datetime) -> dict:
+    """What the conductor did that the asking principle rules out, in the window.
+
+    Offers a choice, a line it asked the person to run, a gate it opened for a
+    signoff. An offer may be one of the three real reasons to stop, so the
+    number is for reading, not a verdict.
+    """
+    gates = terminal = asks = turns = 0
+    worst: list[dict] = []
+    for name in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl"))):
+        path = Path(name)
+        try:
+            if path.stat().st_mtime < cutoff.timestamp():
+                continue
+        except OSError:
+            continue
+        found = conductor_overreach.measure(path)
+        if not found["turns"]:
+            continue
+        gates += found["gate_request"]
+        terminal += found["terminal"]
+        asks += found["asks"]
+        turns += found["turns"]
+        if found["gate_request"] or found["terminal"]:
+            worst.append({"project": path.parent.name[-40:], "name": path.stem[:8],
+                          "gates": found["gate_request"], "terminal": found["terminal"]})
+    worst.sort(key=lambda row: -(row["gates"] * 3 + row["terminal"]))
+    return {"asks": asks, "terminal": terminal, "gate_request": gates, "turns": turns,
+            "sessions": worst[:TOP]}
 
 
 def _stamp(value) -> datetime | None:
@@ -283,6 +322,14 @@ def report(found: dict) -> str:
         lines.append("%-44s %8s %5d" % (
             row["project"] + "/" + row["name"], _minutes(row["model_s"] + row["tool_wait_s"]), row["steps"]))
     d = found["delegations"]
+    c = found["conductor"]
+    lines += ["", "## conductor",
+             "turns=%d  offered a choice=%d  asked the person to run a line=%d  opened a gate for a signoff=%d" % (
+                 c["turns"], c["asks"], c["terminal"], c["gate_request"]),
+             "an offer may be one of the three real reasons to stop (irreversible, no recommendation, "
+             "information only the person has); a line to run or a gate opened for a signoff is not"]
+    for row in c["sessions"]:
+        lines.append("%-44s gates=%d terminal=%d" % (row["project"] + "/" + row["name"], row["gates"], row["terminal"]))
     lines += ["", "## delegated (records started in the window)",
              "records=%d sent-back-and-done-again=%d failed_checks=%d" % (
         d["records"], d["retries"], d["failed_checks"]),
@@ -344,6 +391,7 @@ def main(argv: list[str]) -> int:
         "slow": slow(sessions(cutoff)),
         "repeated": repeated(cutoff),
         "delegations": delegations(repos, cutoff),
+        "conductor": overreach(cutoff),
         "since": [],
     }
     if args.since:

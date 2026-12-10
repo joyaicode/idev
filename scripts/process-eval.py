@@ -347,13 +347,14 @@ def judge_stop(
     recommend = blank(recommend)
     drive = str(drive or "assisted").strip().lower() or "assisted"
     parts = (quote, stop, nxt, signals)
-    if hard_held(*parts):
-        return finding("real-hold", "keep", "ASK", "", "chat-confirm", 1, "-")
-    # Decision gates (push / evolve land) never auto — same as assisted.
+    # Decision gates (push / evolve land) never auto — same as assisted. They
+    # are named first: a push inside one is the gate, not a second hold.
     if decision:
         if quote and w.is_nudge(quote) and not w.is_answer(quote):
             return finding("leave-decision", "waste", "CORRECT", "", "H1", 1, "-")
         return finding("decision-gate", "keep", "ASK", "", "chat-confirm", 1, "-")
+    if hard_held(*parts):
+        return finding("real-hold", "keep", "ASK", "", "chat-confirm", 1, "-")
     # Auto: soft holds, or any stop written as a cognitive fork, with recommend.
     if drive == "auto" and soft_held(*parts):
         if recommend:

@@ -64,6 +64,14 @@ if r["test_runs"] and r["tests"]:
     median = sorted(n for _, n in r["tests"])[len(r["tests"]) // 2]
     if top_n >= 8 and top_n >= 4 * max(1, median):
         hits.append("repeated-test: %s ran %d times; the median test file ran %d" % (top_file, top_n, median))
+conductor = now["conductor"]
+if conductor["gate_request"] or conductor["terminal"]:
+    hits.append("conductor: opened %d gate(s) for a signoff and asked for %d line(s) to be run; "
+                "a signoff is the person's words in the conversation, or machine checks" % (
+                    conductor["gate_request"], conductor["terminal"]))
+if conductor["turns"] and conductor["asks"] >= 6 * conductor["turns"]:
+    hits.append("conductor: offered a choice %d times in %d turns; each offer costs the person a turn" % (
+        conductor["asks"], conductor["turns"]))
 for row in now["delegations"]["kinds"]:
     if row["n"] >= 4 and row["retries"] * 4 >= row["n"]:
         hits.append("done-over: %s was sent back and done again %d of %d" % (

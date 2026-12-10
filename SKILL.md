@@ -149,9 +149,9 @@ python3 scripts/turn-budget.py [--max 8] [--min-reads 6] [--min-ratio 1.5] [<tra
 | 契约 / 经验回填 | **S5** | 产线文档 | 打开 `docs/SKILL.md` |
 | 线上 / 联调现象 | **S6** | ops | 读 `ops/SKILL.md` |
 | 产品专属接入 / 脚手架 / 集群排障 | **S7** | 交出口 | `scripts/bootstrap-outbound.sh`，再开产品 handoff Skill |
-| 说不清 | — | — | 先看 `deliver.yaml` 的 `stage`；仍不清则按编制把问题一次问全 |
+| 说不清 | — | — | 先看 `deliver.yaml` 的 `stage`；仍不清则自己定并写明理由。开不开票、用哪张票、走哪个场景由导体判断，不问人；只有定错了会改到不属于这次工作的票时才问 |
 
-小改不要无故从 S1 重开。没有未决分叉就在同一轮接着做，不把下一步留成 `next` 等「继续」。单独的「验收」「继续」先跑 `scripts/nudge.py --quote`。`NUDGE proceed` 就做当前阶段还开着的事，不改密封基线的 goal / items / non_goal，不记 stop，不复述「没有写入」。拿不准时按信号停问；哪些点、哪个档位可 `AUTO` 只看 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)。边界不清先 grilling。有进展就 `scripts/trace.sh append`，trace 不结束本轮。
+小改不要无故从 S1 重开。没有未决分叉就在同一轮接着做，不把下一步留成 `next` 等「继续」。**只在三种情况停问**：做了就撤不回来或会影响别人；几个选择通向不同方向且写不出推荐；缺一样只有人知道的信息。有推荐就按推荐做并写明理由，本地提交做完就提交，不等人点名。开不开票、用哪张票、走哪个场景、走哪个配方，这些是 idev 自己的机制，由导体判断并写明，不交给人来定。单独的「验收」「继续」先跑 `scripts/nudge.py --quote`。`NUDGE proceed` 就做当前阶段还开着的事，不改密封基线的 goal / items / non_goal，不记 stop，不复述「没有写入」。拿不准时按信号停问；哪些点、哪个档位可 `AUTO` 只看 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)。边界不清先 grilling。有进展就 `scripts/trace.sh append`，trace 不结束本轮。
 
 ## 场景（S1–S8）一句话
 

@@ -52,6 +52,7 @@ HARD_HOLDS = (
     "發布到生產",
     "生產變更",
     "git push",
+    "推送",
     "经验入库",
     "經驗入庫",  # traditional
 )
