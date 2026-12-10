@@ -223,6 +223,92 @@ class LensAssess(unittest.TestCase):
             text = self.mod.render(result, "lr")
             self.assertIn(expect, text, "stage %s lost its dispatch note" % stage)
 
+    # ---- brief / land: one whole brief per lens, one recorded reply ------
+
+    def test_brief_carries_the_floor_the_evidence_rule_and_the_report_line(self) -> None:
+        # 2026-12-11: the first real arch round after the always-on change
+        # hand-wrote its briefs and lost all three. The brief is printed by
+        # the tool now, so they cannot be retyped away.
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        result = self.mod.assess(self.repo, "lr", "arch")
+        text = self.mod.brief_text(result, "architect", "lr", self.repo)
+        self.assertIn("架构师", text)
+        self.assertIn("至少检索 %d 轮" % self.mod.KNOWLEDGE_MIN, text)
+        self.assertIn("knowledge.py search", text)
+        self.assertIn("knowledge.py read", text)
+        self.assertIn("KNOWLEDGE:", text)
+        self.assertIn("没有第一手证据不下结论", text)
+        self.assertIn("零 finding 合法", text)
+        self.assertIn("来源：lean-review architect", text)
+        # The ruler is opened to the page the lens can read.
+        self.assertIn(str(self.mod.Path(self.mod.__file__).resolve().parents[1] / "conventions" / "canon.md"), text)
+        self.assertIn("票目录：%s" % self.mod.doc_home.homes(self.repo, "lr")["task"], text)
+
+    def test_brief_for_a_lens_not_in_the_round_is_refused_and_names_the_round(self):
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        result = self.mod.assess(self.repo, "lr", "arch")
+        with self.assertRaises(SystemExit) as caught:
+            self.mod.brief_text(result, "ui", "lr", self.repo)
+        self.assertIn("product, architect, dev, test, ops", str(caught.exception))
+
+    def test_land_records_the_reply_and_says_what_is_still_waiting(self):
+        import contextlib, io
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        reply = "LENS: architect  FINDINGS: 2\n\nKNOWLEDGE: 4 轮\nUNPROVEN: 无\nREAD: a.md\n"
+        buf = io.StringIO()
+        real_stdin, self.mod.sys.stdin = self.mod.sys.stdin, io.StringIO(reply)
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo),
+                                    "--stage", "arch", "--lens", "architect"])
+        finally:
+            self.mod.sys.stdin = real_stdin
+        out = buf.getvalue()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ROUND OPEN", out)
+        self.assertIn("reported=architect", out)
+        self.assertIn("waiting=product,dev,test,ops", out)
+        # Replies land under the work directory (review intermediates live
+        # there), not on the deliverable ticket.
+        landed = self.mod.doc_home.homes(self.repo, "lr")["work"] / "review" / "lens" / "arch" / "architect.md"
+        self.assertTrue(landed.is_file())
+        body = landed.read_text(encoding="utf-8")
+        self.assertIn("lens: architect", body)
+        self.assertIn("findings: 2", body)
+        self.assertIn("knowledge_min: %d" % self.mod.KNOWLEDGE_MIN, body)
+        self.assertIn("KNOWLEDGE: 4 轮", body)
+        # The other four report; the round closes.
+        for lens in ("product", "dev", "test", "ops"):
+            buf = io.StringIO()
+            real_stdin, self.mod.sys.stdin = self.mod.sys.stdin, io.StringIO("LENS: %s  FINDINGS: 0\n" % lens)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo),
+                                   "--stage", "arch", "--lens", lens])
+            finally:
+                self.mod.sys.stdin = real_stdin
+        self.assertIn("ROUND COMPLETE", buf.getvalue())
+
+    def test_land_names_what_the_reply_left_out(self):
+        import contextlib, io
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        buf = io.StringIO()
+        real_stdin, self.mod.sys.stdin = self.mod.sys.stdin, io.StringIO("LENS: architect  FINDINGS: 1\n一条 finding\n")
+        try:
+            with contextlib.redirect_stdout(buf):
+                self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo), "--stage", "arch", "--lens", "architect"])
+        finally:
+            self.mod.sys.stdin = real_stdin
+        self.assertIn("WARN 回报缺 KNOWLEDGE:、UNPROVEN:、READ:", buf.getvalue())
+
+    def test_brief_refuses_a_stage_whose_lenses_merge_into_an_existing_wave(self):
+        # code / test / ops lenses ride an existing delegation brief; there is
+        # no separate lens brief to print there.
+        self._risky()
+        result = self.mod.assess(self.repo, "lr", "code")
+        with self.assertRaises(SystemExit):
+            self.mod.brief_text(result, "dev", "lr", self.repo, independent_only=True)
+
 
 if __name__ == "__main__":
     unittest.main()

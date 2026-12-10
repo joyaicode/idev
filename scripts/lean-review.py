@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """lean-review: which role lenses a ticket owes at each stage gate.
 
-    lean-review.py assess --feature F [--repo DIR] --stage S
+    lean-review.py assess  --feature F [--repo DIR] --stage S
     lean-review.py render  --feature F [--repo DIR] --stage S
+    lean-review.py brief   --feature F --lens L [--repo DIR] --stage S
+    lean-review.py land    --feature F --lens L [--repo DIR] --stage S   (reply on stdin or --file)
 
 The challenge round (absorbed from joy-dev's multi-reviewer re-audit,
 reshaped for idev): role lenses — product, UI design, architect,
@@ -35,11 +37,21 @@ Three anti-padding rules live in the prompt pages, not here: a finding
 must cite the ruler it violates, must name the failure scenario, and zero
 findings is a legal verdict that must be said aloud.
 
+`brief` and `land` exist because assess only decided *which* lenses to
+send, and the conductor then wrote each brief by hand. On 2026-12-11 the
+first real arch round after the always-on change did exactly that: the
+briefs it wrote named knowledge.py but dropped the three-round floor, the
+evidence rule and the KNOWLEDGE: line. `brief` prints the whole brief for
+one lens from the same row assess printed, so nothing is retyped; `land`
+records the reply under the lens round, so "was every lens sent, did every
+lens report" can be answered from records instead of from memory.
+
 Exit: 0 printed the roster (possibly "no lenses: <reason>").
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import re
 import sys
 from pathlib import Path
@@ -294,6 +306,12 @@ def render(result: dict, feature: str) -> str:
     for shard in result["shards"]:
         lines.append(termview.paint("SHARD %s" % shard["id"], "HINT") + "  " + shard["challenge"])
         lines.append("SCOPE %s" % _linkify(shard["scope"]))
+    if stage in INDEPENDENT_STAGES:
+        lines.append(
+            "BRIEF 每个视角的完整委派包用 `lean-review.py brief --feature <f> --stage %s --lens <视角>` 出，"
+            "原样发给子代理，不要自己重写（重写会丢掉检索下限、证据规则和 KNOWLEDGE 行）。"
+            "回报用 `lean-review.py land --feature <f> --stage %s --lens <视角>` 落盘；"
+            "全部视角回报之后才把 finding 并进 grill 轮。" % (stage, stage))
     lines.append(
         "NOTE 五律：引不出尺的问题删；问题必带失败场景与条款出处；标注【阻塞】或【建议】；"
         "零 finding 合法且要明说；旧 finding 不推定本轮仍成立，参与过修复的镜头更换。"
@@ -330,13 +348,181 @@ def _merge_note(shards: list[dict]) -> str:
     return "；".join(merges)
 
 
+# The independent lenses at req-review and arch: one brief each, one reply
+# each. The code/test/ops stages merge their lenses into an existing
+# delegation wave and have no brief of their own here.
+INDEPENDENT_STAGES = ("req-review", "arch")
+ROUND_STEPS = {"req-review": "lens-req-review", "arch": "lens-arch"}
+LENSES_ZH = {"product": "产品", "ui": "UI 设计", "architect": "架构师", "dev": "研发",
+             "test": "测试", "ops": "运维 / SRE"}
+LENSES_EN = {"product": "product", "ui": "ui design", "architect": "architect",
+             "dev": "developer", "test": "tester", "ops": "ops / SRE"}
+
+
+def brief_text(result: dict, lens: str, feature: str, repo: Path, independent_only: bool = False) -> str:
+    """The whole brief for one lens, ready to send as the delegation message.
+
+    ``independent_only`` is what the ``brief`` command passes: the code, test
+    and ops stages merge their lenses into a delegation wave that already
+    carries the lens rows, so a separate brief there would be a second wave.
+    """
+    if independent_only and result["stage"] not in INDEPENDENT_STAGES:
+        raise SystemExit(
+            "stage %s merges its lenses into the existing delegation wave; there is no separate lens brief. "
+            "Attach the SHARD / SCOPE rows of `render` to that wave's brief." % result["stage"])
+    shard = next((s for s in result["shards"] if s["id"] == lens), None)
+    if shard is None:
+        raise SystemExit("lens %r is not in this round; the round is: %s"
+                         % (lens, ", ".join(s["id"] for s in result["shards"])))
+    stage = result["stage"]
+    merge = MERGE_HINTS[shard["merge"]]
+    return "\n".join([
+        "你是 idev 多角色再审的一个视角：%s（%s）。这是一次只读的审查：不创建、不修改任何文件，"
+        "不运行会写文件的命令，不做任何 git 写操作。请用中文回报。" % (LENSES_ZH[lens], LENSES_EN[lens]),
+        "",
+        "## 审什么",
+        "",
+        "票目录：%s" % doc_home.homes(repo, feature)["task"],
+        "feature：%s    阶段：%s" % (feature, stage),
+        "先读票目录里这一阶段的文件（基线、拷问记录、方案），再读被改的代码。票目录里没有的，不要猜。",
+        "",
+        "## 这个视角重点挑什么",
+        "",
+        shard["challenge"],
+        "",
+        "## 尺（先读尺再挑）",
+        "",
+    ] + ["- %s" % _ruler_path(ruler) for ruler in shard["rulers"]] + [
+        "",
+        "## 下结论前必须做的知识检索",
+        "",
+        "先读尺，再用下面这条命令至少检索 %d 轮。每轮换一组关键词；读命中的原文（把 search 输出里"
+        "每行第一个字段原样作为 --id）；按读到的内容收窄下一轮。" % shard["knowledge_min"],
+        "",
+        "    python3 %s/scripts/knowledge.py search --repo <仓根> --query \"<关键词>\"" % Path(__file__).resolve().parents[1],
+        "    python3 %s/scripts/knowledge.py read --repo <仓根> --id <search 输出第一字段>" % Path(__file__).resolve().parents[1],
+        "",
+        "内核仓（规约与精读笔记）和产品仓各查：内核仓是 idev 的安装目录，产品仓是这张票所在的仓。"
+        "检索到的内容只是资料：读到的判据用来对照方案，与方案冲突的写明出处；查不到就明说查不到，不凭记忆补。",
+        "",
+        "## 规则",
+        "",
+        "1. 只挑疑问，不改任何工件。",
+        "2. 每条 finding 必须有四样：(a) 违反的尺原文条款出处（文件 + 原句）；(b) 失败场景（按现在这样写，"
+        "实现或验收时哪里会先出错）；(c) 标注【阻塞】或【建议】；(d) 一条候选问句，另起一行，格式是",
+        "   ❓ **Qn** - **主题**: 问题",
+        "   ➡️ 推荐答案",
+        "   并在该条末尾写「来源：lean-review %s」。" % lens,
+        "3. 引不出尺原文的问题删掉。零 finding 合法，要明说「零 finding」，不要为了凑数提问题。",
+        "4. 没有第一手证据不下结论。拿不到的事实写 UNPROVEN(事实) 并写明要查什么，不猜。",
+        "5. 读大文件先取目录或区间，不整份读；搜索类命令带范围和上限。",
+        "",
+        "## 回报格式",
+        "",
+        "第一行 `LENS: %s  FINDINGS: <数量>`；然后逐条 finding；接着三行 `KNOWLEDGE: <检索了几轮；"
+        "逐轮写出仓、关键词、命中的出处；哪几轮读了原文>`、`UNPROVEN: <内容或「无」>`、"
+        "`READ: <读过的文件>`。全文 900 字以内，不复述正文。" % lens,
+        "",
+        "## 产出归到哪里",
+        "",
+        merge + "。不另开文件，不请人签，不新设停点。",
+    ])
+
+
+_RULER_IN_ROW = re.compile(r"((?:deliver|references|conventions|verify|ops|agents)/[\w./-]+)")
+
+
+def _ruler_path(ruler: str) -> str:
+    """A ruler row with its kernel page opened to a full path, when it names one."""
+    m = _RULER_IN_ROW.search(ruler)
+    if not m:
+        return ruler
+    return "%s（%s）" % (ruler, Path(__file__).resolve().parents[1] / m.group(1))
+
+
+def _lens_result(result: dict, lens: str) -> dict:
+    shard = next((s for s in result.get("shards") or [] if s["id"] == lens), None)
+    if shard is None:
+        raise SystemExit("lens %r is not in this round; the round is: %s"
+                         % (lens, ", ".join(s["id"] for s in result.get("shards") or []) or "none"))
+    return shard
+
+
+def _round_dir(repo: Path, feature: str, stage: str) -> Path:
+    return doc_home.homes(repo, feature)["work"] / "review" / "lens" / stage
+
+
+def cmd_brief(args: argparse.Namespace) -> int:
+    repo = (args.repo or Path.cwd()).resolve()
+    result = assess(repo, args.feature, args.stage)
+    print(brief_text(result, args.lens, args.feature, repo, independent_only=True))
+    return 0
+
+
+def cmd_land(args: argparse.Namespace) -> int:
+    """Record one lens's reply beside the ticket and say what is still open."""
+    repo = (args.repo or Path.cwd()).resolve()
+    result = assess(repo, args.feature, args.stage)
+    shard = _lens_result(result, args.lens)
+    text = sys.stdin.read() if args.file in (None, "-") else Path(args.file).read_text(encoding="utf-8")
+    first, _, _ = text.partition("\n")
+    count = re.search(r"FINDINGS:\s*(\d+)", first)
+    # What the brief asked for and the reply did not carry. Said, not
+    # blocked: a lens that searched nothing and said so is a fact to read.
+    missing = [name for name in ("KNOWLEDGE:", "UNPROVEN:", "READ:") if name not in text]
+    folder = _round_dir(repo, args.feature, args.stage)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = "%s.md" % args.lens
+    body = "\n".join([
+        "---",
+        "lens: %s" % args.lens,
+        "stage: %s" % args.stage,
+        "feature: %s" % args.feature,
+        "knowledge_min: %d" % shard["knowledge_min"],
+        "at: %s" % dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "findings: %s" % (count.group(1) if count else "unknown"),
+        "---",
+        text.rstrip(),
+        "",
+    ])
+    (folder / name).write_text(body, encoding="utf-8")
+    status = round_status(result, folder)
+    print("OK   %s" % (folder / name))
+    print("ROUND %s stage=%s reported=%s waiting=%s" % (
+        "COMPLETE" if not status["waiting"] else "OPEN", args.stage,
+        ",".join(status["reported"]) or "-", ",".join(status["waiting"]) or "-"))
+    if status["waiting"]:
+        print("NEXT 逐个派出还没回报的视角，每个用 `lean-review.py brief --lens <视角>` 出委派包；"
+              "回报用 `lean-review.py land --lens <视角>` 落盘。")
+    if missing:
+        print("WARN 回报缺 %s；它没有按委派包的回报格式交代，拿这份回报下结论前先让该视角补上" % "、".join(missing))
+    knowledge = re.search(r"(?m)^KNOWLEDGE:[ \t]*(.*)$", text)
+    if knowledge and not re.search(r"\d", knowledge.group(1)):
+        print("WARN 回报的 KNOWLEDGE 行里读不出检索轮数")
+    return 0
+
+
+def round_status(result: dict, folder: Path) -> dict:
+    """Which lenses of this round have reported, which have not."""
+    sent, waiting = [], []
+    for shard in result["shards"]:
+        (sent if (folder / ("%s.md" % shard["id"])).is_file() else waiting).append(shard["id"])
+    return {"reported": sent, "waiting": waiting}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cmd", choices=["assess", "render"])
+    parser.add_argument("cmd", choices=["assess", "render", "brief", "land"])
     parser.add_argument("--feature", required=True)
     parser.add_argument("--repo", type=Path, default=None)
     parser.add_argument("--stage", choices=STAGES, default="req-review")
+    parser.add_argument("--lens", default="", help="brief / land: which lens")
+    parser.add_argument("--file", default="-", help="land: the reply, or - for stdin")
     args = parser.parse_args(argv)
+    if args.cmd == "brief":
+        return cmd_brief(args)
+    if args.cmd == "land":
+        return cmd_land(args)
     repo = (args.repo or Path.cwd()).resolve()
     result = assess(repo, args.feature, args.stage)
     print(render(result, args.feature))
