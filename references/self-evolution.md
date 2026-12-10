@@ -51,6 +51,16 @@ ReAct 关节用尽（`react-exhausted`）或工具失败（`react-tool-fail`）�
 
 Nudge 话术示例：「这次踩到 X，要不要我按 evolve 写一条提案草稿？」人说要才写。
 
+### 每日效率评估
+
+`bash scripts/efficiency-cycle.sh`，每天一次（定时任务由 `scripts/install-daily-efficiency.sh` 安装，每天 09:20）。
+
+1. **评估**：`scripts/efficiency-review.py --days 1` 量最近一天。慢看三样：各命令种类的等待时间、前台 `sleep`、超过 30 秒的单步；重复看两样：同一个测试文件被运行了多少次、哪些步骤被打回重做。委派留痕只数窗口内开始的记录。
+2. **对比**：与上一个周期的数字并排（`efficiency-previous.json`），报告里多一段「since last time」。
+3. **起草**：有信号时写 `state/reviews/efficiency-draft.md`，列出本周期的信号和对比，改法留空。没有信号时只写报告。
+
+它只量、只对比、只起草。优化由人（或导体会话）按草稿做，改规约或脚本仍走提案 → 拷问 → 人确认 → 落地；做完之后下一个周期的报告会显示数字有没有动。合起来的时长随当天的工作量变，看它时对照会话数和留痕数。
+
 ### 背景复盘（S8）
 
 原话含「自进化 / 进化复盘 / evolve review / hermes 复盘」→ S8 `workflows/self-evolve-review.yaml`。  

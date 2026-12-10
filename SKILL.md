@@ -180,4 +180,4 @@ S1 新票→deliver `req-review`（必开 `docs/SKILL.md` 与 grilling）· S2 �
 
 ## 链接
 
-先读 [使用说明](references/guide.md) · 新票 vs 小改 [s1-vs-s8](references/s1-vs-s8-playbook.md) · HITL [hitl-risk-tiers](references/hitl-risk-tiers.md) · 全图 [lifecycle](references/lifecycle.md)（内含 aisel 与 spec-kit 对照）· 自进化 [self-evolution](references/self-evolution.md) · 自检 `scripts/syntax-check.sh` → `scripts/agents-check.py` → `scripts/agent-smoke.sh` → `scripts/healthcheck.sh`（含 late-lifecycle / second-product smoke）· 周审计 `scripts/audit-traces.sh 50`
+先读 [使用说明](references/guide.md) · 新票 vs 小改 [s1-vs-s8](references/s1-vs-s8-playbook.md) · HITL [hitl-risk-tiers](references/hitl-risk-tiers.md) · 全图 [lifecycle](references/lifecycle.md)（内含 aisel 与 spec-kit 对照）· 自进化 [self-evolution](references/self-evolution.md) · 自检 `scripts/syntax-check.sh` → `scripts/agents-check.py` → `scripts/agent-smoke.sh` → `scripts/healthcheck.sh`（含 late-lifecycle / second-product smoke）· 周审计 `scripts/audit-traces.sh 50` · 每日效率评估 `scripts/efficiency-cycle.sh`（看执行慢的和重复做的，与上一周期对比，留一份草稿；改规约仍走提案与确认）

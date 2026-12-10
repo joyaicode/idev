@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""What was slow and what was repeated, in the last N days. Facts, ranked.
+
+    efficiency-review.py                 # last 1 day
+    efficiency-review.py --days 7        # a week
+    efficiency-review.py --json [...]    # the same rows as one JSON object
+    efficiency-review.py --since <file>  # compare with a saved --json file
+
+Reads what is already on disk and writes nothing but its report:
+
+- session transcripts under ~/.claude/projects (the shape session-cost.py
+    reads): tool time per command kind, foreground sleeps, steps over 30s,
+    tools per message, tool results by size.
+- delegation records in the product checkouts the install knows about:
+    duration per kind, how many were sent back and done again, records whose
+    checks failed.
+
+It measures. What to change is not its call; `--since` only says whether a
+number moved. Exit 0 whenever it ran, 2 when --since names a missing file.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import importlib.util
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import session_transcript  # noqa: E402
+
+# session-cost.py has a dash in its name and cannot be imported; load it by path.
+_spec = importlib.util.spec_from_file_location(
+    "session_cost", Path(__file__).resolve().parent / "session-cost.py")
+session_cost = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(session_cost)
+
+TOP = 8
+
+
+def _cutoff(days: int) -> datetime:
+    return datetime.now().astimezone() - timedelta(days=days)
+
+
+# What prior_failure says when an attempt numbered 2 or more was still sent
+# back for something that failed a check: the conductor stamps the checks
+# that did not pass. Anything else in that field is the writer describing a
+# sibling shard, a new review round or a person stopping the last one.
+_SENT_BACK = re.compile(r"检查未过|必须修掉")
+
+
+def _stamp(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def sessions(cutoff: datetime) -> list[dict]:
+    """One row per transcript modified after the cutoff, measured by session-cost."""
+    rows = []
+    for name in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl"))):
+        path = Path(name)
+        try:
+            if path.stat().st_mtime < cutoff.timestamp():
+                continue
+        except OSError:
+            continue
+        found = session_cost.measure(path)
+        if not found["steps"]:
+            continue
+        found["project"] = path.parent.name
+        found["name"] = path.stem[:8]
+        rows.append(found)
+    return rows
+
+
+def slow(sessions_found: list[dict]) -> dict:
+    """The slowest sessions, kinds and steps, and the sleeps run in the foreground."""
+    kinds: dict[str, list] = defaultdict(lambda: [0, 0.0, 0])
+    for found in sessions_found:
+        for label, row in found["by_label"].items():
+            slot = kinds[label]
+            slot[0] += row["n"]
+            slot[1] += row["wait_s"]
+            slot[2] += row["chars"]
+    by_kind = sorted(
+        ({"kind": k, "n": v[0], "wait_s": v[1], "chars": v[2]} for k, v in kinds.items()),
+        key=lambda r: -r["wait_s"])
+    slowest = sorted(sessions_found, key=lambda f: -f["model_s"] - f["tool_wait_s"])[:TOP]
+    tool_wait = sum(f["tool_wait_s"] for f in sessions_found)
+    model = sum(f["model_s"] for f in sessions_found)
+    sleeps = sum(f["by_label"].get("shell:sleep", {}).get("n", 0) for f in sessions_found)
+    sleep_s = sum(f["by_label"].get("shell:sleep", {}).get("wait_s", 0.0) for f in sessions_found)
+    return {
+        "sessions": len(sessions_found),
+        "steps": sum(f["steps"] for f in sessions_found),
+        "model_s": model,
+        "tool_wait_s": tool_wait,
+        "by_kind": by_kind[:TOP],
+        "slowest_sessions": [
+            {"project": f["project"][-40:], "name": f["name"], "model_s": f["model_s"],
+             "tool_wait_s": f["tool_wait_s"], "steps": f["steps"]}
+            for f in slowest],
+        "foreground_sleeps": sleeps,
+        "foreground_sleep_s": sleep_s,
+        "long_steps": sum(f["long_steps"] for f in sessions_found),
+        "long_steps_s": sum(f["long_steps_s"] for f in sessions_found),
+        "tools_per_message": (
+            sum(f["tools_per_message"] * f["steps"] for f in sessions_found) / max(1, sum(f["steps"] for f in sessions_found))),
+    }
+
+
+
+# The test file a shell command runs: after an interpreter, or as a bare path.
+_TEST_FILE = re.compile(
+    r"(?:(?:node|pytest|python3?|bash|sh)\s+(?:-[a-zA-Z]+\s+)*)?"
+    r"(?P<file>\$?[\w./$-]+\.spec\.[a-z]+)")
+
+# Entry points that are not a test file.
+_ENTRY = re.compile(
+    r"\bworkflow\.py\s+(?:(?:--[\w-]+)(?:\s+(?!-[\w])[\w./-]+)?\s+)*(?P<sub>[a-z-]+)"
+    r"|\bmvn\b|\bgo\s+test\b|\bego-browser\b"
+    r"|\b(?:session-cost|efficiency-review|selfcheck|agents-check|process-eval|test-roster)\.(?:py|sh)\b")
+
+
+def _test_files(text: str) -> list[str]:
+    """The test files one shell command runs, each once."""
+    # A path behind a shell variable ("$J/y.spec.cjs") is known only from its
+    # last two segments; a plain path is kept as written.
+    out = []
+    for m in _TEST_FILE.finditer(text):
+        name = m.group("file")
+        out.append("/".join(name.split("/")[-2:]) if name.startswith("$") else name[-76:])
+    return list(dict.fromkeys(out))
+
+
+_VAR_TO_WORKFLOW = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(\S*/)?workflow\.py\b")
+
+
+def _entries(text: str) -> list[str]:
+    """The entry points one shell command runs, each once.
+
+    Most commands reach workflow.py through a variable set at the start of
+    the same command ("W=.../workflow.py; python3 $W next"), so a variable
+    that was set to it stands in for the name.
+    """
+    for m in _VAR_TO_WORKFLOW.finditer(text):
+        text = text.replace("$" + m.group(1) + " ", "workflow.py ")
+        text = text.replace("${" + m.group(1) + "} ", "workflow.py ")
+    out = []
+    for m in _ENTRY.finditer(text):
+        out.append(m.group("sub") and "workflow.py " + m.group("sub") or m.group(0))
+    return list(dict.fromkeys(out))
+
+
+def repeated(cutoff: datetime) -> dict:
+    """What was run again and again in the window.
+
+    The target is counted, not the command text: real commands differ in the
+    `cd` and the variables in front. A test run many times is a candidate for
+    a narrower loop, not a verdict — a test is meant to run again after a
+    change. What matters is the same file far more often than its neighbours.
+    """
+    import session_transcript
+
+    tests: Counter = Counter()
+    entries: Counter = Counter()
+    for name in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl"))):
+        path = Path(name)
+        try:
+            if path.stat().st_mtime < cutoff.timestamp():
+                continue
+        except OSError:
+            continue
+        for tool, raw in session_transcript.tool_uses(path, since=cutoff):
+            if tool not in ("Bash", "Shell", "shell"):
+                continue
+            text = str(raw.get("command") or "")
+            for hit in _test_files(text):
+                tests[hit] += 1
+            for hit in _entries(text):
+                entries[hit] += 1
+    return {
+        "commands": entries.most_common(TOP),
+        "tests": tests.most_common(TOP),
+        "test_runs": sum(tests.values()),
+        "test_files": len(tests),
+    }
+
+
+def delegations(repos: list[Path], cutoff: datetime) -> dict:
+    """Per kind: count, median and longest duration, sent back and done again, failed checks."""
+    try:
+        import record_paths
+        import safeyaml
+    except ImportError:  # pragma: no cover
+        return {"kinds": [], "note": "lib not importable"}
+    rows: dict[str, list] = defaultdict(list)
+    failures: Counter = Counter()
+    failed: Counter = Counter()
+    total = 0
+    for repo in repos:
+        loaded = []
+        for pattern in record_paths.REPO_GLOBS:
+            for path in sorted(repo.glob(pattern)):
+                record = safeyaml.mapping(path)
+                if record is not None:
+                    loaded.append((path, record))
+        pairs = record_paths.distinct(loaded)
+        kinds = record_paths.attempt_kinds(pairs)
+        for path, record in pairs:
+            started, finished = _stamp(record.get("started_at")), _stamp(record.get("finished_at"))
+            if not (started and finished):
+                continue
+            if started < cutoff:
+                continue
+            kind = str(record.get("kind"))
+            rows[kind].append((finished - started).total_seconds())
+            total += 1
+            if any(str(v).startswith("FAIL") for v in (record.get("checks") or {}).values()):
+                failed[kind] += 1
+            # An attempt numbered 2 or more that was sent back for a check
+            # that did not pass, and so done again. A sibling shard or a new
+            # round is also numbered 2 or more, and is not work repeated.
+            if kinds[path] == "retry" and _SENT_BACK.search(
+                    str((record.get("brief") or {}).get("prior_failure") or "")):
+                failures[kind] += 1
+    out = []
+    for kind, durations in rows.items():
+        durations.sort()
+        out.append({"kind": kind, "n": len(durations), "p50_s": durations[len(durations) // 2],
+                    "max_s": durations[-1], "total_s": sum(durations),
+                    "retries": failures[kind], "failed_checks": failed[kind]})
+    out.sort(key=lambda r: -r["total_s"])
+    return {"records": total, "kinds": out[:TOP], "retries": sum(failures.values()),
+            "failed_checks": sum(failed.values())}
+
+
+def product_repos() -> list[Path]:
+    import json
+
+    repos = []
+    config = Path(__file__).resolve().parents[1] / "state" / "outbound-config.json"
+    try:
+        root = json.loads(config.read_text(encoding="utf-8")).get("product_root")
+        if root:
+            repos.append(Path(root))
+    except (OSError, ValueError):
+        pass
+    for path in glob.glob(os.path.expanduser("~/go/src/coding.jd.com/*/")):
+        if (Path(path) / ".idev" / "marker.yaml").is_file():
+            repos.append(Path(path))
+    return sorted(set(repos))
+
+
+def _minutes(seconds: float) -> str:
+    return "%.1f min" % (seconds / 60)
+
+
+def report(found: dict) -> str:
+    s, r = found["slow"], found["repeated"]
+    lines = [
+        "# efficiency-review  %s  (last %s day(s))" % (found["at"][:16], found["days"]),
+        "sessions=%d steps=%d  model %s  tool wait %s" % (
+            s["sessions"], s["steps"], _minutes(s["model_s"]), _minutes(s["tool_wait_s"])),
+        "tools per message %.2f  foreground sleeps %d (%s)  steps over 30s %d (%s)" % (
+            s["tools_per_message"], s["foreground_sleeps"], _minutes(s["foreground_sleep_s"]),
+            s["long_steps"], _minutes(s["long_steps_s"])),
+        "",
+        "## slow",
+        "%-26s %7s %12s" % ("command kind", "calls", "wait"),
+    ]
+    for row in s["by_kind"]:
+        lines.append("%-26s %7d %12s" % (row["kind"], row["n"], _minutes(row["wait_s"])))
+    lines += ["", "%-44s %8s %5s" % ("slowest session", "model+tool", "steps")]
+    for row in s["slowest_sessions"]:
+        lines.append("%-44s %8s %5d" % (
+            row["project"] + "/" + row["name"], _minutes(row["model_s"] + row["tool_wait_s"]), row["steps"]))
+    d = found["delegations"]
+    lines += ["", "## delegated (records started in the window)",
+             "records=%d sent-back-and-done-again=%d failed_checks=%d" % (
+        d["records"], d["retries"], d["failed_checks"]),
+        "%-26s %5s %9s %9s %7s %6s" % ("kind", "n", "p50", "max", "total", "again")]
+    for row in d["kinds"]:
+        lines.append("%-26s %5d %8.0fs %8.0fs %6.0fm %6d" % (
+            row["kind"], row["n"], row["p50_s"], row["max_s"], row["total_s"] / 60, row["retries"]))
+    listed = sum(row["n"] for row in d["kinds"])
+    if listed < d["records"]:
+        lines.append("... %d records of other kinds not listed" % (d["records"] - listed))
+    lines += ["", "## repeated",
+             "test runs %d over %d test files" % (r["test_runs"], r["test_files"]),
+             "%-76s %5s" % ("the same test file, run most often", "times")]
+    for text, n in r["tests"]:
+        lines.append("%-76s %5d" % (text[-76:], n))
+    lines += ["", "%-76s %5s" % ("entry point or command, run most often", "times")]
+    for text, n in r["commands"]:
+        lines.append("%-76s %5d" % (text[:76], n))
+    lines += ["", "## since last time"]
+    for line in found["since"]:
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def compare(now: dict, before: dict) -> list[str]:
+    """Whether the numbers moved. Says nothing about why."""
+    out = []
+    pairs = [
+        ("model time", "model_s", "min"), ("tool wait", "tool_wait_s", "min"),
+        ("foreground sleep", "foreground_sleep_s", "min"),
+        ("time in steps over 30s", "long_steps_s", "min"),
+    ]
+    for label, key, unit in pairs:
+        a, b = before["slow"].get(key), now["slow"].get(key)
+        if a is None or b is None:
+            continue
+        out.append("%-24s %8.1f -> %8.1f %s" % (label, a / 60, b / 60, unit))
+    a, b = before["slow"].get("tools_per_message"), now["slow"].get("tools_per_message")
+    if a is not None and b is not None:
+        out.append("%-24s %8.2f -> %8.2f" % ("tools per message", a, b))
+    a, b = before["delegations"].get("retries"), now["delegations"].get("retries")
+    if a is not None and b is not None:
+        out.append("%-24s %8d -> %8d" % ("delegations done again", a, b))
+    out.append("raw totals move with how much work was done; read them beside sessions and records")
+    return out
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--days", type=int, default=1)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--since", help="a file written by an earlier --json run")
+    args = parser.parse_args(argv)
+    cutoff = _cutoff(args.days)
+    repos = product_repos()
+    found = {
+        "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "days": args.days,
+        "slow": slow(sessions(cutoff)),
+        "repeated": repeated(cutoff),
+        "delegations": delegations(repos, cutoff),
+        "since": [],
+    }
+    if args.since:
+        path = Path(args.since)
+        if not path.is_file():
+            print(f"efficiency-review: {path} is not a file", file=sys.stderr)
+            return 2
+        try:
+            found["since"] = compare(found, json.loads(path.read_text(encoding="utf-8")))
+        except (ValueError, KeyError, TypeError) as exc:
+            found["since"] = ["could not compare with %s: %s" % (path, exc)]
+    print(json.dumps(found, ensure_ascii=False, indent=1) if args.json else report(found))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as exc:
+        print(f"efficiency-review: {exc}", file=sys.stderr)
+        sys.exit(2)
