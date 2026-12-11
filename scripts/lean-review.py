@@ -487,6 +487,26 @@ def cmd_land(args: argparse.Namespace) -> int:
     result = assess(repo, args.feature, args.stage)
     shard = _lens_result(result, args.lens)
     text = sys.stdin.read() if args.file in (None, "-") else Path(args.file).read_text(encoding="utf-8")
+    # A recorded reply starts with the front matter land itself writes; when
+    # one is landed again the file is what the reply is, not the file plus
+    # another front matter on top (the first real round, 2026-12-11, hit this
+    # by re-landing the files it had just landed). Each leading block that
+    # opens with --- and closes with --- is dropped; a --- that never closes
+    # is not a front matter, and an empty remainder refuses to land rather
+    # than blank a reply that was already recorded.
+    while True:
+        lines = text.split("\n")
+        if lines[0].strip() != "---":
+            break
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                text = "\n".join(lines[i + 1:]).lstrip("\n")
+                break
+        else:
+            break
+    if not text.strip():
+        print("REFUSE 回报是空的：--file 给的文件只有 front matter，没有回复正文，不落盘", file=sys.stderr)
+        return 1
     first, _, _ = text.partition("\n")
     count = re.search(r"FINDINGS:\s*(\d+)", first)
     # What the brief asked for and the reply did not carry. Said, not

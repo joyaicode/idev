@@ -289,6 +289,54 @@ class LensAssess(unittest.TestCase):
                 self.mod.sys.stdin = real_stdin
         self.assertIn("ROUND COMPLETE", buf.getvalue())
 
+
+    def test_land_twice_keeps_one_front_matter(self):
+        # 2026-12-11: re-landing a file land itself wrote stacked a second
+        # front matter on top of the first one and lost the findings count.
+        import contextlib, io
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        reply = "LENS: architect  FINDINGS: 2\n\nKNOWLEDGE: 4 轮\nUNPROVEN: 无\nREAD: a.md\n"
+        for _ in range(2):
+            buf = io.StringIO()
+            real_stdin, self.mod.sys.stdin = self.mod.sys.stdin, io.StringIO(reply)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo),
+                                   "--stage", "arch", "--lens", "architect"])
+            finally:
+                self.mod.sys.stdin = real_stdin
+        landed = self.mod.doc_home.homes(self.repo, "lr")["work"] / "review" / "lens" / "arch" / "architect.md"
+        body = landed.read_text(encoding="utf-8")
+        self.assertEqual(body.count("---"), 2, body)
+        self.assertIn("findings: 2", body)
+        self.assertIn("KNOWLEDGE: 4 轮", body)
+
+    def test_land_of_an_already_recorded_file_keeps_its_own_front_matter(self):
+        # The file handed to --file is the reply itself when it was landed
+        # before: its front matter is read back, not stacked.
+        import contextlib, io
+        (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
+        buf = io.StringIO()
+        real_stdin, self.mod.sys.stdin = self.mod.sys.stdin, io.StringIO(
+            "LENS: architect  FINDINGS: 3\nKNOWLEDGE: 无\nUNPROVEN: 无\nREAD: -\n")
+        try:
+            with contextlib.redirect_stdout(buf):
+                self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo),
+                               "--stage", "arch", "--lens", "architect"])
+        finally:
+            self.mod.sys.stdin = real_stdin
+        landed = self.mod.doc_home.homes(self.repo, "lr")["work"] / "review" / "lens" / "arch" / "architect.md"
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                self.mod.main(["land", "--feature", "lr", "--repo", str(self.repo),
+                               "--stage", "arch", "--lens", "architect", "--file", str(landed)])
+        except Exception:
+            pass
+        body = landed.read_text(encoding="utf-8")
+        self.assertEqual(body.count("---"), 2, body)
+        self.assertIn("findings: 3", body)
+
     def test_land_names_what_the_reply_left_out(self):
         import contextlib, io
         (self.home / "arch.yaml").write_text('approach: "a"\ninclude:\n  - "src/x.py"\n', encoding="utf-8")
