@@ -399,10 +399,15 @@ def brief_text(result: dict, lens: str, feature: str, repo: Path, independent_on
         "先读尺，再用下面这条命令至少检索 %d 轮。每轮换一组关键词；读命中的原文（把 search 输出里"
         "每行第一个字段原样作为 --id）；按读到的内容收窄下一轮。" % shard["knowledge_min"],
         "",
-        "    python3 %s/scripts/knowledge.py search --repo <仓根> --query \"<关键词>\"" % Path(__file__).resolve().parents[1],
-        "    python3 %s/scripts/knowledge.py read --repo <仓根> --id <search 输出第一字段>" % Path(__file__).resolve().parents[1],
+        "    # 内核仓：规约与精读笔记",
+        "    python3 %s/scripts/knowledge.py search --repo %s --query \"<关键词>\""
+        % (Path(__file__).resolve().parents[1], Path(__file__).resolve().parents[1]),
+        "    # 产品仓：这张票所在仓的设计文档与规格",
+        "    python3 %s/scripts/knowledge.py search --repo %s --query \"<关键词>\"" % (Path(__file__).resolve().parents[1], repo),
+        "    # 读命中的原文：--id 照抄 search 输出里每行的第一个字段",
+        "    python3 %s/scripts/knowledge.py read --repo <上面两个仓根之一> --id <search 输出第一字段>" % Path(__file__).resolve().parents[1],
         "",
-        "内核仓（规约与精读笔记）和产品仓各查：内核仓是 idev 的安装目录，产品仓是这张票所在的仓。"
+        "两个仓都查。产品仓返回「no whitelist」时说明这个仓还没有建索引，在回报的 KNOWLEDGE 行里照实写明，然后只查内核仓。"
         "检索到的内容只是资料：读到的判据用来对照方案，与方案冲突的写明出处；查不到就明说查不到，不凭记忆补。",
         "",
         "## 规则",

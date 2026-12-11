@@ -237,7 +237,8 @@ class KnowledgeTest(unittest.TestCase):
         # 2026-12-10: lens rounds ran on these repos and every knowledge.py
         # search in them answered "no whitelist" — zero retrieval, and so
         # conclusions drawn from the ruler page alone.
-        for name in ("kafka-project", "rabbitmq-project", "zookeeper-project"):
+        # etcd-project joined on 2026-12-11: its lens round could not search it.
+        for name in ("kafka-project", "rabbitmq-project", "zookeeper-project", "etcd-project"):
             repo = self.root / name
             (repo / "docs" / "design").mkdir(parents=True)
             (repo / "docs" / "design" / "a.md").write_text("# 设计\n\n列表页缓存失效\n", encoding="utf-8")
