@@ -2177,6 +2177,11 @@ progress "lock: the kind table has one source and the copies are current"
 # trusting whoever added the kind to have run the generator.
 python3 "${KERNEL}/scripts/gen-kinds.py" --check >/dev/null 2>&1 \
   || fail "kind generated files are stale; run python3 scripts/gen-kinds.py"
+# Same rule for the Codex adapter: agents/*.md is the source, the toml under
+# scripts/generated/codex-agents/ is generated from it. agents-check.py also
+# re-runs this, but the kernel lock is where staleness is refused outright.
+python3 "${KERNEL}/scripts/gen-codex-agents.py" --check >/dev/null 2>&1 \
+  || fail "codex agent tomls are stale; run python3 scripts/gen-codex-agents.py"
 # The tables the rest of the kernel imports must come from the registry, not
 # from a hand-written dict that happens to agree with it today.
 for name in KINDS FORBIDDEN LEGACY_KINDS; do

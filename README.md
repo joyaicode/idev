@@ -128,12 +128,15 @@ joycode）由同一真源 symlink 协同。单独装某一层仍用对应脚本�
 ## 装 agent
 
 ```bash
-bash scripts/link-agents.sh          # 装到 ~/.claude/agents 与 ~/.cursor/agents
-bash scripts/link-agents.sh --check  # 核对两处是否齐全      # agents/*.md -> ~/.claude/agents/（Cursor 兼容读同一处）
+bash scripts/link-agents.sh            # 装到 ~/.claude/agents 与 ~/.cursor/agents
+bash scripts/link-agents.sh --check    # 核对两处是否齐全      # agents/*.md -> ~/.claude/agents/（Cursor 兼容读同一处）
+bash scripts/link-codex-agents.sh      # 生成并装到 ~/.codex/agents（Codex 认 TOML，从 agents/*.md 生成，真源不变）
 ```
 
 `/idev` 的 skill 别名由 `bash scripts/link-idev-aliases.sh` 安装——Claude Code
-只从 `~/.claude/skills` 读用户级 skill，该别名必需（2026-10-19 实测验证）。
+只从 `~/.claude/skills` 读用户级 skill，该别名必需（2026-10-19 实测验证）；
+Codex 读 `~/.agents/skills/`，同一批别名里的那一份即覆盖。三宿主字段对照与
+Codex 已知限制见 [references/agents.md](references/agents.md)「Codex 宿主」。
 待办与验证状态见 [references/agents-todo.md](references/agents-todo.md)。
 
 ## 本机自检

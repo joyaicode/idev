@@ -239,6 +239,37 @@ def emitted_checks() -> set[str]:
     return set(re.findall(r"""(?:checks|out)\[["\']([a-z0-9-]+)["\']\]""", src))
 
 
+def check_codex_agents(errors: list[str]) -> None:
+    """scripts/generated/codex-agents/*.toml: parseable, required fields,
+    one per agents/*.md. Drift against the markdown source is gen-codex-agents.py
+    --check's verdict — this only re-runs it and adds a parse pass, so a stale
+    or hand-broken toml cannot ship to ~/.codex/agents silently."""
+    import subprocess
+    import tomllib
+
+    gen = REPO / "scripts" / "gen-codex-agents.py"
+    probe = subprocess.run(
+        [sys.executable, str(gen), "--check"],
+        capture_output=True, text=True,
+    )
+    if probe.returncode != 0:
+        errors.append(f"codex agents: {gen.name} --check failed (stale or missing toml)")
+
+    out_dir = REPO / "scripts" / "generated" / "codex-agents"
+    if not out_dir.is_dir():
+        errors.append("codex agents: no scripts/generated/codex-agents/; run gen-codex-agents.py")
+        return
+    for toml in sorted(out_dir.glob("*.toml")):
+        try:
+            data = tomllib.loads(toml.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            errors.append(f"{toml.name}: invalid TOML ({exc})")
+            continue
+        for field in ("name", "description", "developer_instructions"):
+            if not str(data.get(field, "")).strip():
+                errors.append(f"{toml.name}: empty {field}; Codex requires it")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
@@ -286,6 +317,11 @@ def main() -> int:
         errors.append(f"no agents directory at {agent_dir}")
     else:
         check_files(agent_dir, strict_roster, errors, warns)
+
+    # 8: the Codex adapter. The generated toml must parse and carry the
+    # three fields Codex requires; drift against agents/*.md is the
+    # generator's own --check (one drift definition, not a second copy).
+    check_codex_agents(errors)
 
     for warn in warns:
         print("WARN " + warn, file=sys.stderr)

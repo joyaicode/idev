@@ -48,6 +48,7 @@ step() {
 if [ "${MODE}" = "unlink" ]; then
   step "client hooks" bash "${ROOT}/scripts/install-idev-hooks.sh" --uninstall
   step "agents" bash "${ROOT}/scripts/link-agents.sh" --unlink
+  step "codex agents" bash "${ROOT}/scripts/link-codex-agents.sh" --unlink
   # codegraph git hooks own no --uninstall: the marker block
   # (# >>> idev codegraph sync >>>) can be stripped by hand if needed.
   echo "# codegraph git hooks: keep (strip the 'idev codegraph sync' block by hand)"
@@ -58,6 +59,7 @@ fi
 
 if [ "${MODE}" = "verify" ]; then
   step "agents" bash "${ROOT}/scripts/link-agents.sh" --check
+  step "codex agents" bash "${ROOT}/scripts/link-codex-agents.sh" --check
   # 子 agent 挂载可见性：五执行者须在两个宿主位置都解析回本 checkout
   # 的真源文件。link-agents.sh --check 已核 symlink 指向；这里再核
   # 「宿主重启会话后才生效」这个装机常识，打印给装机人看。
@@ -151,6 +153,9 @@ step "idev skill aliases (~/.claude, ~/.agents, ~/.joycode)" \
 
 step "agents -> ~/.claude/agents + ~/.cursor/agents" \
   bash "${ROOT}/scripts/link-agents.sh"
+
+step "codex agents -> ~/.codex/agents (generated toml)" \
+  bash "${ROOT}/scripts/link-codex-agents.sh"
 
 step "companion skills (grilling, setup-agents-docs)" \
   bash "${ROOT}/scripts/link-companion-skills.sh"
