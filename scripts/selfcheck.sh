@@ -2236,6 +2236,8 @@ run_test test_ui_surface_scan.py \
   || fail "the inventory stopped naming a dialog by its title, an input by its form item, or a permission by its condition (python3 scripts/test_ui_surface_scan.py)"
 python3 "${KERNEL}/scripts/test_context_stage.py" >/dev/null 2>&1 \
   || fail "a code preview included a function body, or a failed source erased the other (python3 scripts/test_context_stage.py)"
+python3 "${KERNEL}/scripts/test_context_budget.py" >/dev/null 2>&1 \
+  || fail "a compression checkpoint invented a fact, or audit stopped naming dropped/stale stores (python3 scripts/test_context_budget.py)"
 python3 "${KERNEL}/scripts/test_sediment.py" >/dev/null 2>&1 \
   || fail "one success was kept, or a registered script was executed (python3 scripts/test_sediment.py)"
 run_test lib/test_product_sink.py \

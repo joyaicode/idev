@@ -1,5 +1,10 @@
 # agent 层(委派契约)
 
+上下文过了 `CONTEXT_FULL`（`trace.py` 每轮会打）或新会话接手时，先跑
+`python3 scripts/context-budget.py assemble --feature <票>` 把压缩检查点写到
+`workflow/checkpoint.yaml`。它从既有 YAML / `review.md` 复制事实，不生成摘要；
+`audit` 只报哪一项丢了或过期。机制与边界见 [codex-kernel-lessons.md](codex-kernel-lessons.md)。
+
 把 workflow 的每个 step 派给一个专职 agent 执行。**不是**新阶段机,**不是**第二套路由。
 扩展 = 本页登记表加行 + `scripts/lib/kind_agents.py` 加行(两者不一致则 `agents-check.py` 失败)。
 
@@ -235,7 +240,7 @@
 
 `find_run()` 仍拒绝第二份活跃 run。人闸一次只开一步。写路径相交、空路径或 `**` 拒绝第二张写租约；不相交的 include 路径可以各持一张。配方里同一个 `group`、并且 `writes` 两两不相交的 verify 步骤，从第一个未完成成员到组尾同时开放：`next` 打出 `PARALLEL`，`record` 和 `delegate` 接受组内任一未完成步骤。`drive` 会为这一波每个执行者打出委派包，不要再 `delegate --open`。这是先订死写集再并行，对应 `conventions/canon.md` 对「先订接口再并行」的要求。`references/hitl-risk-tiers.md` 说的不内置并行 PR 阶段机仍然成立：组不是一条并行的合并流水线。
 
-自测、用例设计、用例执行、根因，以及写集还没钉死成一份 `review.md` 的审查，可以在**同一步**里按需拆开。审查步的 `next` **默认打 `FANOUT_ASSESS`**：写集是 `review.md`（可含 `review/shards/` 目录条目）或未钉死的 `review.report` 都会进 assess，先评估再决定派法；钉了其它路径的写集仍是围栏，不进。导体先跑 `scripts/fanout.py assess`。少于两片、写集相交、或同一个 Maven 模块没有 `runner.parallel: true`，输出 `SERIAL`，仍然只派一个 agent。用例起草在 `arch.yaml` 里还没有两条 `case_intent` 时，改看 `review.md` 里的 `I*`（待签收与已签收都算）：这些项就是分片，不必等这一步自己把 intent 写出来，也不等人签收。审查分片有两种形态：**多模块**按改动的顶层模块分片深读（每片五轴全过）；**单模块**（含 root）按五轴分片——`lens-correctness` / `lens-readability` / `lens-architecture` / `lens-security` / `lens-performance` 各一片独立深读，正确性片承担机械扫描记账（共享 PREP 日志的 `file:line` 都写成 FINDING）与 lean-review 的 code 镜头清单。`coding-scan.sh` 是 `PREP`，导体先跑完。输出 `FANOUT` 时，同一条消息把每个 `SHARD` 派出去（Cursor 用 Task，Claude Code 用 Agent 工具），并且对每一片执行 `workflow.py step <step> --shard <id>`。**代码路径**：`ideva fan --feature <f>` 走同一条链（assess → PREP → step --shard → 并行 delegate → land --shard → merge），租约与留痕全部走既有命令，`record` 仍归导体。那张租约只覆盖该片的 `WRITES`，不覆盖整棵票目录。`drive` 在没有 `PREP`，或 `PREP` 是内核脚本并且已经跑完时，已经打出每片委派包并领好租约。扫描日志在 `扫描:`。编译这类 `PREP` 仍由导体先跑。一片回来后 `land <step> --shard <id>`。最后一片记下且没有打回时，这次 `land` 已经跑过 merge。打开证据后再 `record` 这一次。不要对一个 `FANOUT` 步骤再打一张整票租约。每个委派包多三行：`分片`、`只写`、`范围`。分片只写 `WRITES` 里的路径。`verify/plan.yaml`、`arch.yaml`、`review.md` 和 `hypotheses.yaml` 只由导体的 `fanout.py merge` 改。assess 打出 `MERGE` 且没有 `SHARD` 时，草稿已经齐了，跑 merge，不要再派一个执行者去写这些总账。合并之后这一步只 `record` 一次。每一片的留痕用 `shard:`，文件落在 `delegations/<run_id>/<step>-<shard>-<attempt>.yaml`。另一片的结论不是证据。分片是互补工作，先完成的一片不取消其余。默认一轮 4 片，最多 8 片（单模块五轴波恒为 5 片），其余是 `QUEUED`，合并后再 assess。这仍然是一份 run。`deliver.code_pass` 和 `review.fix` 只在 `arch.yaml` 里 `include: true` 的路径分属至少两个顶层模块、且写集不相交时拆开；每片的写租约只覆盖该片路径，`merge` 不改产品源码，只核对 `arch.yaml` 指纹后由导体 `record` 一次。路径相交、空路径或 `**` 仍是 `SERIAL`，也拒绝第二张写租约。再派的条件见「再派一个执行者」。同一波分片被取消或失败时，已跑完的片的留痕和耗时仍进 delegation timeline——轮末的消耗总账按「曾发生」计，不按「被采用」计。
+自测、用例设计、用例执行、根因，以及写集还没钉死成一份 `review.md` 的审查，可以在**同一步**里按需拆开。审查步的 `next` **默认打 `FANOUT_ASSESS`**：写集是 `review.md`（可含 `review/shards/` 目录条目）或未钉死的 `review.report` 都会进 assess，先评估再决定派法；钉了其它路径的写集仍是围栏，不进。导体先跑 `scripts/fanout.py assess`。少于两片、写集相交、或同一个 Maven 模块没有 `runner.parallel: true`，输出 `SERIAL`，仍然只派一个 agent。用例起草在 `arch.yaml` 里还没有两条 `case_intent` 时，改看 `review.md` 里的 `I*`（待签收与已签收都算）：这些项就是分片，不必等这一步自己把 intent 写出来，也不等人签收。审查分片有两种形态：**多模块**按改动的顶层模块分片深读（每片五轴全过）；**单模块**（含 root）按五轴分片——`lens-correctness` / `lens-readability` / `lens-architecture` / `lens-security` / `lens-performance` 各一片独立深读，正确性片承担机械扫描记账（共享 PREP 日志的 `file:line` 都写成 FINDING）与 lean-review 的 code 镜头清单。`coding-scan.sh` 是 `PREP`，导体先跑完。输出 `FANOUT` 时，同一条消息把每个 `SHARD` 派出去（Cursor 用 Task，Claude Code 用 Agent 工具，Codex 用 spawn_agent），并且对每一片执行 `workflow.py step <step> --shard <id>`。**代码路径**：`ideva fan --feature <f>` 走同一条链（assess → PREP → step --shard → 并行 delegate → land --shard → merge），租约与留痕全部走既有命令，`record` 仍归导体。那张租约只覆盖该片的 `WRITES`，不覆盖整棵票目录。`drive` 在没有 `PREP`，或 `PREP` 是内核脚本并且已经跑完时，已经打出每片委派包并领好租约。扫描日志在 `扫描:`。编译这类 `PREP` 仍由导体先跑。一片回来后 `land <step> --shard <id>`。最后一片记下且没有打回时，这次 `land` 已经跑过 merge。打开证据后再 `record` 这一次。不要对一个 `FANOUT` 步骤再打一张整票租约。每个委派包多三行：`分片`、`只写`、`范围`。分片只写 `WRITES` 里的路径。`verify/plan.yaml`、`arch.yaml`、`review.md` 和 `hypotheses.yaml` 只由导体的 `fanout.py merge` 改。assess 打出 `MERGE` 且没有 `SHARD` 时，草稿已经齐了，跑 merge，不要再派一个执行者去写这些总账。合并之后这一步只 `record` 一次。每一片的留痕用 `shard:`，文件落在 `delegations/<run_id>/<step>-<shard>-<attempt>.yaml`。另一片的结论不是证据。分片是互补工作，先完成的一片不取消其余。默认一轮 4 片，最多 8 片（单模块五轴波恒为 5 片），其余是 `QUEUED`，合并后再 assess。这仍然是一份 run。`deliver.code_pass` 和 `review.fix` 只在 `arch.yaml` 里 `include: true` 的路径分属至少两个顶层模块、且写集不相交时拆开；每片的写租约只覆盖该片路径，`merge` 不改产品源码，只核对 `arch.yaml` 指纹后由导体 `record` 一次。路径相交、空路径或 `**` 仍是 `SERIAL`，也拒绝第二张写租约。再派的条件见「再派一个执行者」。同一波分片被取消或失败时，已跑完的片的留痕和耗时仍进 delegation timeline——轮末的消耗总账按「曾发生」计，不按「被采用」计。
 
 `conventions/evidence.md:4` 已经为此留了口子:「复杂问题可并行多个 Agent,但不能用『另一个 Agent 猜过了』代替证据。」—— 所以每个 agent 的回报都必须带证据路径,**agent 说过不算证据**。
 
@@ -317,7 +322,7 @@
 
 1. `python3 scripts/workflow.py next --feature <f>` → 读 `NEXT` / `OPEN` / `DELEGATE` 三行
 2. `DELEGATE none` → 导体自己做这一步;`DELEGATE <agent>` → 组委派包(见下)
-3. **记下 `started_at`**,然后委派:Claude Code 用 Agent 工具,Cursor 用 `/<agent-name>`。
+3. **记下 `started_at`**,然后委派:Claude Code 用 Agent 工具,Cursor 用 `/<agent-name>`,Codex 用 spawn_agent(交互 TUI;spawn 工具未暴露时见「Codex 宿主」一节的退化路径)。
    没有 `FANOUT` 时一步只派一个 agent。`fanout.py assess` 打出 `FANOUT` 时,同一条消息派这一波的每个分片,不要等前一个回来再派下一个。`PREP` 由导体先跑完,再派分片。`drive` 已经打出 assess 或 `BRIEF` 时按打出的结果派,不要再跑一遍。一片的回报用 `land <step> --shard <id>`。
    代码路径等价物:`ideva fan --feature <f>`(见 `cmd/ideva/fan.go`)——同一条链在代码里走(assess → PREP → `step --shard` 领租约 → `parallel.Batch` 并行 delegate → `land --shard` → merge),租约与留痕全部经既有命令,`record` 仍归导体;失败片不自动重试,留给导体处置。
 4. 收回报，**记下 `finished_at`**。打开 `EVIDENCE` 指向的文件，再核对 `STATUS`。没有证据路径的 PASS 不作数。
@@ -444,6 +449,26 @@ artifact: <线上跑的那份产物路径;kind=ops.classify 必填>
 换来的是少两次委派、少两次组委派包出错的机会 —— 这是有意的权衡,不是疏漏。
 
 Cursor 侧这些收紧不生效(它忽略 `tools`,subagent 继承父级全部工具),所以**每个 agent 的硬规则里都重述了一遍**边界。这是 prompt 级约束,不是工具级 —— 实际把关仍在导体验收回报那一步。
+
+## Codex 宿主
+
+Codex CLI 的自定义 subagent 是 **TOML**(`~/.codex/agents/*.toml`,必填 `name` / `description` / `developer_instructions`),不能 symlink md,所以五个执行者对 Codex 走**生成链**,真源仍是 `agents/*.md` 一份:
+
+```
+agents/*.md --gen-codex-agents.py--> scripts/generated/codex-agents/*.toml --link-codex-agents.sh--> ~/.codex/agents/*.toml
+```
+
+| 字段 | Codex 认法 | 说明 |
+|---|---|---|
+| `name` / `description` | 认 | 从 frontmatter 原样映射 |
+| `developer_instructions` | 认 | md 正文整体转 TOML 多行字符串 |
+| `tools` | 无对应概念 | 边界靠正文硬规则重述(Cursor 同款退化路径) |
+| `model` / `readonly` / `is_background` | 忽略 | custom agent 继承父会话的 permissions/sandbox,不能覆盖 |
+
+- 安装/核对/撤销:`scripts/link-codex-agents.sh`(默认装 / `--check` / `--unlink`),已挂进 `install-idev.sh` 三个模式。生成物漂移由 `gen-codex-agents.py --check` 唯一定义,`agents-check.py` 复跑它并加 TOML 解析校验。
+- `/idev` 导体 skill 对 Codex 经 `~/.agents/skills/idev` 别名可见(由 `link-idev-aliases.sh` 装,Codex 读用户级 skill 的目录正是 `~/.agents/skills/`),无需第二份。
+- **已知限制**(2026-12 冒烟,codex 0.177.4 + 本地 jcp 网关):spawn 工具是否暴露给模型取决于模型/网关 —— `codex exec` 下本地网关未暴露。委派回路的宿主机制一行照旧描述「怎么派」,Codex 交互 TUI 有 spawn_agent 时用它派;没有时,把 BRIEF 委派包原文直接发给按 `developer_instructions` 干活的子会话,回报格式不变,`land` 照收。
+- 装机后 **codex 重启会话**新定义才生效;执行者跑 `$IDEV` 脚本要的 `IDEV_ROOT` 委派包本来就带,不依赖宿主。
 
 ## trace
 

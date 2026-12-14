@@ -154,6 +154,27 @@ fast-anything disable <id>                   # 可逆回退
 
 ---
 
+## 六、REA —— 只做本地取证，不接自动流水线
+
+[REA](https://github.com/morluto/rea)（`rea-agents`）是逆向/运行时取证工具：原生二进制、
+JS/Electron、.NET、Android、固件与录制的网络活动，经本地 MCP 暴露给 agent。
+本机安装方式与 Codex 注册由 `rea setup` 完成，命令入口 `~/.local/bin/rea`。
+
+接到哪一步：
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| `rea` MCP（本地 stdio） | **接**，仅 ops/排障 | 取证在本地，不是外部服务；产物是证据页与命令输出 |
+| `inspect-artifact` 等 CLI | **接**，证据进 `EVIDENCE` | 与 `artifact-match.py` 同一条线：先确认跑的是哪一份 |
+| 反编译/行为结论 | **接，但仍是待证命题** | 工具给的路径与代码是事实，结论要回填可复现命令或 case |
+| 自动常驻 / 自动跑分析 | **不** | 排障票点名才用；缺引擎（Ghidra/IDA/jadx）是 `UNPROVEN`，不是 FAIL |
+| 把 REA 当第二套路由或门禁 | **不** | 它只回答「这段行为怎么实现」，不决定阶段与签字 |
+
+边界：REA 的深度分析引擎需要本机自备（Ghidra 12.x / IDA MCP / jadx JAR / Kuna），
+未配置时相关能力报 `UNPROVEN`；安装与注册只在人明确要求时做一次，之后由 MCP 连接。
+
+---
+
 ## 共同的判据
 
 接一个外部工具之前问三件事:

@@ -35,7 +35,9 @@
 | `references/feedback-loop.md` | 双向反馈环：下游质疑上游 · 订正后全线对准 · 交付后跟进 |
 | `scripts/lessons.py` | 经验台账：六问必答 · 决策步可附 prefix · 候选→人确认+复现→权威 · 召回只给建议 |
 | `scripts/sediment.py` | 程序候选：两条不同结果+人确认才留下。事实仍走经验账。不执行脚本 |
+| `scripts/context-budget.py` | 压缩前检查点：从既有 YAML/review 装配事实，审计哪一项丢了或过期（不是摘要，不是门禁） |
 | `scripts/context-stage.py` | 两阶段读：薄目录再加载一个区间。两路来源 codegraph 与 lessons |
+| `references/codex-kernel-lessons.md` | Codex 内核四件事的提炼与边界（指令层级 · 压缩检查点 · 输出截断 · 子 Agent 收窄） |
 | `references/rootcause-guards.md` | 根因九条强约束：来源/时间窗/穿透/双证据/快照/排除举证/插桩登记/收尾清零/证据充分性 |
 | `scripts/artifact-match.py` | 运维:产物与源码是否同源（MATCH/AHEAD/UNKNOWN） |
 | `scripts/suspect-changes.py` | 运维:变更窗归因——时间窗 × 变更记录（× 产物差异交集）→ 嫌疑清单，只提名不立案 |

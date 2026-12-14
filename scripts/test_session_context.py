@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -167,6 +168,104 @@ class StagePriorArt(unittest.TestCase):
             )
         self.assertEqual(code, 0)
         self.assertNotIn("PRIOR ", out.getvalue())
+
+
+class CheckpointSurfaced(unittest.TestCase):
+    """A fresh session must see a checkpoint, and a stale one must be named."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.ticket = self.root / ".idev" / "task" / "demo"
+        (self.ticket / "workflow").mkdir(parents=True)
+        self.kernel = self.root / "kernel"
+        self.kernel.mkdir(parents=True)
+
+    def run_main(self) -> str:
+        module = load_session_context()
+        module.kernel_root = lambda: self.kernel
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = module.main(
+                [
+                    "--repo", str(self.root),
+                    "--feature", "demo",
+                    "--scenario", "S2",
+                    "--stage", "code",
+                ]
+            )
+        self.assertEqual(code, 0)
+        return out.getvalue()
+
+    def test_no_checkpoint_stays_quiet(self) -> None:
+        self.assertNotIn("CHECKPOINT", self.run_main())
+
+    def test_current_checkpoint_is_named(self) -> None:
+        (self.ticket / "deliver.yaml").write_text("stage: code\n", encoding="utf-8")
+        subprocess.run(
+            [sys.executable, str(HERE / "context-budget.py"), "assemble",
+             "--feature", "demo", "--repo", str(self.root)],
+            check=True, capture_output=True, text=True,
+        )
+        text = self.run_main()
+        self.assertIn("CHECKPOINT %s" % (self.ticket / "workflow" / "checkpoint.yaml"), text)
+        self.assertNotIn("CHECKPOINT_STALE", text)
+
+    def test_stale_checkpoint_is_named_as_stale(self) -> None:
+        (self.ticket / "baseline.yaml").write_text("revision: 1\ngoal: g\n", encoding="utf-8")
+        subprocess.run(
+            [sys.executable, str(HERE / "context-budget.py"), "assemble",
+             "--feature", "demo", "--repo", str(self.root)],
+            check=True, capture_output=True, text=True,
+        )
+        (self.ticket / "baseline.yaml").write_text("revision: 2\ngoal: g\n", encoding="utf-8")
+        text = self.run_main()
+        self.assertIn("CHECKPOINT_STALE", text)
+        self.assertIn("baseline_revision stale", text)
+
+
+class Environment(unittest.TestCase):
+    """ENV names branch and dirty count; a non-git dir stays quiet."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.kernel = self.root / "kernel"
+        self.kernel.mkdir()
+
+    def run_main(self) -> str:
+        module = load_session_context()
+        module.kernel_root = lambda: self.kernel
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = module.main(["--repo", str(self.root), "--feature", "demo", "--scenario", "S2"])
+        self.assertEqual(code, 0)
+        return out.getvalue()
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+    def test_non_git_directory_stays_quiet(self) -> None:
+        self.assertNotIn("ENV ", self.run_main())
+
+    def test_branch_and_dirty_count_are_named(self) -> None:
+        self.git("init", "-q", ".")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        (self.root / "a.txt").write_text("a\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-qm", "init")
+        self.assertIn("dirty=0", self.run_main())
+        (self.root / "a.txt").write_text("b\n", encoding="utf-8")
+        text = self.run_main()
+        self.assertIn("dirty=1", text)
+        branch = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=self.root,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertIn("branch=%s" % branch, text)
 
 
 if __name__ == "__main__":

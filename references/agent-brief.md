@@ -27,6 +27,10 @@ authority: normative（冲突裁决与最小执行回路以本页为准；细节
 1. **认票**：见 [invoke.md](invoke.md)「认票」五步。本页不复述步骤，不要用更短的清单顶替。
 2. **认场景**：按 `SKILL.md` 决策树选 S1–S8 之一（**路由以 `SKILL.md` 决策树为准**，其它页的路由表只是摘要）。
 3. **只开一个执行模块**（deliver / verify / ops 不同时加载）。
+3a. **接手前先看检查点**：`workflow/checkpoint.yaml` 存在就先读它；`session-context`
+   打 `CHECKPOINT_STALE` 时按源重跑 `scripts/context-budget.py assemble`。它只复制既有
+   账本，不生成摘要。
+
 4. **动手前**：写架构方案或改代码先读 [conventions/coding.md](../conventions/coding.md) 文首底线与 §0；涉及“加层/拆分/缓存/队列/重试/重写”先走 [conventions/canon.md](../conventions/canon.md) §1。读代码结构、做根因、写文档小结之前，先 `bash scripts/codegraph-sync.sh --repo <仓根> <reason>`。`reason` 只认 [boost.md](boost.md)「索引何时更新」。
 5. **落笔之前两道一起过**：`check-feature.sh`（结构）+ `stage-gate.py --feature <f> --all`
    （七视角拒过清单里可机检的那一半）。两道都过、没有未决分叉，就写下这一关。

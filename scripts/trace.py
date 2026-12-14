@@ -1276,7 +1276,10 @@ def _previous_stage(feature: str, current: str) -> str:
     if not feature or feature == "-":
         return ""
     try:
-        folder = sink_dir("traces")
+        # The writer honours IDEV_TRACE_DIR via default_dir(); reading the
+        # sink instead made the two sides disagree under that override, so
+        # a stage flip could never be seen.
+        folder = default_dir()
         candidates = sorted(folder.glob("*.yaml"))
         # The trace for THIS append is already on disk (the file is written
         # before the closing prints); the "previous" is the one before it.
@@ -1315,12 +1318,45 @@ def handoff_line(text: str, rounds: int, ctx: int) -> str:
 CONTEXT_FULL = 200_000
 
 
+def checkpoint_line(feature: str, repo: Path | None) -> str:
+    """Assemble the compression checkpoint and name it. "" on any failure.
+
+    Called only when the context passes CONTEXT_FULL. This is assembly from
+    stores that already exist, so it runs without asking; a failure stays a
+    warning because append must not become a gate (merge_facts rule).
+    """
+    name = (feature or "").strip()
+    if not name or name == "-" or repo is None:
+        return ""
+    script = Path(__file__).resolve().parent / "context-budget.py"
+    if not script.is_file():
+        return ""
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script), "assemble", "--feature", name, "--repo", str(repo)],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    dest = (proc.stdout or "").strip().splitlines()
+    if not dest:
+        return ""
+    return (
+        "CHECKPOINT %s — 新窗口先读这份；只装配既有账本，不生成摘要。"
+        % dest[-1].removeprefix("wrote ")
+    )
+
+
 def context_line(ctx: int, rounds: int) -> str:
     """The context reminder: not a stop, and not a second HANDOFF."""
     return (
         "CONTEXT_FULL ctx=%d rounds=%d"
-        " — 上下文超过 %dk。一次性的分析、大批量读取放进子 agent，只带回结论；"
-        "长输出分段写；这不是停点。" % (ctx, rounds, CONTEXT_FULL // 1000)
+        " — 上下文超过 %dk。先跑 scripts/context-budget.py assemble 把基线、阶段、"
+        "open 步与未决 finding 落到 workflow/checkpoint.yaml；一次性的分析、大批量读取"
+        "放进子 agent，只带回结论；长输出分段写；这不是停点。"
+        % (ctx, rounds, CONTEXT_FULL // 1000)
     )
 
 
@@ -1627,6 +1663,11 @@ def cmd_append(path: str) -> int:
     if prev_stage and prev_stage != stage_of(text):
         print("STAGE_HANDOFF %s→%s 上一阶段已收口；新阶段在新会话里继续（record --new-session 消化）"
               % (prev_stage, stage_of(text)))
+        # A stage flip is a fresh-window boundary even under the token
+        # threshold, so the same assembly runs here as at CONTEXT_FULL.
+        packed = checkpoint_line(field(text, "feature"), product_repo())
+        if packed:
+            print(packed)
     # Instrument observation (proposal 20261126): a round that delegated
     # ops.instrument should be visible in the trace the same way a stage
     # hop is — the bounded channel is only bounded while somebody can see
@@ -1650,6 +1691,9 @@ def cmd_append(path: str) -> int:
             print("WARN  resume pack not written (no ticket/run for this feature)")
     if ctx >= CONTEXT_FULL:
         print(context_line(ctx, rounds))
+        packed = checkpoint_line(field(text, "feature"), product_repo())
+        if packed:
+            print(packed)
     if rounds >= BUDGET_FROM_ROUND:
         budget = budget_line()
         if budget:

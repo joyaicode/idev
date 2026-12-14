@@ -149,6 +149,70 @@ def recipe_doc(recipe: Path) -> tuple[Path | None, str]:
     return page, ""
 
 
+def env_lines(repo: Path) -> list[str]:
+    """The environment facts a fresh window cannot cheaply rediscover.
+
+    Codex injects an <environment_context> block (cwd, branch, sandbox) so
+    the model does not assume a clean checkout. idev's equivalent is one
+    ENV line plus a dirty marker: agents that write to a dirty tree without
+    knowing it is dirty are the ones that revert someone else's work.
+    Best effort: a repo that is not a git checkout stays quiet.
+    """
+    if not (repo / ".git").exists() and not (repo / ".git").is_file():
+        return []
+    def git(*args: str) -> str:
+        try:
+            done = subprocess.run(
+                ["git", *args], cwd=repo, capture_output=True, text=True,
+                timeout=10, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return (done.stdout or "").strip() if done.returncode == 0 else ""
+
+    branch = git("branch", "--show-current") or git("rev-parse", "--short", "HEAD")
+    if not branch:
+        return []
+    porcelain = git("status", "--porcelain")
+    changed = len([line for line in porcelain.splitlines() if line.strip()]) if porcelain else 0
+    lines = ["ENV repo=%s branch=%s dirty=%d" % (repo, branch, changed)]
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        lines.append("ENV_SHALLOW history is shallow; blame/log may stop early")
+    return lines
+
+
+def checkpoint_lines(found_homes: dict | None) -> list[str]:
+    """The compression checkpoint, if one exists: its path, or why it is stale.
+
+    A fresh session is exactly when a checkpoint matters, so a silent old
+    checkpoint would be the worst case. Best effort: no checkpoint, no
+    import, or an unreadable file stays quiet (a check that cannot see a
+    thing must not become a check that fails).
+    """
+    if not found_homes:
+        return []
+    path = Path(found_homes["task"]) / "workflow" / "checkpoint.yaml"
+    if not path.is_file():
+        return []
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "idev_context_budget", Path(__file__).resolve().parent / "context-budget.py"
+        )
+        if spec is None or spec.loader is None:
+            return ["CHECKPOINT %s" % path]
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        problems = mod.audit(found_homes)
+    except Exception:
+        return ["CHECKPOINT %s" % path]
+    if problems:
+        return [
+            "CHECKPOINT %s" % path,
+            "CHECKPOINT_STALE %s — 先按源重跑 context-budget.py assemble" % problems[0],
+        ]
+    return ["CHECKPOINT %s" % path]
+
+
 def list_open(repo: Path) -> int:
     names: set[str] = set()
     for base in (repo / "docs" / "task", repo / ".idev" / "task"):
@@ -330,7 +394,11 @@ def main(argv: list[str] | None = None) -> int:
     print("PLAN %s" % (found_homes["plan"] if found_homes else "NONE"))
     print("SPEC %s" % (found_homes["spec"] if found_homes else "NONE"))
     print("PATROL %s" % (found_homes["patrol"] if found_homes else "NONE"))
+    for line in env_lines(repo):
+        print(line)
     print("STAGE %s" % (stage or "NONE"))
+    for line in checkpoint_lines(found_homes):
+        print(line)
     if found_homes is not None and stage:
         prior = prior_art.lines(
             found_homes["task"],
