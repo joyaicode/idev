@@ -738,11 +738,19 @@ expect 0 "record its blast radius" -- python3 "${S}/hypothesis.py" --repo "$TMP"
   --feature "$FEATURE" --id H1 --guard t_neighbour_unchanged
 # The three-question report and a second evidence kind: both are required
 # since references/rootcause-guards.md landed.
-expect 0 "answer the three-question report" -- python3 "${S}/hypothesis.py" --repo "$TMP" set \
+expect 1 "three-question report answered, sufficiency still pending" -- \
+  python3 "${S}/hypothesis.py" --repo "$TMP" set \
   --feature "$FEATURE" --id H1 --evidence "监控 traceId 命中率跌零 grafana/gw" \
   --impact "下游取不到 traceId,影响 09:00-09:30 全量请求的链路追踪" \
   --remedy "补回透传;验证用例 t-trace-passthrough;必要时回滚网关配置" \
   --window-source "告警时间"
+contains "proven-needs-sufficiency" "names proven-needs-sufficiency"
+# 证据充分性: which sibling explanations the evidence closes. Without it
+# a story that fits is indistinguishable from a case that is closed.
+expect 0 "sufficiency closes the last gap" -- \
+  python3 "${S}/hypothesis.py" --repo "$TMP" set \
+  --feature "$FEATURE" --id H1 \
+  --sufficiency "代码路径与监控互相印证,排除了客户端未传与采样丢失;还缺网关侧配置变更记录,已由 suspect-changes 窗口核实无变更"
 
 # an open hypothesis with no case, followed by another -> case-before-next
 python3 "${S}/hypothesis.py" --repo "$TMP" add --feature "$FEATURE" --claim "no case yet" >/dev/null 2>&1
@@ -1701,7 +1709,8 @@ contains "guard" "reports the guard count"
 expect 0 "complete the answer" -- H set --id H1 \
   --evidence "监控 traceId 命中率跌零 grafana/gw" \
   --impact "下游取不到 traceId,影响该时间窗全量请求的链路追踪" \
-  --remedy "补回透传;验证用例 t-trace-passthrough" --window-source "告警时间"
+  --remedy "补回透传;验证用例 t-trace-passthrough" --window-source "告警时间" \
+  --sufficiency "代码路径与监控互相印证,排除了客户端未传与采样丢失;网关窗口经 suspect-changes 核实无变更"
 # Now everything the checks ask for is on file: code-tier evidence, a repro,
 # and a guard case.
 expect 0 "a proven hypothesis with code evidence and guards passes" -- \
@@ -2340,7 +2349,8 @@ expect 1 "still needs the three-question report" -- G set --feature guards \
 contains "report-missing-remedy" "still wants the remedy"
 G blast --feature guards --id H1 --guard t_neighbour >/dev/null 2>&1 || true
 expect 0 "a complete answer passes" -- G set --feature guards --id H1 \
-  --remedy "回滚 release-2026-10-15;验证用例 c-item-read"
+  --remedy "回滚 release-2026-10-15;验证用例 c-item-read" \
+  --sufficiency "代码路径与监控互相印证,排除了缓存雪崩与上游超时;连接池水位正常"
 
 # Ruling something out without saying how sends the next round down the
 # same path.

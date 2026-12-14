@@ -36,7 +36,7 @@
 | `scripts/lessons.py` | 经验台账：六问必答 · 决策步可附 prefix · 候选→人确认+复现→权威 · 召回只给建议 |
 | `scripts/sediment.py` | 程序候选：两条不同结果+人确认才留下。事实仍走经验账。不执行脚本 |
 | `scripts/context-stage.py` | 两阶段读：薄目录再加载一个区间。两路来源 codegraph 与 lessons |
-| `references/rootcause-guards.md` | 根因八条强约束：来源/时间窗/穿透/双证据/快照/排除举证/插桩登记/收尾清零 |
+| `references/rootcause-guards.md` | 根因九条强约束：来源/时间窗/穿透/双证据/快照/排除举证/插桩登记/收尾清零/证据充分性 |
 | `scripts/artifact-match.py` | 运维:产物与源码是否同源（MATCH/AHEAD/UNKNOWN） |
 | `scripts/suspect-changes.py` | 运维:变更窗归因——时间窗 × 变更记录（× 产物差异交集）→ 嫌疑清单，只提名不立案 |
 | `scripts/instrument.py` | 运维:插桩台账——有界运行时取证，登记/双向对账/收尾清零 |
@@ -142,12 +142,14 @@ bash scripts/link-agents.sh --check  # 核对两处是否齐全      # agents/*.
 
 ```bash
 cd ~/.cursor/skills/idev
+bash scripts/selfcheck-all.sh        # 一个入口按序跑完下面七道，中途失败即停
+# 等价的单道（selfcheck-all 内部就是这个顺序）：
 bash scripts/syntax-check.sh       # 1 纯解析全部脚本，零副作用
 python3 scripts/agents-check.py    # 2 agent 定义 + 回报格式 + 登记表同步
 bash scripts/workflow-check.sh     # 3 配方与 run 契约
 bash scripts/refs-check.sh         # 4 文档交叉引用
 bash scripts/selfcheck.sh          # 5 内核锁 26 道
-bash scripts/agent-smoke.sh        # 6 委派层端到端 486 条
+bash scripts/agent-smoke.sh        # 6 委派层端到端 514 条
 bash scripts/healthcheck.sh        # 7 环境与拓扑
 ```
 
@@ -177,6 +179,21 @@ python3 scripts/gen-kinds.py --check # kind 表的五份生成物是否最新
 **重录 golden 要说出理由。** 裸跑 `bash test/golden/record.sh` 把每处漂移打成 `DRIFT` 并**拒绝写入**；
 确认过每一处都是你有意改的，才用 `--accept "<理由>"` 重录，理由会打在结果旁边。
 把安全网拆掉而不被发现的唯一办法，就是在一处真实回归上重录一遍。
+
+## 系统架构
+
+架构图（交互式 HTML，含委派主回路 / gate 签收通道 / 双引擎三个聚焦视图）：[docs/idev-architecture.html](docs/idev-architecture.html)。规格真源 `state/idev-architecture.json`（archify showcase 9/9 通过）。
+
+**架构优势：**
+
+| 优势 | 机制 |
+|------|------|
+| **签字权不可旁路** | `is_human()` 词表 + people.yaml 白名单在代码层拒绝 agent 签字；A 类签字走终端短码，审批绑定内容摘要（WillWrite + subject digest），不绑定名字 |
+| **上下文隔离** | 五执行者各自独立上下文，互不污染；与导体之间只有委派包 / 回报 / 留痕三样接口 |
+| **留痕可重放** | 委派留痕存原文、双向可重放（`delegation.py` write/replay/timeline/eval）；审计链 `audit verify --from 1` 从创世复算，断链报出第一条坏 seq |
+| **双引擎各管各账** | Python `workflow.py` 拥有 run.yaml 与配方；Go CLI 拥有 gate、lease、审计。两本引擎账都有测试锁住 |
+| **单一真源** | `registry/kinds.yaml` 是 kind 表唯一真源，五份生成物由生成器同步；`internal/domain/` 零 IO（depguard 强制），`pkg/canonical` 支持离线核验 |
+| **产线解耦** | 内核配方任何产线可用；产线流水线写在自己仓的 `.idev/workflows/`，产品仓只留 marker.yaml + extension_root；多客户端共享同一真源 symlink |
 
 ## Go 核心（迁移中）
 

@@ -1,0 +1,627 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "idev 系统架构",
+    "locale": "zh-CN",
+    "output": "idev-architecture.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1395,
+      730
+    ],
+    "views": [
+      {
+        "id": "loop",
+        "label": "委派主回路",
+        "focus": [
+          "human",
+          "conductor",
+          "delegate-pkg",
+          "coder",
+          "verifier",
+          "reviewer",
+          "ops",
+          "deliver",
+          "report",
+          "trace"
+        ],
+        "note": "委派包出、回报进、留痕双向，一条主回路跑完每个 step。"
+      },
+      {
+        "id": "gate",
+        "label": "gate 签收通道",
+        "focus": [
+          "conductor",
+          "gate-channel",
+          "gate-domain",
+          "go-cli",
+          "audit",
+          "sqlite"
+        ],
+        "note": "A 类签字走终端短码，审批绑定内容摘要，审计链可复算。"
+      },
+      {
+        "id": "engine",
+        "label": "双引擎与真源",
+        "focus": [
+          "workflow-py",
+          "recipes",
+          "go-cli",
+          "sqlite",
+          "trace"
+        ],
+        "note": "Python 管 run.yaml 与配方，Go 管 gate/lease/审计，kind 表单一真源。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "human",
+      "type": "external",
+      "label": "人",
+      "pos": [
+        40,
+        215
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "唯一签字主体",
+      "sublabel": "签字"
+    },
+    {
+      "id": "gate-channel",
+      "type": "frontend",
+      "label": "gate 通道",
+      "sublabel": "终端短码",
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        170,
+        56
+      ]
+    },
+    {
+      "id": "kind-table",
+      "type": "database",
+      "label": "kind 登记表",
+      "sublabel": "29 kinds / 5 agents",
+      "pos": [
+        260,
+        80
+      ],
+      "size": [
+        150,
+        56
+      ]
+    },
+    {
+      "id": "conductor",
+      "type": "backend",
+      "label": "idev 导体 skill",
+      "sublabel": "认票 · 路由 · 验收",
+      "pos": [
+        260,
+        200
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "tag": "签字权独占"
+    },
+    {
+      "id": "delegate-pkg",
+      "type": "messagebus",
+      "label": "委派包（BRIEF + 边界）",
+      "sublabel": "skill → agent",
+      "pos": [
+        450,
+        60
+      ],
+      "size": [
+        500,
+        48
+      ]
+    },
+    {
+      "id": "report",
+      "type": "messagebus",
+      "label": "回报（证据路径）",
+      "sublabel": "agent → skill",
+      "pos": [
+        560,
+        310
+      ],
+      "size": [
+        400,
+        48
+      ]
+    },
+    {
+      "id": "deliver",
+      "type": "backend",
+      "label": "idev-deliver",
+      "sublabel": "需求 / 架构 / 文档",
+      "pos": [
+        500,
+        180
+      ],
+      "size": [
+        120,
+        56
+      ]
+    },
+    {
+      "id": "coder",
+      "type": "backend",
+      "label": "idev-coder",
+      "sublabel": "编码 / 构建 / 提交",
+      "pos": [
+        640,
+        180
+      ],
+      "size": [
+        120,
+        56
+      ]
+    },
+    {
+      "id": "reviewer",
+      "type": "security",
+      "label": "idev-reviewer",
+      "sublabel": "审查 review.md",
+      "pos": [
+        780,
+        180
+      ],
+      "size": [
+        120,
+        56
+      ]
+    },
+    {
+      "id": "verifier",
+      "type": "backend",
+      "label": "idev-verifier",
+      "sublabel": "红绿 / 环境",
+      "pos": [
+        920,
+        180
+      ],
+      "size": [
+        120,
+        56
+      ]
+    },
+    {
+      "id": "ops",
+      "type": "backend",
+      "label": "idev-ops",
+      "sublabel": "排障 / 论证",
+      "pos": [
+        1060,
+        180
+      ],
+      "size": [
+        120,
+        56
+      ]
+    },
+    {
+      "id": "product-repo",
+      "type": "cloud",
+      "label": "产品仓",
+      "sublabel": ".idev/ 产线目录",
+      "pos": [
+        1210,
+        178
+      ],
+      "size": [
+        120,
+        60
+      ],
+      "tag": "marker.yaml 定位"
+    },
+    {
+      "id": "recipes",
+      "type": "database",
+      "label": "内核 S8 配方",
+      "sublabel": "workflows/",
+      "pos": [
+        40,
+        400
+      ],
+      "size": [
+        140,
+        56
+      ]
+    },
+    {
+      "id": "workflow-py",
+      "type": "backend",
+      "label": "workflow.py",
+      "sublabel": "配方驱动 · run.yaml",
+      "pos": [
+        250,
+        400
+      ],
+      "size": [
+        160,
+        60
+      ],
+      "tag": "Python 引擎"
+    },
+    {
+      "id": "trace",
+      "type": "database",
+      "label": "留痕 trace",
+      "sublabel": "原文双向 · 可重放",
+      "pos": [
+        480,
+        400
+      ],
+      "size": [
+        130,
+        56
+      ]
+    },
+    {
+      "id": "gate-domain",
+      "type": "security",
+      "label": "domain 零 IO",
+      "sublabel": "gate / lease / 纯函数",
+      "pos": [
+        40,
+        560
+      ],
+      "size": [
+        140,
+        56
+      ]
+    },
+    {
+      "id": "go-cli",
+      "type": "backend",
+      "label": "Go CLI idev",
+      "sublabel": "gate · lease · audit",
+      "pos": [
+        250,
+        560
+      ],
+      "size": [
+        160,
+        60
+      ],
+      "tag": "默认引擎"
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "label": "SQLite",
+      "sublabel": "~/.idev 数据",
+      "pos": [
+        480,
+        540
+      ],
+      "size": [
+        130,
+        56
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "database",
+      "label": "审计链",
+      "sublabel": "复算 · 周计数",
+      "pos": [
+        480,
+        640
+      ],
+      "size": [
+        130,
+        56
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "内核（本仓唯一真源，多客户端 symlink 共享）",
+      "wraps": [
+        "gate-channel",
+        "kind-table",
+        "conductor",
+        "recipes",
+        "workflow-py",
+        "trace",
+        "go-cli",
+        "gate-domain",
+        "sqlite",
+        "audit"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "执行者上下文隔离 · 无签字 · 无 trace",
+      "wraps": [
+        "deliver",
+        "coder",
+        "reviewer",
+        "verifier",
+        "ops"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "human-to-conductor",
+      "from": "human",
+      "to": "conductor",
+      "label": "决策 / 请签",
+      "variant": "emphasis",
+      "labelAt": [
+        222,
+        300
+      ]
+    },
+    {
+      "id": "gate-sign",
+      "from": "gate-channel",
+      "to": "conductor",
+      "label": "短码批准",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        225,
+        180
+      ]
+    },
+    {
+      "id": "kind-lookup",
+      "from": "kind-table",
+      "to": "conductor",
+      "label": "kind → agent",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        418,
+        175
+      ]
+    },
+    {
+      "id": "pkg-out",
+      "from": "conductor",
+      "to": "delegate-pkg",
+      "label": "DELEGATE",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelAt": [
+        430,
+        155
+      ]
+    },
+    {
+      "id": "report-in",
+      "from": "report",
+      "to": "conductor",
+      "label": "land 记账",
+      "fromSide": "left",
+      "toSide": "bottom",
+      "labelAt": [
+        490,
+        290
+      ]
+    },
+    {
+      "id": "pkg-to-deliver",
+      "from": "delegate-pkg",
+      "to": "deliver",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pkg-to-coder",
+      "from": "delegate-pkg",
+      "to": "coder",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pkg-to-reviewer",
+      "from": "delegate-pkg",
+      "to": "reviewer",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pkg-to-verifier",
+      "from": "delegate-pkg",
+      "to": "verifier",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pkg-to-ops",
+      "from": "delegate-pkg",
+      "to": "ops",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "deliver-report",
+      "from": "deliver",
+      "to": "report",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "coder-report",
+      "from": "coder",
+      "to": "report",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "reviewer-report",
+      "from": "reviewer",
+      "to": "report",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "verifier-report",
+      "from": "verifier",
+      "to": "report",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "ops-report",
+      "from": "ops",
+      "to": "report",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed"
+    },
+    {
+      "id": "ops-repo",
+      "from": "ops",
+      "to": "product-repo",
+      "label": "读写工件 · 改码 / 自测",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        1190,
+        156
+      ]
+    },
+    {
+      "id": "conductor-drive",
+      "from": "conductor",
+      "to": "workflow-py",
+      "label": "next / record",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        300,
+        358
+      ]
+    },
+    {
+      "id": "recipes-to-engine",
+      "from": "recipes",
+      "to": "workflow-py",
+      "label": "14 配方",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        215,
+        380
+      ]
+    },
+    {
+      "id": "engine-trace",
+      "from": "workflow-py",
+      "to": "trace",
+      "label": "委派留痕",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        440,
+        380
+      ]
+    },
+    {
+      "id": "trace-loop",
+      "from": "trace",
+      "to": "conductor",
+      "label": "重放",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelAt": [
+        520,
+        366
+      ]
+    },
+    {
+      "id": "engine-go",
+      "from": "workflow-py",
+      "to": "go-cli",
+      "label": "调 CLI",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        350,
+        500
+      ]
+    },
+    {
+      "id": "domain-to-cli",
+      "from": "gate-domain",
+      "to": "go-cli",
+      "label": "纯函数",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        220,
+        530
+      ]
+    },
+    {
+      "id": "cli-sqlite",
+      "from": "go-cli",
+      "to": "sqlite",
+      "label": "SQL",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        450,
+        510
+      ]
+    },
+    {
+      "id": "cli-audit",
+      "from": "go-cli",
+      "to": "audit",
+      "label": "链式追加",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [
+        450,
+        610
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "人机共驾 · 职责分离",
+      "items": [
+        "签字权只在人手里，agent 名字落在 by 上在代码层被拒",
+        "导体在主会话认票路由验收；五执行者独立上下文，无签字无 trace",
+        "三样接口定死：委派包出、回报进、留痕双向可重放"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "工程化底座 · 产线解耦",
+      "items": [
+        "双引擎各管各账：Python 管 run.yaml，Go 管 gate / lease / 审计",
+        "kind 表单一真源；domain 零 IO 由 depguard 强制，审计链可复算",
+        "内核配方任何产线可用；产品仓只留 marker.yaml，多客户端共享真源"
+      ]
+    }
+  ]
+}

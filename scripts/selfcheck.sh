@@ -2358,7 +2358,7 @@ bash "${KERNEL}/test/golden/record.sh" --verify >"${SCRATCH}/idev-golden.out" 2>
   || { tail -30 "${SCRATCH}/idev-golden.out"; fail "golden snapshots drifted (bash test/golden/record.sh --verify)"; }
 echo "OK  golden snapshots"
 
-# 486 assertions over the delegation layer's scripts and contracts, no model
+# 514 assertions over the delegation layer's scripts and contracts, no model
 # needed, 27 seconds. CI ran it as a step of its own right after this script;
 # nothing local did, so a contract broken here waited for a push to surface.
 # Folded in rather than listed in two places — CI gets it by running selfcheck.

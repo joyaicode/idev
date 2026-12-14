@@ -340,7 +340,7 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage ops
 
 [references/boost.md](../references/boost.md) 第零节。
 
-## 八条强约束(机检)
+## 九条强约束(机检)
 
 > 根因分析最危险的不是「没有答案」,而是**「给出一个听起来合理但无法验证的答案」**。
 
@@ -354,13 +354,15 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage ops
 | 排除也要举证 | `disproven` 写 `--note` 说明怎么排除的 |
 | 插桩必须登记 | 需要运行时取证时申请 `ops.instrument` 通道(委派 idev-coder):`instrument.py add` 挂 H#,日志带 `IDEV-DBG <I#>` 标记。**自己不加临时日志** |
 | 收尾必须清零 | 回报 `插桩:` 行写清登记/已清;`instrument.py check` 有 active 是 FAIL |
+| 证据充分性 | `proven` 写 `--sufficiency`:现有证据排除了哪些相邻猜想、还缺什么。排除不了退回 `open` |
 
 根因报告先回答三问,再展开证据链:
 
 ```bash
 python3 $IDEV/scripts/hypothesis.py set --feature <f> --id H1 \
   --impact "影响范围 / 异常时间窗 / 受影响业务" \
-  --remedy "修复建议 / 验证方式 / 回滚或止损动作"
+  --remedy "修复建议 / 验证方式 / 回滚或止损动作" \
+  --sufficiency "现有证据排除了哪些相邻猜想、还缺什么"
 ```
 
 **只说根因是什么,拿到它的人不知道下一步做什么。**

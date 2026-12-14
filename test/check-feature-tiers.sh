@@ -126,6 +126,7 @@ items:
     evidence: ["src/cache.go:42", "logs/app.log"]
     impact: "orders written in the window 10:00-10:05"
     remedy: "key on tenant + id; replay the window"
+    sufficiency: "code path and the log corroborate; H2 ruled out by packet capture, and no other writer touches that index"
     blast: {guard: ["c2"]}
   - {id: H2, claim: "network flap", status: disproven, note: "no packet loss in the window"}
 YAML

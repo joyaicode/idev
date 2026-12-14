@@ -37,6 +37,11 @@ dismissed in someone's head. Candidates make that visible.
 green), 影响范围 (paths that must not change), 验收 (the symptom is gone).
 The middle one is the one that gets skipped, and it is the one that catches
 a fix that breaks something else. `blast` records it per hypothesis.
+
+**证据充分性.** "proven" claims the alternatives are closed, not just that
+the evidence fits: 与结论不矛盾 ≠ 别的解释已排除. `sufficiency` names which
+sibling hypotheses the evidence excludes and what is still missing. A
+proven item without it fails `proven-needs-sufficiency`.
 """
 from __future__ import annotations
 
@@ -243,7 +248,7 @@ def cmd_set(args: argparse.Namespace) -> int:
         item["status"] = args.status
     if getattr(args, "note", None):
         item["note"] = args.note
-    for field in ("impact", "remedy"):
+    for field in ("impact", "remedy", "sufficiency"):
         val = getattr(args, field, None)
         if val:
             item[field] = val
@@ -399,6 +404,17 @@ def check(data: dict, verbose: bool = True) -> int:
                     "evidence.md 第 4 步要三类用例,影响范围那一类最常被跳过,"
                     "而它正是挡住「修一个坏三个」的那一类。"
                     f"用 hypothesis.py blast --id {hid} --guard <case> 记上")
+            # 证据充分性: evidence that fits the claim is not yet evidence
+            # that excludes the siblings. "proven" answers the alternatives
+            # too, so it has to say which ones the evidence closes and what
+            # would still be missing — otherwise the next reader cannot
+            # tell a closed case from a plausible one.
+            if not str(item.get("sufficiency") or "").strip():
+                errors.append(
+                    f"{hid}: proven-needs-sufficiency — 没写证据充分性。"
+                    "与结论不矛盾 ≠ 别的解释已排除:写 --sufficiency 说明"
+                    "现有证据排除了哪些相邻猜想、还缺什么才敢下这个结论;"
+                    "排除不了的退回 open,不要标 proven")
         for path in evidence:
             if not Path(str(path)).exists():
                 warns.append(f"{hid}: evidence path not found: {path}")
@@ -561,6 +577,7 @@ def main() -> int:
     p.add_argument("--note", help="disproven 时写排除依据,否则下一轮会重走这条路")
     p.add_argument("--impact", help="影响范围 / 异常时间窗 / 受影响业务(根因报告三问之二)")
     p.add_argument("--remedy", help="修复建议 / 验证方式 / 回滚动作(根因报告三问之三)")
+    p.add_argument("--sufficiency", help="现有证据排除了哪些相邻猜想、还缺什么(证据充分性)")
     p.add_argument("--window", help="时间窗,格式 <from>..<to>")
     p.add_argument("--window-source", help="时间窗来自哪:问题发生 / 告警 / 数据更新时间")
     p.set_defaults(fn=cmd_set)
