@@ -5,8 +5,9 @@
 # (a symlink to that skill's own tree is accepted).
 # super-linter: ~/.cursor/skills/super-linter (optional; coding-scan points here when repo has config).
 # understand-anything: ~/.cursor/skills/understand-anything (optional; read and review open it when a graph already exists).
+# show-me: ~/.cursor/skills/show-me (optional; stage reports and docs open it for readable visuals).
 # Soft-link ~/.agents and ~/.joycode at the same names.
-# Usage: link-companion-skills.sh [grilling|setup-agents-docs|super-linter|understand-anything ...]
+# Usage: link-companion-skills.sh [grilling|setup-agents-docs|super-linter|understand-anything|show-me ...]
 # No args links grilling and setup-agents-docs.
 set -euo pipefail
 
@@ -67,6 +68,7 @@ for name in "${targets[@]}"; do
     setup-agents-docs) link_named setup-agents-docs any || fail=1 ;;
     super-linter) link_named super-linter any || fail=1 ;;
     understand-anything) link_named understand-anything any || fail=1 ;;
+    show-me) link_named show-me any || fail=1 ;;
     *)
       echo "FAIL unknown companion: $name" >&2
       fail=1

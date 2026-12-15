@@ -114,6 +114,15 @@ for name in grilling setup-agents-docs; do
   fi
 done
 
+# Optional companions: report only, never block.
+for opt_name in understand-anything super-linter show-me; do
+  if [ -e "${HOME}/.cursor/skills/${opt_name}/SKILL.md" ] || { [ -L "${HOME}/.cursor/skills/${opt_name}" ] && [ -e "${HOME}/.cursor/skills/${opt_name}" ]; }; then
+    echo "OK   optional companion ${opt_name}"
+  else
+    echo "HINT optional companion ${opt_name} missing (not required; put its true source at ~/.cursor/skills/${opt_name} to enable)" >&2
+  fi
+done
+
 # --- install (the existing one-shot, untouched) ----------------------------
 echo "## install"
 if ! bash "${ROOT}/scripts/install-idev.sh"; then

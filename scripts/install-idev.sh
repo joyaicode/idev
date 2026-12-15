@@ -81,7 +81,7 @@ if [ "${MODE}" = "verify" ]; then
   step "companion skills" bash "${ROOT}/scripts/link-companion-skills.sh" grilling setup-agents-docs
   # 仓外真源技能：缺失只报告不算失败（understand-anything / super-linter
   # 是可选路径；grilling 缺失由上面 link-companion-skills 报 FAIL）。
-  for opt_skill in understand-anything super-linter; do
+  for opt_skill in understand-anything super-linter show-me; do
     if [ -e "${HOME}/.cursor/skills/${opt_skill}/SKILL.md" ]; then
       echo "OK   optional skill ${opt_skill}"
     else
