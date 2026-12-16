@@ -107,3 +107,6 @@ __pycache__/
 # yaml/md findings themselves stay tracked.
 *.lock
 .idev/task/*/workflow/logs/
+
+# Scratch CODEX_HOME from local smoke runs
+.tmp-codex-home/

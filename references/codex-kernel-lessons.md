@@ -72,8 +72,12 @@ Codex 的 `multi_agent_v1`（`tools/handlers/multi_agents_spec.rs`）默认让�
 `agent/role.rs` 的角色覆盖只能**收窄**能力，不能替换父会话的权威。
 
 **idev 的对应：** `references/agents.md` 已经有五执行者与「再派一个执行者」的判据，
-`kind_agents.py` 是 kind→agent 登记表。这两条与 Codex 同构，不需要再引入一层
-`spawn_agent` 工具；真正缺的只是第二、三条的机械闭环，已由上面的 checkpoint 补上。
+`kind_agents.py` 是 kind→agent 登记表。2026-12 起宿主侧也接上了 `spawn_agent`：五个角色
+经 `link-codex-agents.sh` 落到 `~/.codex/agents/`，`codex-multi-agent-config.py` 同时打开
+V2 并把并发设成 9 槽（导体 + `fanout.py` 的 8 片上限）。两条稳定性边界没有变：
+**执行者仍不派执行者**（再派判据只在导体；V2 也忽略 `agents.max_depth`），
+**并发到顶是 `QUEUED` 而不是第二个 run**。宿主是否暴露该工具仍取决于模型/网关，
+退化路径见 `references/agents.md`「Codex 宿主」。
 
 ## 不借的部分
 

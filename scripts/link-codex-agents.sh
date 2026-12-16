@@ -20,6 +20,12 @@
 # ~/.agents/skills/idev from link-idev-aliases.sh, so the conductor skill
 # needs nothing here.
 #
+# Roles on disk are not enough: V2 multi-agent tools are stable but off by
+# default, so `spawn_agent` stays unavailable. This script therefore enables
+# (checks, unlinks) the host runtime through codex-multi-agent-config.py in
+# the same operation — "five toml files" and "a runtime that can spawn them"
+# never drift apart, and a half install is visible to --check.
+#
 # Known limit (2026-12 smoke, codex 0.177.4): a custom agent inherits the
 # parent session's permissions and sandbox and cannot override them; whether
 # the spawn tool is exposed depends on model/gateway — see the Codex section
@@ -52,6 +58,10 @@ if [ "${1:-}" = "--check" ]; then
       miss=1
     fi
   done
+  if ! python3 "${REPO}/scripts/codex-multi-agent-config.py" --check; then
+    echo "WARN codex multi-agent mode missing/drifted; run bash scripts/link-codex-agents.sh" >&2
+    miss=1
+  fi
   if [ -L "${HOME}/.agents/skills/idev" ] && [ -e "${HOME}/.agents/skills/idev" ]; then
     echo "OK   /idev skill visible to codex (~/.agents/skills/idev)"
   else
@@ -65,6 +75,7 @@ if [ "${1:-}" = "--check" ]; then
   echo "link-codex-agents CHECK PASS"
   exit 0
 elif [ "${1:-}" = "--unlink" ]; then
+  python3 "${REPO}/scripts/codex-multi-agent-config.py" --unlink
   for src in "${GEN_DIR}"/*.toml; do
     [ -e "$src" ] || continue
     dest="${CODEX_AGENTS_DIR}/$(basename "$src")"
@@ -83,6 +94,9 @@ fi
 
 # Never publish a definition set the generator cannot produce cleanly.
 python3 "${REPO}/scripts/gen-codex-agents.py"
+# Open the host runtime before copying roles: if the user's config refuses a
+# controlled edit, stop with that message and leave no half-installed host.
+python3 "${REPO}/scripts/codex-multi-agent-config.py"
 
 fail=0
 count=0
@@ -109,7 +123,10 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 echo "link-codex-agents PASS  ($count 份新拷贝,共 $(ls "${GEN_DIR}"/*.toml | wc -l | tr -d ' ') 个定义)"
-echo "HINT 宿主:  codex 重启会话后新定义生效（TUI 里 spawn idev-coder 等五个执行者）"
+echo "HINT 宿主:  codex 重启会话后新定义生效（spawn_agent 用 agent_type: idev-coder 等五个执行者）"
+echo "HINT 并行:  FANOUT 的同一条消息一次派出各片；V2 并发 8 路子会话（含导体共 9 槽）"
+echo "HINT 关闭:  只关多子 Agent 模式用 python3 scripts/codex-multi-agent-config.py --unlink"
+echo "HINT 冒烟:  怀疑派不出去时跑一次 python3 scripts/codex-multi-agent-config.py --smoke（会花一次模型调用）"
 echo "HINT skill: /idev 经 ~/.agents/skills/idev 已对 codex 可见（link-idev-aliases.sh 装）"
 echo "HINT 核对:  bash scripts/link-codex-agents.sh --check"
 echo "HINT 撤销:  bash scripts/link-codex-agents.sh --unlink"

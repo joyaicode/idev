@@ -132,13 +132,18 @@ joycode）由同一真源 symlink 协同。单独装某一层仍用对应脚本�
 ```bash
 bash scripts/link-agents.sh            # 装到 ~/.claude/agents 与 ~/.cursor/agents
 bash scripts/link-agents.sh --check    # 核对两处是否齐全      # agents/*.md -> ~/.claude/agents/（Cursor 兼容读同一处）
-bash scripts/link-codex-agents.sh      # 生成并装到 ~/.codex/agents（Codex 认 TOML，从 agents/*.md 生成，真源不变）
+bash scripts/link-codex-agents.sh      # 生成并装到 ~/.codex/agents，同时打开多子 Agent 模式（V2，8 路子会话）
 ```
 
 `/idev` 的 skill 别名由 `bash scripts/link-idev-aliases.sh` 安装——Claude Code
 只从 `~/.claude/skills` 读用户级 skill，该别名必需（2026-10-19 实测验证）；
 Codex 读 `~/.agents/skills/`，同一批别名里的那一份即覆盖。三宿主字段对照与
 Codex 已知限制见 [references/agents.md](references/agents.md)「Codex 宿主」。
+Codex 的多子 Agent 运行时默认关闭；上面这条安装会在 `~/.codex/config.toml`
+写入一个受控块（`enabled = true`，9 槽 = 导体 + 8 个子会话），与五个角色一起
+核对、一起撤销。只关运行时：`python3 scripts/codex-multi-agent-config.py --unlink`。
+`--check` 只核对配置与角色；要确认真能派出去，跑一次
+`python3 scripts/codex-multi-agent-config.py --smoke`（会花一次模型调用）。
 待办与验证状态见 [references/agents-todo.md](references/agents-todo.md)。
 
 ## 本机自检

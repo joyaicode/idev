@@ -2128,6 +2128,8 @@ run_test test_auto_gate.py \
   || fail "record AUTO passed a gate on something other than the check it ran (python3 scripts/test_auto_gate.py)"
 run_test test_hooks.py \
   || fail "client hooks install or the four oversteps broke (python3 scripts/test_hooks.py)"
+run_test test_codex_multi_agent_config.py \
+  || fail "codex multi-agent install drifted: config/roles no longer install, check or unlink together (python3 scripts/test_codex_multi_agent_config.py)"
 if python3 -c "import jsonschema" 2>/dev/null; then
   run_test test_delegation_return.py \
     || fail "structured delegation-return schema check broke (python3 scripts/test_delegation_return.py)"

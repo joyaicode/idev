@@ -128,6 +128,17 @@ python3 scripts/delegation.py replay   --feature <f> --step <s>   # 3 上次派�
 python3 scripts/agent-metrics.py --repo <仓>           # 4 跨票：哪个 agent / kind 问题密度最高
 ```
 
+Codex 宿主多一步前置:**派不出去先查宿主,不要先改委派包。**
+
+```bash
+python3 scripts/codex-multi-agent-config.py --check   # V2 与并发槽位在不在
+bash scripts/link-codex-agents.sh --check             # 五个角色与 /idev 可见性
+python3 scripts/codex-multi-agent-config.py --smoke   # 一次真实调用：协作工具是否到达模型
+```
+
+两处都绿而 `spawn_agent` 仍不出现时,才按「Codex 宿主」的退化路径把 BRIEF 原文交给子会话。
+看到并发偏小但检查通过,看它打出的 `NOTE`:低于一轮 4 片会排队,不是失败。
+
 **第 2 步的责任方归因直接告诉你改哪里**：`brief-complete` 失败 → 改委派包（一处改动影响
 全部 agent）；其余四项失败 → 改那个 agent。`agent-metrics` 的「下一刀」一栏按改动面从小到
 大排好了。
