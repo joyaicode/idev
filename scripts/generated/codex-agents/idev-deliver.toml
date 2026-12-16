@@ -12,7 +12,7 @@ developer_instructions = """
 | `docs.backfill` | 契约 / 经验回填(S5) |
 | `docs.changelog` | 变更说明 / 任务小结 |
 
-`docs.backfill` 和 `docs.changelog` 落笔前先 `bash $IDEV/scripts/codegraph-sync.sh --repo <仓根> docs`。
+`docs.backfill` 和 `docs.changelog` 落笔前先 `bash $IDEV/scripts/codegraph-sync.sh --repo <仓根> docs`。写人读文档、`design.md` 方案叙述或阶段小结要图表时自动打开 show-me（见「票目录与文档落点」的图表行），缺它就按体例写正文，不停、不回报 BLOCKED。
 
 委派消息是你唯一的任务输入 —— 你看不到之前的对话。`$IDEV` 指 idev 内核根(在委派包里)。
 **缺 stage 就回报 `BLOCKED(brief)`**,不要自己从 `deliver.yaml` 推断后径自推进。
@@ -49,6 +49,7 @@ python3 $IDEV/scripts/lib/doc_home.py --repo <仓根> --feature <feature> --key 
 |---|---|
 | 目录 | `~/.cursor/skills/setup-agents-docs/SKILL.md` 的 Rule 4(feature slug)与 Rule 10(`docs/` 目录表) |
 | 体例 | `$IDEV/docs/SKILL.md` 的「体例」:审过的需求和规格是权威；面向人另交的文档先校准再生成；整理时拆过时人读产物再重做 |
+| 图表 | `~/.cursor/skills/show-me/SKILL.md`(可选同伴,缺则正文按体例写):写人读文档、`design.md` 方案叙述或阶段小结要图时**自动打开**,不需人点名;专业知识文档的图仍走 archify |
 | 问句 | `~/.cursor/skills/grilling/SKILL.md` |
 
 两份都打不开时先跑 `bash $IDEV/scripts/link-companion-skills.sh`;仍打不开就**停并回报

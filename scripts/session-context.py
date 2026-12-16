@@ -25,6 +25,7 @@ from product_marker import load_marker, resolve_extension_repo  # noqa: E402
 from product_sink import product_repo  # noqa: E402
 from roots import kernel_root as roots_kernel_root  # noqa: E402
 import prior_art  # noqa: E402
+import show_me  # noqa: E402
 import vue_skills  # noqa: E402
 
 try:
@@ -494,6 +495,10 @@ def main(argv: list[str] | None = None) -> int:
     defaults_path, defaults = load_defaults(pages)
     print_defaults(defaults, defaults_path, product if args.product.strip() else "")
     for line in vue_skills.lines(repo, stage):
+        print(line)
+    # Optional companion: show-me on doc-writing stages (docs/SKILL.md).
+    # Never blocks; a missing skill prints HINT only.
+    for line in show_me.lines(stage, args.scenario):
         print(line)
     if pages is None:
         print("OK no idev marker")

@@ -8,7 +8,7 @@
 **冷启动只读两页：** [agent-brief.md](agent-brief.md) + `SKILL.md` 决策树。其余按场景懒加载（模块 SKILL 顶部「本阶段 5 步」→ 需要时再开 how-to / gates）。
 
 1. **命令速查（指针目录）** [operator-cheatsheet.md](operator-cheatsheet.md) — 路由仍以 `SKILL.md` 为准；认票/H1–H6 在 [invoke.md](invoke.md)。
-2. **真源** `~/.cursor/skills/idev/`（实目录）；aliases 必须是 symlink。companion：grilling + setup-agents-docs；可选 companion：super-linter、understand-anything、show-me（阶段总结与人读文档的图表，见 [docs/SKILL.md](../docs/SKILL.md)）。
+2. **真源** `~/.cursor/skills/idev/`（实目录）；aliases 必须是 symlink。companion：grilling + setup-agents-docs；可选 companion：super-linter、understand-anything、show-me（阶段总结与人读文档的图表，文档阶段由 `session-context.py` 自动打 OPEN 行，见 [docs/SKILL.md](../docs/SKILL.md)）。
 3. 周审计 / 自进化 / 自检：`audit-traces.sh` · `evolve-review.sh` · `healthcheck.sh`（含 late-lifecycle / second-product smoke）。Linux 调度：[linux-schedulers.md](linux-schedulers.md)。可移植：[portability-checklist.md](portability-checklist.md)。
 
 **唯一顶层 Skill**；conventions / docs / deliver / verify / ops 是内部模块。[docs/SKILL.md](../docs/SKILL.md) 管产线文档落点，写文档时与当前执行模块一起打开。闭环真源 [conventions/evidence.md](../conventions/evidence.md)。idev 不绑产品仓，产品依赖 idev。使用中的中间文件在产品仓 `.idev/`，不进内核。禁止 `.scratch/`。分工：[conventions/scope.md](../conventions/scope.md)。

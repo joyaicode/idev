@@ -24,7 +24,7 @@ parent: idev
 
 总结知识库或写文档小结之前，先 `bash ~/.cursor/skills/idev/scripts/codegraph-sync.sh --repo <仓根> docs`。代码没变会跳过。时刻只认 `references/boost.md`「索引何时更新」。`docs.backfill` / `docs.changelog` 同样先跑这一条。
 
-**阶段总结与人读文档要图表时打开 show-me**（`~/.cursor/skills/show-me/SKILL.md`，可选同伴；缺则不挡交付，正文按本页体例写）：调用树、文件树、组件树、mermaid、diff 或聚焦 HTML，选能说清当前那一点的最小视图，放在它支撑的那段正文旁边，不另起一份只装图的文档。专业知识文档的图仍走 archify，不用 show-me 替代。
+**写人读文档与阶段小结时自动打开 show-me**（`~/.cursor/skills/show-me/SKILL.md`，可选同伴；缺则不挡交付，正文按本页体例写）。本条就是 show-me 要的「activated skill 委派」授权：进入本页所辖场景（S5 回填、`docs.changelog` 任务小结、`design.md` 方案叙述、阶段收口小结）**不需要人点名**，由当前执行模块自动打开并在有图表诉求处直接使用。用法：调用树、文件树、组件树、mermaid、diff 或聚焦 HTML，选能说清当前那一点的最小视图，放在它支撑的那段正文旁边，不另起一份只装图的文档。专业知识文档的图仍走 archify，不用 show-me 替代。
 
 执行模块仍只开一个。本技能和 grilling 一样，是交付时额外打开的同伴技能。
 
