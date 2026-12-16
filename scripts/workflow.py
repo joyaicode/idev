@@ -3011,7 +3011,15 @@ def print_brief(run: dict, step: dict, agent: str, attempt: int, brief: dict, ro
     if brief.get("artifact"):
         print(f"artifact: {brief['artifact']}")
     print("禁止: 写 sealed/accepted/aligned/resolved/reopen_baseline/semantic_gate.*;改密封基线正文")
-    print("回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填")
+    # The report skeleton, generated from the same conditions run_checks gates
+    # on (一数一源): a fresh-context agent that starts with every required
+    # line does not lose a round to a missing declaration.
+    import delegation  # noqa: PLC0415 - same lazy import land uses
+
+    skeleton = delegation.report_lines(str(step.get("kind") or ""), agent, brief)
+    print("回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填;本步必填行骨架如下,缺的行写「无」,不要整行省略:")
+    for line in skeleton:
+        print("  " + line)
     if _drive_is_auto():
         print(
             "DRIVE: 若回报会出 SIGNAL/[承重]，另起一行盖 RECOMMEND: <档>（或 AI建议:），"

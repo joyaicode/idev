@@ -388,7 +388,7 @@ attempt: <第几次;>1 时必须附 prior_failure>
 IDEV_ROOT: <idev 根,默认 ~/.cursor/skills/idev>
 artifact: <线上跑的那份产物路径;kind=ops.classify 必填>
 禁止: 写 sealed/accepted/aligned/resolved/reopen_baseline/semantic_gate.*;改密封基线正文
-回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填
+回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填;`workflow.py step` / `delegation.py replay` 会按本步 kind 与 agent 附上必填行骨架(FACTS/DOC_DRIFT/ASSUMED/KNOWLEDGE/SCOPE/…),缺的行写「无」,不要整行省略
 领域约束: <上一角色 GUIDE 的原文；没有就不要这一行>
 咨询: <原 step 卡在本领域时才写，并附上对方回报原文；没有就不要这一行>
 分片: <fanout 的 SHARD id；没有分片就不要这一行>

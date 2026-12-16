@@ -38,6 +38,14 @@ class OutcomeMetrics(unittest.TestCase):
                 "outcome: recorded\nchecks:\n  scope-held: FAIL:x\n",
                 encoding="utf-8",
             )
+            # A retried record whose only FAILs are declaration lines counts
+            # as format rework — the trend line for the brief skeleton.
+            (rec_dir / "S2-report-a2.yaml").write_text(
+                "agent: idev-reviewer\nattempt: 2\nat: 2026-10-20T13:00:00Z\n"
+                "outcome: recorded\nchecks:\n  drift-declared: FAIL:x\n"
+                "  facts-first: FAIL:y\n",
+                encoding="utf-8",
+            )
             proc = subprocess.run(
                 [sys.executable, str(SCRIPT), "--repo", str(root), "--json", "--days", "60"],
                 capture_output=True, text=True, check=False,
@@ -47,8 +55,11 @@ class OutcomeMetrics(unittest.TestCase):
             self.assertEqual(report["wip"]["count"], 1)
             self.assertEqual(report["wip"]["rows"][0]["feature"], "demo-wip")
             self.assertEqual(report["stage_histogram"]["done"], 1)
-            self.assertEqual(report["rework"]["retried"], 1)
-            self.assertGreaterEqual(report["rework"]["check_fail"], 1)
+            self.assertEqual(report["rework"]["retried"], 2)
+            self.assertGreaterEqual(report["rework"]["check_fail"], 3)
+            # scope-held is not a declaration check, so S1 is real rework;
+            # S2's two FAILs both are, so it counts as format rework.
+            self.assertEqual(report["rework"]["format_fail"], 1)
 
 
 if __name__ == "__main__":

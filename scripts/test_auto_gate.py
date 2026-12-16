@@ -147,6 +147,16 @@ class AutoGate(unittest.TestCase):
         self.assertIn("compat-enabled-unchanged", said(done))
         self.assertNotIn("status", self.gate())
 
+    def test_pending_env_prerequisites_stop_auto(self) -> None:
+        # env_requires declares what only a person can supply (a real
+        # account, a visible instance id); AUTO cannot answer for them.
+        self.edit_plan(lambda d: d["cases"][1].__setitem__(
+            "env_requires", ["真实 editor 账号"]))
+        done = self.auto()
+        self.assertEqual(done.returncode, 2, said(done))
+        self.assertIn("PENDING-ENV", said(done))
+        self.assertNotIn("status", self.gate())
+
     def test_an_unanswered_signal_on_the_plan_step_stops_it(self) -> None:
         records = Path(cli(self.repo, "delegation.py", "dir", "--feature", FEATURE).stdout.strip())
         records.mkdir(parents=True, exist_ok=True)

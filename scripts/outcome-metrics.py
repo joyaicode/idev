@@ -36,8 +36,14 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"## rework ({args.days}d): records={rework['records']} "
         f"retried={rework['retried']} rejected={rework['rejected']} "
-        f"check_fail={rework['check_fail']}"
+        f"check_fail={rework['check_fail']} format_fail={rework['format_fail']}"
     )
+    if rework["records"]:
+        share = 100.0 * rework["format_fail"] / max(1, rework["retried"])
+        print(
+            f"  格式重派率 format_fail(次)/retried = {rework['format_fail']}/{rework['retried']}"
+            f" = {share:.0f}%  (只差回报行的重派；骨架进委派包后这里应趋零)"
+        )
     for agent, b in sorted(rework["by_agent"].items(), key=lambda kv: -kv[1]["retried"]):
         if b["retried"] or b["rejected"] or b["check_fail"]:
             print(

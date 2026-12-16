@@ -743,6 +743,94 @@ def assess_sources(task: Path, activity: str, cap: int) -> dict:
     )
 
 
+# A fix round's units are the findings, and their anchors name the files.
+# review-findings.py enforces the anchor (finding-needs-anchor), so a fixable
+# I* always carries one; that is what makes a by-file split possible at all.
+FIX_FINDING = re.compile(r"(?m)^### (I\d+) (?:已签收|待签收)\b")
+FIX_ANCHOR = re.compile(r"[\w./-]+\.\w+:[\w.$<>-]+")
+# 2026-12-16: one review.fix took 25200s on 8 findings in a single module —
+# the module split cannot help there, and a 7h agent only gets slower as its
+# context grows. Five or more fixable findings on two or more files split by
+# file; below that one agent finishes before the overhead pays.
+FIX_SPLIT_MIN = 5
+
+
+def _fixable_findings(task: Path) -> list[tuple[str, str]] | None:
+    """(I*, file) pairs this fix round could touch, or None when one carries
+    no file anchor — without an anchor the file cannot be attributed, so the
+    wave cannot be split safely."""
+    path = _review_path(task)
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    out: list[tuple[str, str]] = []
+    for match in FIX_FINDING.finditer(text):
+        fid = match.group(1)
+        nxt = text.find("\n### ", match.end())
+        body = text[match.end(): nxt if nxt != -1 else len(text)]
+        hit = FIX_ANCHOR.search(body)
+        if hit is None:
+            return None
+        out.append((fid, hit.group(0).rsplit(":", 1)[0]))
+    return out
+
+
+def assess_fix(task: Path, cap: int) -> dict:
+    """review.fix: the module split first; a single module with many fixable
+    findings splits by the files their anchors name.
+
+    A shard's WRITES are the finding files, so the write-set rule the fix
+    round already lives by (disjoint writes, one lease per shard) is the same
+    one the module split uses. Findings anchored outside the include paths,
+    or without an anchor, keep the round serial — the split must never widen
+    what a fix round is allowed to touch.
+    """
+    module_split = assess_sources(task, "fix", cap)
+    if module_split["decision"] == "FANOUT":
+        return module_split
+    findings = _fixable_findings(task)
+    if findings is None:
+        return _serial("fix", "a finding has no file anchor; one agent keeps the round")
+    if len(findings) < FIX_SPLIT_MIN:
+        return module_split
+    include = _include_paths(task)
+    groups: dict[str, list[str]] = {}
+    order: list[str] = []
+    for fid, ffile in findings:
+        inside = ffile in include or any(
+            ffile.startswith(rel.rstrip("/") + "/") for rel in include
+        )
+        if not inside:
+            return _serial("fix", "finding %s anchors outside the include paths" % fid)
+        if ffile not in groups:
+            order.append(ffile)
+            groups[ffile] = []
+        groups[ffile].append(fid)
+    if len(order) < 2:
+        return module_split
+    shards = []
+    for n, ffile in enumerate(order, 1):
+        fids = groups[ffile]
+        shards.append({
+            "id": "fix%d-%s" % (n, Path(ffile).stem),
+            "agent": AGENTS["fix"],
+            "writes": [ffile],
+            "scope": (
+                "fix only findings %s, anchored in %s; one RED_FIRST per finding; "
+                "edit only this file; do not renumber or restate other findings; "
+                "review.md is not yours to write"
+                % (",".join(fids), ffile)
+            ),
+            "units": fids,
+        })
+    return _finish(
+        "fix", shards, cap, "",
+        {"arch.yaml": _fingerprint(task / "arch.yaml"),
+         "review.md": _fingerprint(_review_path(task))},
+        "findings share one file",
+    )
+
+
 def assess(feature: str, activity: str, repo: Path | None = None, cap: int = DEFAULT_CAP) -> dict:
     if activity not in ACTIVITIES:
         raise ValueError(activity)
@@ -761,6 +849,10 @@ def assess(feature: str, activity: str, repo: Path | None = None, cap: int = DEF
     if activity == "rootcause":
         return assess_rootcause(place, cap)
     if activity in ("code", "fix"):
+        # fix first tries the by-file finding split (2026-12-16): a single
+        # module with 8 fixable findings used to be one 7h agent.
+        if activity == "fix":
+            return assess_fix(task, cap)
         return assess_sources(task, activity, cap)
     return assess_cases(task, activity, cap)
 

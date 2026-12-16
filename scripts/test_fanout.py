@@ -95,6 +95,60 @@ class Assess(unittest.TestCase):
         self.assertEqual(sorted(s["id"] for s in result["shards"]), ["mod-a", "mod-b"])
         self.assertTrue(any("coding-scan.sh" in line for line in result["prep"]))
 
+    def test_fix_splits_many_findings_by_anchor_file(self) -> None:
+        # 2026-12-16: one review.fix took 25200s on 8 findings in a single
+        # module. The module split cannot help there; the anchors can.
+        (self.task / "arch.yaml").write_text(safeyaml.dump({"impact_candidates": [
+            {"path": "src/App.vue", "include": True},
+            {"path": "src/store.js", "include": True},
+            {"path": "src/api/task.js", "include": True},
+        ]}), encoding="utf-8")
+        body = []
+        for i in range(1, 9):
+            f = ["src/App.vue", "src/store.js", "src/api/task.js"][(i - 1) % 3]
+            body.append("### I%d 已签收\n位置: %s:handle%d\n" % (i, f, i))
+        (self.task / "review.md").write_text("\n".join(body), encoding="utf-8")
+        result = fanout.assess("feat", "fix", self.root)
+        self.assertEqual(result["decision"], "FANOUT")
+        self.assertEqual(len(result["shards"]), 3)
+        writes = [w for s in result["shards"] for w in s["writes"]]
+        self.assertEqual(len(writes), len(set(writes)))
+        self.assertTrue(all("RED_FIRST" in s["scope"] for s in result["shards"]))
+
+    def test_fix_few_findings_or_shared_file_stays_serial(self) -> None:
+        (self.task / "arch.yaml").write_text(safeyaml.dump({"impact_candidates": [
+            {"path": "src/App.vue", "include": True},
+        ]}), encoding="utf-8")
+        (self.task / "review.md").write_text(
+            "### I1 已签收\n位置: src/App.vue:a\n"
+            "### I2 已签收\n位置: src/App.vue:b\n"
+            "### I3 已签收\n位置: src/App.vue:c\n",
+            encoding="utf-8",
+        )
+        result = fanout.assess("feat", "fix", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+
+    def test_fix_anchor_missing_or_outside_include_stays_serial(self) -> None:
+        (self.task / "arch.yaml").write_text(safeyaml.dump({"impact_candidates": [
+            {"path": "src/App.vue", "include": True},
+        ]}), encoding="utf-8")
+        (self.task / "review.md").write_text(
+            "### I1 已签收\n没有锚点\n"
+            + "".join("### I%d 已签收\n位置: src/App.vue:f%d\n" % (i, i) for i in range(2, 7)),
+            encoding="utf-8",
+        )
+        result = fanout.assess("feat", "fix", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("anchor", result["reason"])
+        (self.task / "review.md").write_text(
+            "".join("### I%d 已签收\n位置: src/App.vue:f%d\n" % (i, i) for i in range(1, 6))
+            + "### I6 已签收\n位置: other/File.java:g\n",
+            encoding="utf-8",
+        )
+        result = fanout.assess("feat", "fix", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("outside", result["reason"])
+
     def test_report_keeps_finished_shards_and_asks_to_merge(self) -> None:
         subprocess.run(["git", "init"], cwd=self.root, check=True, capture_output=True)
         for name in ("mod-a", "mod-b", "mod-c"):

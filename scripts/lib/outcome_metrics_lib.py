@@ -10,6 +10,16 @@ import safeyaml  # noqa: E402
 
 STAGES = ("req", "arch", "code", "test", "done", "ops")
 
+# The declaration checks (2026-12-16: 56% of attempt>1 records were a missing
+# report line, not failed work). Counted separately from real check failures
+# so the trend line shows whether the brief skeleton is doing its job.
+FORMAT_CHECKS = frozenset({
+    "assumption-declared", "assumption-tagged", "facts-first", "facts-sourced",
+    "drift-declared", "knowledge-declared", "idea-declared", "forecast-declared",
+    "s0-declared", "deliver-gates", "instrument-registered", "red-first",
+    "report-parsed", "scope-declared",
+})
+
 
 def parse_at(raw) -> dt.datetime | None:
     if not raw:
@@ -86,6 +96,7 @@ def rework_from_records(repo: Path, since: dt.datetime | None) -> dict:
         "retried": 0,
         "rejected": 0,
         "check_fail": 0,
+        "format_fail": 0,
         "by_agent": defaultdict(lambda: {"retried": 0, "rejected": 0, "check_fail": 0, "records": 0}),
     }
     for pattern in record_paths.REPO_GLOBS:
@@ -118,6 +129,12 @@ def rework_from_records(repo: Path, since: dt.datetime | None) -> dict:
                 if fails:
                     out["check_fail"] += fails
                     bucket["check_fail"] += fails
+                # A record whose only FAILs are declaration lines is format
+                # rework however the retry was numbered: the wasted attempt
+                # is counted on itself, not on the retry that finally landed.
+                failed = [k for k, v in checks.items() if str(v).startswith("FAIL")]
+                if failed and all(k in FORMAT_CHECKS for k in failed):
+                    out["format_fail"] += 1
     out["by_agent"] = dict(out["by_agent"])
     return out
 

@@ -70,6 +70,7 @@
 | `baseline_item_id` | 有密封 `baseline.yaml` 时必填；验收尺是基线 item，不是后来发挥的句子 |
 | `dimension` | 维度表 |
 | `runner` | `{ kind, module?, selector?, command?, env? }`。`parallel: true` 只对 `maven-*`：这些 selector 不共享该模块的 `target/`，`fanout.py` 才把同一模块拆开。缺省不拆 |
+| `env_requires` | 可选；这条 case 跑绿需要、且只有人能提供的环境前提（真实账号、可见实例 id、导出的 storage state）。列了它，`check-feature` 在 plan 阶段就打 `SIGNAL: PENDING-ENV`，缺项没补前该 case 保持 `UNPROVEN(PENDING-ENV)`，不派执行者去把环境跑一遍才发现前提不成立。单测/mock 能覆盖的不列 |
 | `accepted` | 人改 YAML 或确认用语全签；plan 走 `auto` 时随之全部 `true`。`false` 则 `run` 跳过并 `UNPROVEN` |
 | `status` | 只许 `PASS` \| `FAIL` \| `UNPROVEN` |
 | `evidence` | 日志相对路径，或未跑原因。分片执行的 `PASS`/`FAIL` 写在票内 `verify/evidence/<case-id>/`。单 agent 执行仍可用 `{module}/target/verify/<case-id>/` |

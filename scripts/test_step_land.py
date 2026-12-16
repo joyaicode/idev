@@ -96,6 +96,14 @@ class StepAndLand(unittest.TestCase):
         self.assertIn("必读: " + str(KERNEL / "deliver" / "SKILL.md"), out)
         self.assertIn("IDEV_ROOT: " + str(KERNEL), out)
         self.assertIn("workflow.py land c", out)
+        # The report skeleton rides in the brief: a fresh-context agent that
+        # starts with every required line does not lose a round to a missing
+        # declaration (2026-12-16: 56% of attempt>1 were exactly that).
+        self.assertIn("回报: 按你定义里的回报格式", out)
+        for line in ("SCOPE:", "READ:", "CHANGED:", "REVERT:", "CHANGE_KIND:",
+                     "CANON_TRIGGER:", "TABLE_HIT:", "IDEA_HITS:", "FACTS:",
+                     "DOC_DRIFT:", "ASSUMED:", "KNOWLEDGE:"):
+            self.assertIn(line, out)
 
         out = self.conductor("land", "c", COMPLETE)
         self.assertIn("DELEGATE c -> idev-reviewer", out)

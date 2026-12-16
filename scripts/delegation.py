@@ -1110,6 +1110,53 @@ def domain_directive(record: dict) -> list[str]:
     return lines
 
 
+def report_lines(kind: str, agent: str, brief: dict | None = None) -> list[str]:
+    """The report skeleton for this kind/agent, gated by the same conditions
+    run_checks gates on — print_brief prints it so a fresh-context agent
+    starts with every required line instead of losing a whole round to a
+    missing one (2026-12-16: 56% of attempt>1 records were exactly that).
+    """
+    brief = brief if isinstance(brief, dict) else {}
+    lines = [
+        "STATUS: PASS|FAIL|UNPROVEN|BLOCKED(brief|env|logic|domain)",
+        "EVIDENCE: <产出文件路径，PASS 必须能被别人打开>",
+    ]
+    if agent in kind_agents.FACTS_AGENTS:
+        lines += [
+            "FACTS: <结论建立在什么第一手材料上：codegraph / 源码 file:line / 命令输出 / git；只写文档不算>",
+            "DOC_DRIFT: <文档与代码不符处，写清哪页哪句；没遇到写「无」>",
+            "ASSUMED: <没验但结论依赖的前提，一条一行标 [承重]/[非承重]；没有写「无」>",
+            "KNOWLEDGE: <检索了几轮、关键词、读到的出处；没检索写「无」>",
+        ]
+    if agent == "idev-deliver" and kind == "deliver.advance":
+        lines.append("KNOWLEDGE: <检索了几轮、关键词、读到的出处；没检索写「无」>")
+    if agent == "idev-coder":
+        lines += [
+            "SCOPE: <这轮打算改哪些 file:symbol>",
+            "READ: <动手前读过的 file:symbol>",
+            "CHANGED: <实际改动的 file:symbol；没改写「无」>",
+            "REVERT: <一键撤销锚点，如 git checkout -- <文件>>",
+            "CHANGE_KIND: local|结构|行为",
+            "CANON_TRIGGER: <§1 场景信号；无写「无」>",
+            "TABLE_HIT: <§1/§2 命中，命中必须当轮改掉；零命中写「零命中」>",
+            "IDEA_HITS: <写码时的念头表命中；零命中写「零命中」>",
+        ]
+        if kind == "review.fix":
+            lines.append("RED_FIRST: <每条 I* 先红后绿的证据>")
+        if kind == "ops.instrument":
+            lines.append("INSTRUMENT: <本轮登记/移除的 I#；没动写「无」>")
+        if brief.get("pattern_hints"):
+            lines.append("FORECAST: <arch 预判命中或被推翻；没有写「无预判」>")
+    if agent == "idev-deliver" and kind == "deliver.advance":
+        lines += [
+            "GATE: check-feature <stage> = PASS|FAIL(<几处>)|不适用",
+            "GATE: stage-gate <stage> = PASS|FAIL(<几处>)|不适用",
+        ]
+    if agent == "idev-ops" and kind == "ops.classify":
+        lines.append("ARTIFACT: MATCH|AHEAD|UNKNOWN (artifact-match.py；KIND: feature 时必填)")
+    return lines
+
+
 def signals_of(record: dict) -> list[str]:
     """What in this report needs a person's decision before the step passes."""
     raw = str((record.get("report") or {}).get("raw", ""))
@@ -1567,7 +1614,12 @@ def cmd_replay(args: argparse.Namespace) -> int:
         elif line.startswith("REBRIEF"):
             print(f"# {line}")
     print("禁止: 写 sealed/accepted/aligned/resolved/reopen_baseline/semantic_gate.*;改密封基线正文")
-    print("回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填")
+    # Same skeleton print_brief prints, so a retry brief carries it too:
+    # the retry is the round that most often lost a declaration line.
+    for line in report_lines(
+        str(record.get("kind") or ""), str(record.get("agent") or ""), record.get("brief") or {}
+    ):
+        print("  " + line)
     print()
     print("# 这是打印,不是重派。派不派、派给谁仍是导体的决定。")
     return 0

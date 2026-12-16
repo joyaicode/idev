@@ -64,6 +64,7 @@ is_background: false
    `mode=test` 的维表**六族每一维**至少一条 case 或显式 `UNPROVEN`。四类原因是 `conductor-eval` 的 `unproven_reasons` 既有取值,照用。
    票里有 `deliver.yaml` 时,每条 case **必须同时挂** `slice_id` 与 `baseline_item_id`。
    **selector 必须指向含该 case `assert` 语句的测试类** —— 配置绑定/冒烟类同名测试不算覆盖;起草前先找到断言落点再回填 runner。
+   **跑绿需要只有人能提供的环境前提（真实账号、可见实例 id、导出的 storage state）时,写进该 case 的 `env_requires` 列表**（plan-schema.md）。`check-feature verify-plan` 对它打 `SIGNAL: PENDING-ENV`。写它不是为了免责——缺项没补时该 case 就是 `UNPROVEN(PENDING-ENV)`,run 轮不派你去把环境跑一遍才发现前提不成立;补齐后正常跑。单测、mock、本地起的容器能覆盖的不列。
 6. 起草完先扫测试气味：F5 断言取自契约或用户现象，不从实现反推；C26 一测一方向、最小 setup、Input/Expected/Actual；C28 套件金字塔与快速重跑；C29 随机失败 / 跳过 / 长期红灯当轮处理；C30 stub 优先、mock 只验对外副作用。命中先改 case，不改基线。
 7. 写 `<票目录>/verify/plan.yaml`,**`accepted: false`**。然后跑门禁:
    ```bash
@@ -81,6 +82,7 @@ is_background: false
 1. 读 plan:`accepted != true` 则**拒跑**,回报 `BLOCKED(brief)`。
 2. **不跑** `check-feature verify-plan`、不把该项 FAIL 当运行门禁、不请人再签(H4)。
 3. 只跑 `cases[].accepted == true` 且 runner 可执行的项。日志落 `{module}/target/verify/<case-id>/`。
+   **case 带 `env_requires` 且缺项还没补时,不起环境、不跑该 case**——直接回写 `UNPROVEN(PENDING-ENV)` 并在回报 `GUIDE:` 写明缺什么(哪个账号、哪个实例 id),交导体并进决策包。2026-12-14 的 instance-change 票上,两轮 verify.run 共 3.4h 起了三件套、跑完 spec 才发现缺真实 editor 账号——`env_requires` 就是防这个的。其余 case 照跑。
 4. **每条红的 case 都记一轮签名**:
    ```bash
    python3 $IDEV/scripts/failure_signature.py append --feature <f> --log <日志> --delta 0

@@ -520,6 +520,21 @@ def plan_signals(plan: dict, baseline_items: list[str], has_baseline: bool) -> l
                  if as_str(c.get("baseline_item_id")) not in baseline_items]
         if extra:
             out.append("cases not derived 1:1 from the baseline: %s" % ",".join(extra))
+    # env_requires: a declared environment prerequisite (real account,
+    # visible instance id, storage state) that only a person can supply.
+    # Declared at plan time so the runner wave does not spend hours starting
+    # the stack only to discover the premise is missing (2026-12-16:
+    # instance-change-tab-and-topology-perm burned 3.4h of verify.run on
+    # exactly that). PENDING-ENV is a declared state, not a failure.
+    pending = [
+        "%s:%s" % (c.get("id") or "?", req)
+        for c in raw
+        for req in (c.get("env_requires") or [])
+        if str(c.get("status")) != "PASS" and str(req or "").strip()
+    ]
+    if pending:
+        out.append("cases waiting on environment prerequisites (PENDING-ENV): %s"
+                   % ",".join(pending[:12]))
     return out
 
 
