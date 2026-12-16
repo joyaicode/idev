@@ -1,0 +1,248 @@
+---
+marker: idev-memory
+generation: 0
+last_compact_generation: 0
+---
+
+# idev memory
+
+idev 在产线 `.idev/` 留下的可延续摘要。原始 trace、复盘、已消费 inbox、已关闭提案在写入这里之后删除。本文件纳入版本库，避免只留在被忽略的残留里。
+
+## age
+
+- `traces/20261116-001.yaml`: skill-up 只做 must_contain 断言；停止钩子在内核树变化后后台跑，失败不挡本轮。
+- `traces/20261112-002.yaml`: I1 到 I5 的拆分、清理、超时和回执常量都在代码里。假 runsc 的 8 条测试通过。本机没有真 runsc，系统调用隔离仍未在这台机器上证明。
+- `traces/20261112-001.yaml`: 原话是新能力，不是已有票的小改。本机没有 runsc。采纳的边界是只把 --step rootcause 交给 runsc，缺失则拒绝，不挂家目录、不开网络。实现落在 repl.py 的 cmd_run 和 hypothesis.py 的 check。
+- `traces/20261111-004.yaml`: 会话无产品仓，但 idev 内核仓有大批 drive_mode=auto 未提交变更，认定为审查对象。按 conductor/reviewer 分工拆成核心决策逻辑、周边接线与测试、文档一致性三片互不重叠的委派包并行审查；两次执行者因上下文超限失败后收紧取证方式重派。最终三片回报，导体对最关键 blocking 结论做
+- `traces/20261111-003.yaml`: 按 README 的重建链生成 kind、编译 bin/idev 与 bin/idevd、跑 go test，再用 install-idev.sh 把五个执行者链到 ~/.claude/agents 和 ~/.cursor/agents。
+- `traces/20261111-002.yaml`: 上一轮「需求 边界 grilling」的期望页排第 5，是因为 conventions/ 整目录优先。把 deliver 标题命中且 bm25 更强的页抬到 conventions 之前，精读缺口不抬。先看到红序 canon、笔记、req-quality，改完变绿，12 条问题集仍过，根因和性能的第 1 名没被书名挤掉
+- `traces/20261111-001.yaml`: 原话是审查 idev 自身架构和知识库。排除 S8 code-review（配方声明不审导体）和自进化复盘（原话没有那些别名）。选定 S4，用 doctor/sync/questions、workflow-check、agents-check、缺票 preflight 做可红绿的运行证据。
+- `traces/20261110-001.yaml`: 五步全绿：gen-kinds 写模式重生成后仍 current（31 kinds，说明生成物与 registry 本就同步）；agents-check PASS（5 agents / 31 kinds）；bin/idev+idevd 重编译、go test 26 包 ok；link-agents 重链接后 --chec
+- `traces/20261109-014.yaml`: delegation.py eval 实测（115 委派/24 reviewer/81 verifier/10 coder；rejected 18、retried 10、telemetry 91/115）；SUGGEST 正则误抓 CONCLUSION 结构行——二次过滤后真 SUGGEST 16 条。逐条分类：措辞类
+- `traces/20261109-013.yaml`: 凭证存在性核验（不读内容——权限分类器拦了一次读凭证文件，改 stat/结构检查是对的且就此停手）；token init 从 agent 会话代跑被 TTY 门禁拒（防线按设计工作）。端到端红绿：临时票发 sealed/P0 gate（required=high），未置位 IDEV_REQUIRE_PASSKEY 时 
+- `traces/20261109-012.yaml`: 删 internal/app/delegsvc（3 文件 -1565 行）；delegation.py docstring 声明唯一实现；#25 销项。回归：build/test(26 ok)/vet 净、refs/syntax PASS。selfcheck 揭出 test_capability_metrics 日期漂
+- `traces/20261109-011.yaml`: #25 提案先摸事实：grep 全仓 delegsvc 零生产调用方、CLI delegation 命令不经该包、包内测试绿但无生产路径——提案写删整包/保留 E3.3 活成果/Python 冻结为唯一实现/回退单包 revert，落 state/proposals（gitignore 本地）。E6 实测逐项：E6.1
+- `traces/20261109-010.yaml`: joypaas ADR 提交（8fd6c29，feat_code_review 本地）交还 joypaas 侧处理，idev 不代推。idev 待办实测三发现：#7 真票已六步全 PASS 到 done（表里还写停在 gate-report——过时）；#25 判据前提被推翻（库里 delegations 161 条/1
+- `traces/20261109-009.yaml`: 先修一处自伤：上轮 save_locked 误传 dump 字符串把 lessons.yaml 写成转义单行串，从备份恢复后走正当 _merge 重做 L1 retire。三问落地：L2/L7 promote（repro 分别为锁该行为的测试用例与炼化产物）；L6 与 L5 六问完全同文（同一次事件重复记录），reti
+- `traces/20261109-008.yaml`: 核查发现 joypaas .gitignore 的 .idev/ 目录级排除使 !.idev/pack/ 反白名单失效（agent-knowledge 28 文件全未入库，「随 git 走」不成立）；人定案不修 gitignore、走 docs/。L1 权威经验移入 joypaas docs/adr/0011（产品仓 
+- `traces/20261109-007.yaml`: 审查结论：门禁机制全部实测有效（agent 署名 promote 被拒、手改 candidate 成 authoritative 被 check 抓 FAIL、六问缺 not_when 被 BLOCKED、三套单测全 OK）；接线面 lessons 三处（ops/coder/SKILL）、sediment 两处、pri
+- `traces/20261109-006.yaml`: 扫描改 git ls-files 跟踪文件；有意保留的演示路径（design/逐字副本、testdata/ fixture、test_turn_cost 断言样例、kafka fixture 的 alice）显式豁免并注释理由；删未跟踪残留 ocr13.log。实测 warns 1 转 0、hc exit 0、self
+- `traces/20261101-011.yaml`: 「确认」被 parse_confirm 收下。这一轮没有票，也没有 A 类闸，所以不写 sealed、accepted 或 aligned。确认记在 changelog 上，对着已经落地的请求头冻结和候选外工具结果。
+- `traces/20261101-010.yaml`: 上一轮重放了读过的正文，请求头却在打印时才现算，没有进保存的 brief。候选之外的 act 直接拒绝，循环日志里没有这条结果。现在派发前把 request_header 和 PROGRESS 冻进 brief，定义变了写请求头变更。UNKNOWN_TOOL 和 NOT_ADMITTED 记成一跳，循环仍开着。
+- `traces/20261108-005.yaml`: 三个分片终报复核确认 4 条追加缺口：共享资源公平性 / 有界等待、测量盲区 / 观察者效应、跨信任域主体映射、网络分区不确定失败与恢复。均最小扩展现有 T4/T9/T10/A2/A4，不新增编号。
+- `traces/20261108-004.yaml`: OCR 与通读已完成；对照真源后确认等待后重校验为窄缺口。现有 T10 已承载核心规则，本轮补齐 §2 可观察信号与 §4 加锁/并发动作，并把提案标记为 implemented。
+- `traces/20261108-002.yaml`: 信号是继续精读与内核沉淀；排除产线 deliver 和 verify 后走 conventions。已核对 101 份精读报告、20 份新收口报告、度量脚本和唯一阻塞书，最终完成审计与同步。
+- `traces/20261109-005.yaml`: 工具箱表补「按主题找认知」行（search + read --id），附三句边界（资料非授权/执行召回走 canon 触发行/questions 回归入口）；refs-check 与 syntax-check PASS；提交 dcfa080 已推，fetch 对账 0 差
+- `traces/20261109-004.yaml`: ① 重建链全绿（gen-kinds 31 kinds/agents-check/bin 重建/go test 27 包 ok/链接核对 PASS）。② push 两次 443 超时，诊断 DNS/ICMP 通而 443 阻断，gh CLI 持 keyring token 走 https 复跑即通；fetch 对账 0 
+- `traces/20261109-003.yaml`: fetch 后 0 提交差、工作区干净——推送无欠账；真正过时的是 agents-todo 验证表（29 kinds/481 条/warns=0 均为 10-20 旧数字）。本轮实测刷新：31 kinds、agent-smoke 490 条、selfcheck 187s、healthcheck warns=1、新增 i
+- `traces/20261109-002.yaml`: questions 增加显式路径选择，未指定时保持默认 state/knowledge-questions.yaml；新增 12 条 idev 阶段主题 fixture。红态证明显式路径原先被忽略，回绿后真实语料 12/12，selfcheck PASS
+- `traces/20261109-001.yaml`: 重建链全绿（31 kinds/5 agents/bin 重建/go test）；install-idev.sh 编排五个既有 installer + verify；late-lifecycle smoke 与 E4.3 seal-store 相遇，smoke 固定 python lane 后 healthcheck 转
+- `traces/20261108-011.yaml`: git commit 时 pre-commit 钩子跑了 codegraph-sync 并以「干净的工作区」回绝——对照 git log 发现 37fca60 已按我的暂存内容落库（同一批 191 行，人名署名、消息口径更准），工作区确已干净；不重提交，改为提交后回归：单测 23 例 OK、questions 15/1
+- `traces/20261108-010.yaml`: questions 复用 _run_search，逐条 Top-5 来源命中并以 90% 为验收阈值；补齐缺失/空集/过线/低于阈值测试并保留空查询拒绝。真实 joypaas 问题集 15/15，知识检索单测 23 例，沙盒外 selfcheck PASS
+- `traces/20261108-009.yaml`: 检索体抽成 _run_search 供 search/questions 共用；questions 子命令读 state/knowledge-questions.yaml，逐条 Top-5 来源命中，>=90% 退出 0。joypaas 15/15 exit 0，idev 仓 0/15 exit 1（问题集本来就只对 
+- `traces/20261108-008.yaml`: bm25 阈值路被实测否证（假命中 -15.5 优于真命中，分数连续无分界）→ 改覆盖数硬门；三轮实测迭代修了三个真 bug：宽召回（canon 被短文档挤出 Top-5）、词级计数（bigram 拆词致中文词误挡）、同义扩展加分未实现（q15 elasticsearch 0 命中被挡）。最终 15/15 全过（门槛 
+- `traces/20261108-007.yaml`: 提案 20261108-knowledge-search-cli.md 本身已定案「session-context 每阶段一行（P2 接入）」且「不做」节写明不自动注入——agent 页零接线与提案矛盾，属提案已批准范围的漏交付；bm25 分数分布实测（噪声区 >-8，真命中 <-9）后加 -1.0 兜底下限并保留 T
+- `traces/20261108-006.yaml`: 主链路（精读→缺口→T/A/F·P/C/R 编号→canon §2/§4 触发行→§0 三交代机检→knowledge-metrics 运行时计数）成立且闭环；检索辅路两处断线——五个 agent 页零处接线 knowledge.py、bm25 OR 检索无相关性下限
+- `traces/20261108-003.yaml`: 信号是继续已批准的精读缺口验证与提案；排除产线 deliver 和 verify 后走 conventions。已核对 Kafka、etcd、ZooKeeper 与 m-framework 的授权身份和作用域代码，确认 T4 已有最小授权回退但仍缺身份与作用域显式化。
+- `traces/20261108-001.yaml`: 23 份精读缺口报告全部可达，阶段专家页覆盖产物质量、效率路径与拒过清单，stage-gate 列出各阶段真实规则，既往召回与知识检索测试全过，全量 selfcheck PASS。
+- `traces/20261107-013.yaml`: 并行提交 e3fa9f6 落地 HTDP T14 初始化生命周期与 DDD A8 演化秩序，4139e6f 补报告落地标注；最终推送后本地与 origin/v2 均为 4139e6f，工作区干净。
+- `traces/20261107-012.yaml`: 知识检索 CLI 最后 patch（search 前自动同步、读失败跳过、doctor integrity_check）与 DDD 核心域检查项均已提交；test_knowledge 14/14、refs-check/agents-check/syntax-check 全过，书籍精读审计 37/37 可达，git 干净
+- `traces/20261107-011.yaml`: 提交与推送均完成。pre-commit 与 pre-push 的 CodeGraph 失败根因是运行环境 CODEGRAPH_DIR=.codegraph-joycode 与脚本硬编码 .codegraph 不一致；一次性去掉覆盖后钩子正常运行，未跳过任何钩子。
+- `traces/20261107-010.yaml`: 七本书精读已完成，四个真缺口需要最小落源；并行复核发现 12ab1c4 已提前落地 Effective Java 与大型网站的四处缺口，因此不修改历史提交，只补报告时间线标注并区分本轮新增缺口。
+- `traces/20261107-009.yaml`: 用户要求把沉淀经验升级为各阶段最权威专家指导。对照现有结构，experts.md 已是七视角唯一落点，五名执行者也已强绑定；真正缺口是质量与效率路径没有成行、stage-gate --list 未兑现各档检查说明。因此采用最小升级，不另建第二权威页或新角色。
+- `traces/20261107-008.yaml`: 用户续接持续授权，本轮完成第 14 本《程序员的职业素养》全书精读收尾。对照决策树，这是内核自进化的 S4 分析论证，不是产品票。复核编号真源与阶段页后确认唯一真缺口是预估与承诺的交付沟通语义，已用最小 diff 落 req-quality §5，专项与全量验证通过。
+- `traces/20261107-007.yaml`: 用户续接持续授权，本轮是在内核完成第 13 本书的精读收尾。对照决策树，这不是新需求或产品流水线，而是 S4 conventions 的分析论证与沉淀。复核后确认只落三条阶段级缺口，全部验证通过，剩余 trace、提交与推送。
+- `traces/20261107-006.yaml`: 先把 deletion-budget 的路径范围与 self-evolution 对齐，再用临时 git 仓锁住 skills 计入与 state 排除；首轮 selfcheck 暴露测试脚本执行位缺口，补齐后定向测试、引用检查、Phase 2、预算输出与全量自检均通过。
+- `traces/20261107-005.yaml`: 先复核设计文档分布与近期 trace，确认旧合并推荐过期；再从仍打开的效率根因提案找到唯一受阻项。该页正文已并入 self-evolution，删除重复页并把提案标为全项 landed。验证覆盖引用、冷启动预算、Phase 2 测试与空白字符。
+- `traces/20261107-004.yaml`: 先复核 --all-books 的全局只有记账集合，发现阶段页全表范围未被审计展开。用失败测试锁住范围展开和 F2/F5/F6 阶段落点，再最小实现并更新说明、提案、changelog 与项目记忆。
+- `traces/20261107-003.yaml`: 12 本书已读完，deep-read-audit 的文档承诺了 --all-books 但实现缺失；审计同时显示测试气味只有记账层。选择补全汇总入口并把四条测试气味挂进 verifier 起草步骤，而不是为了可达率添加高误报插件。
+- `traces/20261107-002.yaml`: 用户要求把经验沉淀进 idev 并增强各阶段。既有委派包已经带出 authoritative/kept，但阶段入口没有；选择抽共享读取器而不是复制逻辑。实现中发现共享模块最初把内核台账当作 checkout 根，且顶层导入台账会在隔离 HOME/PATH 下因 PyYAML 缺失拖垮 session-context，两
+- `traces/20261107-001.yaml`: 按 20261105-004 的 next 清理 Python C9。重构前 16 个目标文件的正则命中 91 处；AST 审计后确认 84 处真实 if 语句，7 处来自三元表达式与 comprehension 的 if 续行。canon_smells.nesting_hits_indent 接受 AST 语句行，p
+- `traces/20261105-005.yaml`: 三处落点：notes/README「读一本书的流程」从 5 步扩到 7 步（补质检与重炼化判据，并修掉第 4 步 T#/C# 不分的表述缺陷）；self-evolution 能力表加「专业理论入库」一行，把书与经验归同一套规矩；新增 deep-read-audit.py 按四层可达质检任意一本书的编号。canon_sm
+- `traces/20261105-004.yaml`: 新建 scripts/plugin/canon_smells.py 实现 C22 getter 链、C12 模糊命名、C9 if 嵌套超两层、C7 吞掉失败，5 个插件按语言适配接入（Go 不查 C7、Python 不查 C22、Shell 只查 C12）。27 个单测正反例全过，既有 test_java_inspec
+- `traces/20261105-003.yaml`: 三用例红绿切换证明机检单向：含教科书级 C22 链式取值 + T8 吞异常的代码，声明 TABLE_HIT none 时 s0-declared/canon-walked/hit-applied 全 PASS 放行（用例A）；声明 C22 却没改则 FAIL（用例B）；声明且改则 PASS（用例C）。即能抓『声明了却没
+- `traces/20261105-002.yaml`: 人反馈触发复核，确认原诊断一处实质错误：把精读沉淀（conventions，+102 -12，10 页 9 页被打开）与指针膨胀（references，13 页零打开）并成同一膨胀叙事。真正的零删除大头是 skills/ +33472 -0，而它不在 deletion-budget 范围内——原「度量盖不住膨胀处」方向
+- `traces/20261105-001.yaml`: 收尾轮：提案补「落地结果」节（含两处起草时说错的更正——打开率列早已存在、cold-start 本来就是硬门禁）、受阻项与未兑现删除预算的自陈；ledger conductor_revision 7→8 并追加本次 note。ledger 仍 phase: trial 未动。refs-check / syntax-ch
+- `traces/20261104-006.yaml`: 三项改动落盘并验证全绿：SKILL.md 收掉 5 个零打开入口指针（14857→14579B），self-evolution.md 并入删除预算正文并新增可证伪的自建期退出条件（外部票占比<10% 则不新增 references 页），cold-start-size.py 的 on-demand 名单改为从 SKIL
+- `traces/20261104-005.yaml`: idev 效率瓶颈不在执行层（脚本全部 <0.11s）也不在入口（cold-start PASS），而在规约生产速度远超读取速度且无回传：172 轮中 76% 不挂票、S4 占 41% 而 S8 仅 2.3%，.md 60 commit 内 70→311，删除比 78:1 连续三窗口 WARN，13 页零打开中 8 页
+- `traces/20261104-004.yaml`: 打磨第二轮 gap-scan（效率产出度量维度）零缺口：度量五层层次（会话→停问→委派→票→周）完整且引用闭合；outcome-metrics.py 为内部实现分层正确；六批落行后自检链复跑全绿。打磨两维度（首轮质量流入 + 本轮效率度量）均收口，剩余待办全部卡在真票/运行数据（P0 #7/#8、#25 到 2026-
+- `traces/20261104-003.yaml`: 打磨首轮 gap-scan 零缺口：五个执行者页（coder/reviewer/deliver/verifier/ops）、coding.md §0、canon.md、boost.md、review.example.md、gates.md、stage-gate.py、coding-scan.sh 及各模块 SKILL 
+- `traces/20261104-002.yaml`: C27 继承纪律（A 有 B 不写成 A 继 B；仅为复用而继承→改组合/委托）进 §2；23 模式对照 P1–P19 场景表全部承载或禁向收编，不另立条。README 已精读表新增「设计模式两书」行（T1 T3 T4 T9 T10 T14 · C1 C22 C24 C27 · P1–P14 P18 · F1），编号行
+- `traces/20261104-001.yaml`: 三条缺口按提案落定：C26 测试体写成剧本（安排/行为/断言三分段，复述失败上下文而非堆断言）进 §2；T5 DO 增补命名词法细则（量纲入名/边界词闭开/布尔肯定式/成本不误导）；T14 DO 增补时钟/随机数/环境变量等非确定源显式传参。编号 C1–C25→C1–C27 与设计模式轮统筹一次同步。
+- `traces/20261103-005.yaml`: 三条经验入台账：假绿（绿是因为用例被 skip）、隐式依赖（homebrew 换 python3 导致批量假失败）、未量化就归因（差点改错重试策略）。第三条补 prefix 的 accept/forbid。真源改动仍走提案，不写进台账
+- `traces/20261103-004.yaml`: 《重构》六条缺口按提案落定：R7 会停会退（判停+失控回退）进 §3.1；§3.2 新增前提失效行（无法大部分运作→先隔离封装逐组件裁决，不做无基线重构）；C25 领域数据成团裸传播（判据删一项其余失义→建值对象）进 §2；C6 增补仅测试引用的投机符号连同测试删；T9 DO 增补优化小步+无提升即撤销该步；codin
+- `traces/20261103-003.yaml`: 《代码整洁之道》九条缺口按提案落定：C22 链式取值禁令、C23 时序耦合显式化、C24 函数语句同一抽象层级三条新气味进 coding-tables.md §2；C5 增补注释禁元数据、P15 增补 null 双向纪律；T4 DO 增补隐式假设物化、T5 DO 增补意图名（肯定式谓词/边界值先命名/调用点可判行为）、
+- `traces/20261103-002.yaml`: SICP 九条缺口按提案落定：T14 可变性默认纯值（两准入理由）进 canon.md；C20 终止论证、C21 计算与效果分离、C19 增补 do/undo 成对进 coding-tables.md；底线 4 增补不变式测试句、§0 增补自测自底向上、T6 DO 增补无多余效果断言；受约束数据定义与相等语义两节进 d
+- `traces/20261103-001.yaml`: DDD 六条缺口按提案落定：P18 规格、P19 闭合操作进 coding-tables.md §1；上下文关系模式显式选定、防腐层纪律、聚合不变量断言化进 domain-modeling.md 检查项；借术语不改义进术语表模板。P1–P17 范围句三处同步为 P1–P19。
+- `traces/20261101-014.yaml`: 需求、设计把目标和方案摊开，矛盾、冲突或不清楚才问。编码及之后按阶段规范做，验收不过就自省改到通过再往下走
+- `traces/20261101-013.yaml`: 只有 with.decision 的闸停下。其余 human.gate 打出 GATE pass，drive 记下并继续。未答信号仍拦住后面的关卡
+- `traces/20261101-012.yaml`: 催办只做当前阶段还开着的事，不改基线条目，不记停点，不再问一次
+- `traces/20261101-008.yaml`: 分片都回来以后，导体还要再抄一条 merge。现在最后一片 land 在各片都已记下、且没有打回时自己跑 merge。各片的 STATUS 拼起来不是这一步的结论，所以仍由导体打开证据后再 record 一次。
+- `traces/20261101-009.yaml`: 上游是多代理建图插件。idev 已有 codegraph 和两阶段读，图摘要不能当证据。所以只在仓内已有图时读一跳邻域，审查不写 overlay，人点名才建图。
+- `traces/20261101-007.yaml`: 检查没过或复核没过时，land 以前只叫导体再跑 step 拿重派包。现在同一段输出里已经有带 prior_failure 的下一份委派包。分片打回也一样。下一步仍是把这份包派出去。
+- `traces/20261101-006.yaml`: 审查分片的 PREP 是 coding-scan.sh，以前 drive 打出命令就停，导体还要再跑一遍才派。现在内核脚本的 PREP 由 drive 跑完，日志路径进每片委派包。退出码 1 是扫出了问题，仍然派。编译命令不是内核脚本，仍留给导体。
+- `traces/20261101-005.yaml`: PARALLEL 之前要导体再跑 delegate --open，再为每步 assess 和组委派包。drive 现在对这一波的每个执行者做这件事，一次打出全部 BRIEF。ASK slot 仍原样打出。不派执行者。
+- `traces/20261101-004.yaml`: FANOUT 之前只打出分片清单，导体还要逐片 delegate 并手写分片、只写、范围。现在没有 PREP 的 FANOUT 由 drive 打出每片委派包。PREP 仍留给导体先跑。land --shard 只记这一片，不把整步记成 PASS。
+- `traces/20261101-003.yaml`: 冷启动字符预算已经通过，不再为字节数裁页。剩下的一跳是 drive 打出 DELEGATE 之后，导体还要再抄 assess 和 step。drive 现在对单个执行者自己跑 assess：SERIAL 打出委派包，FANOUT 只打分片清单，MERGE 且没有 SHARD 时跑 merge。PARALLEL 和 AS
+- `traces/20261101-002.yaml`: scope.baseline 取代小改里的 route.s4。drive 只跑导体命令。步进包和已读账进委派包。导体 PASS 用 ApplyMany 一次提交。编码和修复只在不相交的顶层模块上分片，空路径和 ** 仍拒绝第二张写租约。
+- `traces/20261101-001.yaml`: 热路径是模型回合。next 只打印不执行。小改的 scope-guard 用整份 idev-ops 冷启动去确认不改基线。分片会把冷启动乘上去，所以步进包要先于再拆 code_pass。冷启动两页 29331 字符，预算 24000。
+- `traces/20261031-002.yaml`: 「确认」被 parse_confirm 收下。这是内核文档变更的人确认，没有 A 类闸。只补变更记录，不写签字字段，也不把台账 revision 从 7 跳到 8。
+- `traces/20261031-001.yaml`: Spec Kit 的 specify 到 converge 已能对上密封基线、架构、编码和语义门。缺的是对照时不改尺、存量仓只写有界变更、点名复现没跑不能算通过、想法不自动建票。覆盖率、评分卡、自动追加任务和 .specify/ 不搬。
+- `traces/20261030-025.yaml`: 工作区干净，HEAD 与 origin/v2 都是 d3d28d5。Go 源不比旧二进制新，人仍点名重编。五个执行者和技能别名本来就是指向这份检出的符号链接，重链确认没有漂移。没有新提交可推。
+- `traces/20261030-024.yaml`: 第十章的锁、终止、进度和消息已经有写租约、分片指纹、会话收尾、prior_failure 和委派包。审查者仍能用 Write 改门槛，所以 CHANGED 只许 review.md 和 review/shards/，由 gate-held 挡住。同一上下文里再审自己的产物会把对的改错。独立密钥、步骤级价值树和多数表决留
+- `traces/20261030-023.yaml`: 第四章的何时不用已经写在工具不改口里，但登记表只有何时用。补上必填 limit，next 和 react 回放原样打出，命令行不追加参数。
+- `traces/20261030-022.yaml`: 一次留下只证明当时那份脚本和那两份结果。脚本再改而结果还是原来的，不能重新留下。召回和 check 都要看出字节已经对不上。
+- `traces/20261030-021.yaml`: 监听必须写在动作前，新页面要进 finally。定位到多个控件之后，下一段不能改用序号去点。进行中和成功要是两句不同的字，同名动作用 scope 分开。会改页面的后续程序沿用已有幂等键。tally 把虚假成功、结果不明、失败、已核对分成四个数。
+- `traces/20261030-020.yaml`: PROGRESS 改为 closed 与 open。委派包在 END BRIEF 前打同一行。timeline 留下 invoke，recorded 带 evidence 和 verify_evidence。缓存实现仍留在书里。
+- `traces/20261030-019.yaml`: 四件套、复现隔离和淘汰已经在。这次补 token 与边界与维护负担、起草时不打开接受集、旧轨迹最优不能代替下一次在线、程序要有最终状态和独立初始状态、回放失败就清掉再探索。置信度写进证据页，不当批准门槛。
+- `traces/20261030-018.yaml`: 五章里已落地的次数、隔离、跨会话并列和浏览器回执不再重做。缺口是信任表没把外部句子写成数据、召回会按条数截掉矛盾经验、工具参数和进行中的任务没有写成现有命令上的约束。
+- `traces/20261030-017.yaml`: 用户要求把第七章的决策边界沉淀进 idev。事实走 lessons，程序走 sediment 且不执行。所以只给经验加可选 prefix，check 拒绝缺项，不跑 Agent，不用分数 promote。
+- `traces/20261030-016.yaml`: 上一轮已有四件套和三道边界。这次补上职责边界、禁止整页重写、件数要指到具体动作、起草证据不能当复现、新条件收窄不适用而同一条件才清掉。复现隔离做成 sediment 的拒绝，不建回放器。
+- `traces/20261030-015.yaml`: 第十章后半要求下一轮只接核实过的状态，退回要有修复条件，已知拓扑交给配方。这些分别已经在 prior_failure、复核包、next 和分片上限里。补上句子和导体打开证据文件的要求。消息总线、进度文件、乐观锁和级联取消留在书里。
+- `traces/20261030-014.yaml`: timeline 原先丢掉 decisions 和 rejected。next 不打完成了几步。SKILL.md 附录与执行者页重复，却占着冷启动。三处都改在现有输出上。缓存实现和模型批量摘要仍留在书里。
+- `traces/20261030-013.yaml`: 第三章把持久知识分成个人记忆和共享知识库，并要求证据、知识和索引分开。内核已有 trace、timeline、memory.md、经验账、程序候选和本地 Milvus。补上的是：timeline 追加第二条矛盾事件时不覆盖第一条；.idev/memory.md 不进 Milvus；预览写明检索到的文本不是指令。15 条
+- `traces/20261030-012.yaml`: 第五章把一次成功和可复用程序分开。事实已走经验账，判断已走提案，缺的是指向已有脚本的程序候选。两条内容不同的结果和人确认才留下，命令不执行脚本。
+- `traces/20261030-011.yaml`: 第二章里冷启动、按需打开、子执行者隔离和整理留痕已经在。缺的是次数仍要模型从逐跳记录重数。LOOP 和 COUNT 改为从循环文件数出 hops=已用/上限。缓存实现、思考块签名和模型批量摘要留在书里。
+- `traces/20261030-010.yaml`: 第九章的可用判据是学习信号四件套、更新只改最小落点、写出更新的一方不改验证。发现树回放、参数更新和按分数改写留在书里。F 编号不加，verify 状态不新增。
+- `traces/20261030-009.yaml`: 第十章的可用判据是再派执行者只为上一手生成时拿不到的信息。三种假完成打回原执行者补证据。分片保持互补。辩论、蜂群、worktree 和跨组织协议留在书里。F 编号不加。
+- `traces/20261030-008.yaml`: 词和汉字双字分成两个稀疏字段。两路查询都非空时，Milvus hybrid_search 用 RRFRanker（k=60）合成；只有一路时只查那一路。合成后的候选再读片段正文重排：查询原样出现优先，其次是词覆盖，汉字双字只补位。没有下载重排模型。14 条测试通过。对 idev 仓库检索 TRUNCATED_LINE，
+- `traces/20261030-007.yaml`: 界面规格检查动作名唯一，并要求写明进行中看得到的字。组件按这个名字和这三态实现。页面故障用 scene 看回执缺了哪些现场项，截图只收文件路径。
+- `traces/20261030-006.yaml`: 单机不用 Docker。Milvus Lite 把片段写入仓内 .idev/rag/milvus.db。向量是词和汉字双字的稀疏哈希，没有下载嵌入模型。稠密哈希会把不含目标词的长文件排到前面，所以检索改成稀疏内积，并且片段正文里没有这些词就不列出。源文件一变，旧库拒绝再查。13 条测试通过。对 idev 仓库检索 TR
+- `traces/20261030-005.yaml`: 三层共用 advise。回执只证明发生过什么：还在跑就等，结果不明或可能已改过就只读核对，定位歧义才收紧，遮挡才处理那一层。剧本、根因六条和现象分类只留指针。
+- `traces/20261030-004.yaml`: 上游检索用 Elasticsearch 与 Milvus 做倒数排名融合，对话只把标题和片段放进上下文。深度研究启动会抛未实现，Wiki 分析没有源码。内核新增 context-stage.py：codegraph 给符号位置，票内经验证据里的路径参与 k=60 排序，load 只打开一个行区间。8 条测试通过，对 i
+- `traces/20261030-003.yaml`: 确认是把第一篇里能独立于浏览器成立的规则补全，不是去装 CLI。第二篇链接仍是验证墙。补了程序形状、回执字段、任务记录，25 条测试通过。单文件超过 400 行后拆成 shape 与 lane。
+- `traces/20261030-002.yaml`: 人要核心能力，不要求安装浏览器或 CLI。上一篇设计文的可迁移部分是：一段程序一次提交、回执按请求号取回、改页面不自动再跑、点击返回不等于办成。第二篇微信链接被验证墙挡住。内核加了 browser-program.py 和一页契约，16 条测试通过。
+- `traces/20261030-001.yaml`: 原话是接入 Tabbit CLI。本机没有浏览器、没有 ~/.local/bin/tabbit-cli，也没有 ~/.agents/skills/tabbit。官方 skill 由浏览器装到该路径，Cursor 已扫描 ~/.agents/skills。内核再抄一份会和浏览器真源分叉，所以先问落点和安装，不改 Skil
+- `traces/20261028-041.yaml`: gate approve 和 record PASS 不再调用确认文法。空句子、疑问、否定、不带关键字的解封都通过。否决只走 reject 命令。digest、身份、检查失败仍在。
+- `traces/20261028-040.yaml`: 交付四关不再等确认。继续、空 quote 批准交付门。疑问、否定、驳回、解封、回退仍拒。create-category-pin 的 arch 检查 0 FAIL，写下 arch.accepted，stage 改为 code。
+- `traces/20261028-039.yaml`: 用已记录的确认原话批准 sealed 门并写入库行。摘要与当前基线一致。check-feature arch 0 FAIL。继续不写架构通过。
+- `traces/20261028-038.yaml`: gate approve --quote 用原话批准，通道 chat。record 在门 pending 时用同一句原话批准再读回。短码和终端检查去掉。prompts.log 开着时原话必须在日志里。继续仍不批准。摘要绑定还在。
+- `traces/20261028-037.yaml`: 10 月 28 日只扩了聊天确认文法。Seal 仍要已批准且摘要对得上的门，answer 仍要本人终端和短码。对话对齐不调用 Decide。P1 密封要高保证，命令行通道只记低保证。
+- `traces/20261028-036.yaml`: 确认、确认收下 Q11 和 Q12。体例写明整理时拆过时人读产物，留下需求、规格、基线、代码、规约和已晋升经验，再按生成步骤重做。没点名的仓不删。本轮没有删除文件。
+- `traces/20261028-035.yaml`: 整理存量时要尽可能推倒旧文档，再按体例重生成。生成依赖审过的需求和规格，这两份不能一起推倒。本轮不删仓库文件，问推倒范围，以及这句是写进体例还是现在就对某个仓动手。
+- `traces/20261028-034.yaml`: 是、确认、确认分别收下 Q8 Q9 Q10。体例加上：面向人另交的文档先 ingest 再 calibrate，非 0 不生成；正文只写知识库已有句子；图用 archify 先校验再交 HTML，不装进内核。需求和规格仍是权威。基线未改。
+- `traces/20261028-033.yaml`: 面向人出文档要先更新知识库，再用类似 archify 的工具生成。archify 实际交付的是校验过的 HTML 图，不写需求和规格正文。审过的需求和规格仍是权威。本轮不改体例，问生成范围、更新动作、图和正文是否分开。
+- `traces/20261028-032.yaml`: 「改」收下 Q7。体例改为审过的需求和规格是人机同一份权威，其余阶段文档只作对照，冲突就停。交付代理那一行改成指针。变更记录补了一句。基线未动。
+- `traces/20261028-031.yaml`: Q6 收下推荐：方案和用例继续进索引，只作对照，和审过的需求或规格冲突就停。现校准就是同一主题两句互相装不下，或句子不在来源里，退出码非 0。不读规格文件。baseline_conflict 改为 0。体例仍把五份并列，问要不要改那一句。
+- `traces/20261028-030.yaml`: 确认整句被 parse_confirm 收下。这轮没有停问点，也没有票。原话记入变更记录。不写签字字段，不提交。
+- `traces/20261028-029.yaml`: 纠正撤回「需求和规格是 AI 不读的快照」。审过的需求和规格人机同一份，是权威。方案、测试设计、评审、测试报告不是权威知识库。B5 仍摄取方案和用例。本轮不改基线，问这两类还进不进索引。
+- `traces/20261028-028.yaml`: 人又说确认。deliver.stage 仍是 done，aligned 仍是 true，by 仍是 wangwei794。没有新的停问点，字段不改。
+- `traces/20261028-027.yaml`: 三答对上上一轮：快照只含需求和规格；知识只从机读工件和代码重算票内主张；第三句确认的是解封建议。整句 parse_confirm 对 reopen_baseline 是 no-verb，单独的确认是 keyword-mismatch。票已 done。B5 仍可摄取方案。剩下的差在文档契约。本轮不改基线，问这张已完成的票
+- `traces/20261028-026.yaml`: 人说确认。parse_confirm 通过。check-feature test 仍是 0 FAIL。按将代写写下 deliver.aligned=true、by=wangwei794、stage=done。check-feature 没有 done 档。不写 promote。
+- `traces/20261028-025.yaml`: 选项号和按建议已经把当前这一步说成同一幅图，却还要人再补一句。没有未决时还会编一道题。字段名清单是落笔用的，念给人没有增加认知。这两处收掉。推翻方案的那一档仍然改方案，不落笔。单独的继续仍然不算。
+- `traces/20261028-024.yaml`: 人把人读文档收成按需快照，生成后不更新，AI 不读。AI 的依据是实时知识库或从代码重算。这与 B5 摄取 design.md、文档体例人机同一份、以及 B2/B4 不从代码编第二份知识冲突。标 baseline_conflict=1，基线未改。本轮问快照范围、重算范围、走基线内修还是解封。
+- `traces/20261028-023.yaml`: 人说确认。先补审查和验收索引，code 检查 0 FAIL，才记下实现审核。进入 test 后补了 concurrency、performance、ui-prototype 三族不适用的说明。test 检查 0 FAIL。同一次确认不写 aligned。
+- `traces/20261028-022.yaml`: 四次对齐和不可逆动作留下，因为那是尺会变、机器不能替人认定。口令、门短码、origin= 关键字拿掉。可以、就这样、按这个方案、没问题，以及确认后面接着继续，都算已经对齐。单独的继续、好、ok，以及疑问、否定、犹豫，仍然没有把图说成同一幅。回退和解封用白话点名。
+- `traces/20261028-021.yaml`: llm-wiki 停在 code，基线与架构已签。第 1 条就是现目标：索引导模型对准来源。第 2 条（按需输出人读知识文档）不在 B1–B9，且非目标写了不编译第二份文档。不改密封基线，本轮只问要不要解除密封。
+- `traces/20261028-020.yaml`: 人说确认。门已由 wangwei794 在终端批准。seal 后检查 0 FAIL。记下架构通过。实现 claims.py、test_claims.py、claim-index.md。9 个测试通过。票内 ingest 与 calibrate 退出码 0。
+- `traces/20261028-019.yaml`: 截图里「通过」被文法拒绝，导体只回报字段未写。把通过和指着当前关的说法收进确认文法。检查过了就落笔，不再空转一轮。继续、疑问、否定仍不收。本轮不写任何票的签字字段。
+- `traces/20261028-018.yaml`: 人问如何通过。聊天确认写不了库中的 sealed 行。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending，须人在 TTY 批准。批准后导体 seal 并 check-feature。0 FAIL 后才列将代写，下一句整句确认才写 arch.accepted。
+- `traces/20261028-017.yaml`: 继续不写签字字段。staffing.py、session-context 的 STAFFING 行和 record PASS 的岗位检查都已在。本机仍是 solo。不新开别的任务。
+- `traces/20261028-016.yaml`: 人说通过。parse_confirm 为 no-verb。确认用语只有确认、全签、同意、lgtm。门仍 pending。字段不改。
+- `traces/20261028-015.yaml`: 人说确认。文法通过。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending。上一轮回复没有将代写。检查仍缺 sealed 行，不能代签。不再请终端。
+- `traces/20261028-014.yaml`: 确认，继续整句是 unparsed-tail。编制改动记入变更记录。不写签字字段。test_staffing.py 9 项通过。本机编制仍是 solo。
+- `traces/20261028-013.yaml`: 人说确认，继续。整句文法不收。单独的继续按规则不算决定。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending，digest 仍匹配。架构检查上一轮已是 1 FAIL。字段不改，也不再请终端。
+- `traces/20261028-012.yaml`: 内核名单只有 wangwei794，本机编制是 solo，七岗都由这个人持有，所以不再追问角色。多人则只问当前这个人持有的岗位。判据唯一的既有问题直接落 decision。不写签字字段。
+- `traces/20261028-011.yaml`: 人说确认并要求不要再问。整句不能当签字原话。单独的确认能过文法，但本轮多了尾巴。架构检查 1 FAIL，不能代签。密封行要已批准的门，代理不跑 gate approve，按人的要求也不再请终端。
+- `traces/20261028-010.yaml`: 人再次说确认。查门状态为 pending，digest_match true。终端没有批准记录。聊天确认不能跑 gate approve，也还没有架构将代写。字段不改。
+- `traces/20261028-009.yaml`: 人再次说确认。架构通过仍不能代写。旧 bin/idev 没有 baseline sealed，所以检查把已写的 YAML 当成没有库行。已按源码重建。baseline sealed 现在明确返回没有 llm-wiki 的密封行。已请门 01M60GF99DPY4A3JADAAJS6SQ0，短码 6SQ0。代理不跑 ga
+- `traces/20261028-008.yaml`: 人又说确认。需求通过已经写过。上一轮说明不请架构通过，也没有列出架构的将代写。库里的 sealed 行要已批准的门，代理不能自己 approve。这句不落任何签字字段。
+- `traces/20261028-007.yaml`: 人单独说确认。上一轮将代写已经列明。parse_confirm 为 ok，wangwei794 在白名单。YAML 写入密封、req.accepted、两道语义门、shared_understanding，阶段改为 arch。方案、arch.yaml 和未跑的用例骨架已写。check-feature arch 有 1 
+- `traces/20261028-006.yaml`: 人再次单独说确认。上一轮要求 Q10 用字母回答，但这句和前几轮一样是在收下推荐。不把它当成需求通过，因为拆解当时还不存在。Q10=A 写成 B9：只挡住索引点名的代码。frontier 改为 empty。check-feature req 为 0 FAIL。下一句确认才写密封和拆解接受。
+- `traces/20261028-005.yaml`: 人按约定用确认收下 Q7 到 Q9。签字文法能通过这句，但 frontier 未合上，拆解未写，不写 sealed。基线补上 B5、B7、B8。Q9 的票内工件不含代码，而目标写了代码也要对齐，所以还问 Q10。
+- `traces/20261028-004.yaml`: 人写确认，继续。上一轮约定这句收下 Q3 到 Q6。parse_confirm 结果是 unparsed-tail，不写 sealed。基线补上 B3、B4、B6，以及不设耗时、不加 check-feature 门禁。接着问 realign 与 lessons 的接法、主张怎样才登记、校准何时跑。
+- `traces/20261028-003.yaml`: 人说继续。确认文法不收这句，frontier 仍是 open，Q3 到 Q6 没有回答行。不改基线，不进入拆解。要往下走，需要一句确认来收下这四题的推荐，或写出要改的题号。
+- `traces/20261028-002.yaml`: 「确认」整句符合确认文法，但上一轮问的是推荐答案，不是停问点，也没有将代写。按 deliver 规则，回答问题不是需求通过。Q1 Q2 收下。索引是派生层，T10 有项答不出必须先问。本轮问事实归谁、索引放哪、登记什么、验收看不看耗时。与 lessons、realign 的接法等事实归谁定了再问。
+- `traces/20261028-001.yaml`: 无在途票，原话是集成一套模型友好知识库来加快工程中的校准和对齐，走 S1。Karpathy LLM Wiki 的三层模式对得上这句话；向量库、健康分和 LLM 拥有事实与现有证据、单一事实来源冲突。frontier 未空，本轮只问框架和用途，不建票、不写 sealed。
+- `traces/20261026-013.yaml`: 提交 1d2bc93 已推到 origin/v2。bin/idev 按当前代码重新构建。五个执行者在 Claude 和 Cursor 两处都链到本检出的 agents。导体技能本身就是这个检出的符号链接。
+- `traces/20261026-012.yaml`: syntax-check、agents-check、配方检查、schema 测试、go build、关节相关测试和 healthcheck 都过。healthcheck 有 1 条 WARN，是本机日志和设置里的绝对路径。agent-smoke 第一次 481 过 1 败，败在正向用例正文没有 GUIDE 和 DOMA
+- `traces/20261026-011.yaml`: param 把缺的槽位写回当前开放步骤。工具 inputs 缺了和 slots 一样先 ASK。next 打 DIGEST match、drift 或 missing，文件变了不改已展开的步骤。react 步骤打 LOOP 状态，不挡这一步。分支不能落进一组的中间，也不能跳到已经记完的步骤。
+- `traces/20261026-010.yaml`: 步骤可以声明 slots 和向前的 branch。工具失败走 on_fail，用尽仍走 on_exhaust，skip 保持循环开着。工具可以登记 inputs 和 outputs。show 回放 WHY、RESULT 和 TOOL。start 写入 recipe_digest。周审计多计工具跳和未消费的关节失败，不进
+- `traces/20261026-009.yaml`: 文章要的是确定性骨架加受约束关节。idev 已经有配方、工具协议、互引用、ReAct 出口、逐跳追踪。还适用的是槽位澄清、失败出口和用尽分开、工具输入输出名、单步回放、预定分支、配方摘要、周审计只计数。不搬 12 步客诉管线、向量记忆、分数门禁和自动加权。
+- `traces/20261026-008.yaml`: path 在 hops 一行下面按跳列出追踪，why 和 thinking 都能出现，顶层 react 指向循环文件。控制台详情把链从上到下画出来，时间线单独列出工具跳。path-stats 计工具跳。不打分。
+- `traces/20261026-007.yaml`: 工具以 id、summary、command 作为步骤协议，工具组按成员展开。步骤写 tool、tool_group 或 use。adjust 能跳过、排序、替换 label/with/react 或追加。展开结果写入 run。next 对工具步骤只打印 TOOL。既有配方展开后步骤不变。
+- `traces/20261026-006.yaml`: next 打出 REACT_LOG 绝对路径和 REACT_OPEN 到 REACT_SHOW，只打印不执行。本轮 trace 的 react 字段抄 REACT_LOG。两条未消费的 react-tool-fail 让 evolve-review 打出热标签，提案不落盘。
+- `traces/20261026-005.yaml`: 失败 note 带上工具名和观察摘要。next 打 REACT_LOG。show --feature 列出该 feature 的每一跳、成败和耗时。不另开运行时，不自动改权重或 Skill。
+- `traces/20261026-004.yaml`: 上一轮循环只检查步骤自己的候选名单。继续把名单收成 references/tools.yaml。workflow-check 和 open 都拒绝未登记的名字。act 打出 TOOL 命令，命令本身不执行。
+- `traces/20261026-003.yaml`: 上一轮已经把受约束 ReAct 加进配方、循环脚本和 trace。这句确认收下实现，不另开范围，也不写签字类状态。
+- `traces/20261026-002.yaml`: 确认的是加在现有三件上。步骤没有 react 时行为不变。循环只接受候选工具，用尽或工具失败走 human 或 stop，并写 inbox。trace 点名循环文件时把跳抄进 calls。
+- `traces/20261026-001.yaml`: 文章《亿万规模复杂业务Agent》把自由 ReAct 收成 SOP 骨架上的关节，并用 Trace 逐跳审计。idev 的配方、留痕、提案回路已经覆盖编排、观测和人确认的进化。缺的是受约束 ReAct。落点是扩现有三件还是另起客诉式运行时，须人先定。
+- `traces/20261025-036.yaml`: 远端本来就是 532ff3d。本地领先是跟踪引用没更新。034 和 035 提交为 8eb1eba 并推上 v2，提交号一致。main 没有新提交。本条留痕在推送之后。
+- `traces/20261025-035.yaml`: git push 连 github.com:443 超时。SSH 能到 22 但没有公钥。api.github.com 可用。两个提交的树和提交号与本地一致后，v2 指到 532ff3d。没有 force。
+- `traces/20261025-034.yaml`: 16 个文件提交为 532ff3d。含插件、临时路径引号、闸门读错误、变更记录和 029 到 033 的留痕。不推送。本条留痕在提交之后，还不在 532ff3d 里。
+- `traces/20261025-033.yaml`: parse_confirm 对「确认」返回 ok。wangwei794 在白名单里。规范插件那一条补上 by 和原话。无票，不写 sealed、accepted、aligned。也不提交。
+- `traces/20261025-032.yaml`: parse_confirm 对「确认，继续」返回 unparsed-tail。继续不在确认允许的尾词里，整句不能记成 by 和 quote。无票，不写 sealed、accepted、aligned。也不提交。
+- `traces/20261025-031.yaml`: coding-scan 在本仓退出码 1。假阳性是 ===、try 的后续资源、heredoc 和命令替换里的引号、以及用正则猜丢掉的返回值。收紧之后补上临时路径的引号，闸门读标准输入失败就返回错误。再扫 convention 都是 0。
+- `traces/20261025-030.yaml`: parse_confirm 对「确认」返回 ok。wangwei794 在白名单里。问人那一条补上 by 和原话。无票，不写 sealed、accepted、aligned。这行还不在 2733a4c 里，也不推送。
+- `traces/20261025-029.yaml`: parse_confirm 对「确认，发版」返回 unparsed-tail，变更记录不补 by。工作区收成 2733a4c。agents-check、相关测试、syntax-check 和 go build 通过。推 origin 两次都连不上 github.com:443。本地 v2 领先 origin 1。
+- `traces/20261025-028.yaml`: 有既有问题时 scope_debt.decision 停在 pending，问先修还是本次不修。没有重大缺陷且小于 1/5 或分得开，建议 mark。有重大缺陷或达到 1/5 且分不开，建议 fix-first。一条都没有才直接 mark。仍是 B 类，不增加第五次签字。这句改动还没有 by。
+- `traces/20261025-027.yaml`: parse_confirm 对「确认」返回 ok。console pending 是 0。15:55 那句已经写入变更记录。没有票，没有未签的 A 类闸，这句不再代写任何字段。
+- `traces/20261025-026.yaml`: parse_confirm 对「确认」返回 ok。wangwei794 在白名单里。变更记录补上 by 和原话。无票，不写 sealed、accepted、aligned。
+- `traces/20261025-025.yaml`: parse_confirm 对「确认，继续」返回 unparsed-tail。继续不在确认允许的尾词里，整句不能记成 by 和 quote。规矩已经在 deliver 的架构阶段。无票，不写 sealed、accepted、aligned。单独一句确认才能记上。
+- `traces/20261025-024.yaml`: 没有重大缺陷，并且规范与质量小于本需求改动的 1/5，或者和本次改动分得开，就只在 design.md 的前置节标明，不另开子需求。有重大缺陷，或比例达到 1/5 且分不开，先问人。同意先修才另开子需求，从头做完再实施本需求。这是 B 类决策，架构通过仍是原来那一次签字。不新增机检。
+- `traces/20261025-023.yaml`: lang-scan.sh 只跑 scripts/plugin 里的 python、go、shell、js 插件。没有 diff 退出码 0。有发现退出码 1，带 file:line。插件文件不在退出码 2，是 UNPROVEN。coding-scan.sh 把这一层和 Java problems 合在同一个退出码里。
+- `traces/20261025-022.yaml`: problems-scan.sh 现在只执行 scripts/plugin/java_inspect.py。插件看三件事：流没有放进 try、私有方法没有调用、私有形参至少两处调用都是同一字面量。不下载，不调用 java。framework-supports 上有一条发现，在 TaskJournal.writable。
+- `traces/20261025-021.yaml`: problems-scan.sh 先找本机 Qodana，没有就装进用户缓存，装不上再用 offline/qodana。检查插件不可用时用本机 IntelliJ。两个都没有报告才是 UNPROVEN。二进制不进 git。
+- `traces/20261025-020.yaml`: 经验是 java_hygiene 只会上一张截图。coding-scan 现在会调 idea-inspect.sh：发现本机 IntelliJ，用 Project Default，不下载，不改插件路径。没有 IDE 时 UNPROVEN 退出码 2。framework-supports 实跑规范项 0，易受攻击的依赖项
+- `traces/20261025-019.yaml`: java_hygiene.py 只会上一张截图里的模式，所以每次 blocking 0 之后 Problems 还有下一类。验收改成 IDEA inspect.sh，profile 名 Project Default。joypaas-framework-supports 再扫，规范项为 0。易受攻击的依赖项另有 50 
+- `traces/20261025-018.yaml`: 「确认」整句过确认文法，by 仍是 wangwei794。上一轮没有将代写列表，也没有四道交付闸。只把原话记在码如文字那条 changelog 上，不写 sealed、accepted、aligned。前三条的确认原样保留。
+- `traces/20261025-017.yaml`: 已确认的前三条不改。补码如文字和最小实现：顺着读能指出重点，注释只写为什么，文件数和行数说不出换来什么就是膨胀，只有 get/set 的类型是拒过，协议形状可以只有字段。性能无基线不优化，扩展仍不预埋钩子。不新编号，不新机检。
+- `traces/20261025-016.yaml`: 「确认」整句过确认文法，by 取 git user.name wangwei794，在白名单内。上一轮没有将代写列表，也没有需求、架构、实现审核、提测这四道闸。只把原话记进 changelog，不写 sealed、accepted、aligned。
+- `traces/20261025-015.yaml`: 三条底线并进 coding.md 文首，编码写前过、审查先于总则写成 I*。命中仍落既有 T/C/P/F，不新编号、不新机检。好扩展写成沿现有契约加，不预埋钩子。关键路径才写异常与降级。
+- `traces/20261025-014.yaml`: TaskStore 的 10 条已改。循环里的 Thread.sleep 换成 TimeUnit.MILLISECONDS.sleep，停机仍靠中断醒来。empty() 删了，reclaimRunning 改成 void。framework-supports 与这次 diff 的 java_hygiene 都是 blo
+- `traces/20261025-013.yaml`: framework-supports 全树与仓库 diff 的 java_hygiene blocking 和 note 都是 0。手写 return field 改成字段 @Getter，显式类型实参去掉。framework-supports 单测 72 通过，access-layer test-compile 通过
+- `traces/20261025-012.yaml`: 上一轮把 Collections.emptyMap 的显式类型实参记成 note，又没看 getter。TaskExecutor 现有 10 条 blocking，对得上面板。模块 main 一共 25 条。
+- `traces/20261025-011.yaml`: 框架支持模块工作区 34 个 Java，blocking 为 0。截图里的 R2mTaskStore 五处已经是 <>。26 条方法类型实参记为 note，不进 I*。
+- `traces/20261025-010.yaml`: 截图是 R2mTaskStore 的钻石运算符黄条。java.md 已有这条，coding-scan 只提示去看 IDE。补上 java_hygiene，blocking 只含构造上的显式类型参数；方法类型实参在 Java 8 上常删不掉，只作 note。
+- `traces/20261025-009.yaml`: 工作区提交为 1a4b224，并推到 origin/v2（be01171..1a4b224）。发布前 agents-check、test_signals、test_fanout、test_console、syntax-check 和 go build 通过。本地 skill 符号链接已经指向这份 checkout。
+- `traces/20261025-008.yaml`: 用户确认验收通过。控制台无未读。没有产品票，不写 accepted。本轮不改文件。
+- `traces/20261025-007.yaml`: 临时仓里五次 delegation.py write 都是退出码 0。咨询打出 HANDOFF 和 CONSULT 且 signals 为空；指向自己打出 REBRIEF；咨询里再报 domain 打出 SIGNAL consult does not nest 和 CONSULT none；GUIDE 为无时没有 HA
+- `traces/20261025-006.yaml`: 确认之后继续。GUIDE 打 HANDOFF，合法的 BLOCKED(domain) 打 CONSULT，域名缺失或指向自己打 REBRIEF。咨询里再报 BLOCKED(domain) 不套娃，并升起 consult does not nest 让人决定。test_signals 9 项通过。
+- `traces/20261025-005.yaml`: 用户再次确认。角色能力已在 references/agents.md 定稿，控制台无未读。本轮不改文件、不写 sealed、不再展开新问题。
+- `traces/20261025-004.yaml`: 用户确认的是已经写进 references/agents.md 的角色能力。没有未读控制台意见，也没有新的边界要问。本轮不改文件、不写 sealed。
+- `traces/20261025-003.yaml`: 确认把指导收成两条：GUIDE 由导体抄进下一委派包；BLOCKED(domain) 才咨询一次，不问人，不套娃。SUGGEST 保持原义。空 GUIDE 不设门禁。已写入契约，并用 test_signals 与 agents-check 核对。
+- `traces/20261025-002.yaml`: 确认收成四条：读整条链但落笔只在本阶段；拒过清单是下限，清单外要证据；稳定标准进人确认后的角色定义与 experts.md，票内经验进 lessons 候选；只改五个执行者。现有 SUGGEST 是角色自己定义哪里含糊，不是给别的角色的指导。指导通道因此单独再问一轮。
+- `traces/20261025-001.yaml`: 原话把全栈、领域深耕、跨角色指导放在同一句。现有契约是五执行者按阶段独占落笔，审查与开发制度分离，资深等于拒过清单而不是口吻。三条能力的操作含义还没钉死，按规则先拷问，不改技能。
+- `traces/20261024-006.yaml`: 上次提交故意留下的 state/reviews、evolve 草稿和 verify/target 自测日志，这次按人的原话全部入库。
+- `traces/20261024-005.yaml`: 提交体例、审查、配置说明、并行波、磁盘围栏和投影。周审计日志与 evolve 草稿不进提交。然后 go build bin/idev，再 link-agents。
+- `traces/20261024-004.yaml`: 波次打开时给票目录留哈希，组外新文件 record 拒绝。delegate --open 一次委派整波。steps 投影带 group 和 writes。design 六节和报告索引进 check-feature。super-linter 配置改跑本机已有工具。
+- `traces/20261024-003.yaml`: review.fix 之后加 refresh，回写 plan.yaml 并重写两份报告。有委派的 grouped 步骤，CHANGED 超出 writes 就拒绝 record。Go 的 Open 允许同一 group 一起激活。
+- `traces/20261024-002.yaml`: lite-change 在 code-pass 之后把 plan、run、review、accept 放进 group check，写集分别是 plan.yaml、selftest.md、review.md、accept.md。next 打 PARALLEL。fix 和两个人闸留在组外。
+- `traces/20261024-001.yaml`: 文档体例只写在 docs/SKILL.md。编码完成前由 idev-reviewer 写编码规范节，lite-change 在实现审核前增加审查和修改，不另设人闸。单文件 400 行、新增文件和触及文件进 §2.4。扩展配置每个键的解释和示例只在 extension-config.md。
+- `traces/20261023-003.yaml`: 51 条对照用例全绿：四层在路径上可见，剥掉字段就变成 (none)，写坏被拒，短表不展开，审计计数且 HARD_COUNT 仍为 0。selfcheck 退出码 0。20261023-001 没有模型跳，路径上确实看不到 model=。
+- `traces/20261023-002.yaml`: 四层都做成可选字段：技能入口、委派决定、模型与一行思考、组件跳。缺了不挡本轮，周审计只计数。旧痕迹不用回填。今天早些时候的 20261023-001 已经按这个形状在写，校验通过。
+- `traces/20261023-001.yaml`: 四次停问：需求通过、架构整包评审、自测后的实现审核、提测结果。问答不是签字。
+- `traces/20261022-010.yaml`: 4085765 已推到 origin/v2。agents-check、kind_agents、link-agents、syntax-check 通过。agent-smoke 481 条断言、0 失败、退出码 0，用时约 19 秒。五份定义的 name 与文件名一致，两处链接指向本仓。没有用 claude -p 或 ag
+- `traces/20261022-009.yaml`: gate-report 经 chat 通道人签（确认，by wangwei794）；plan 为 I1–I3 起草 5 条 selftest case，verify-plan 门禁 0 FAIL；gate-plan P1 auto_tiers AUTO；fix 两轮委派（attempt 1 人工中断后保留已改代码重派，
+- `traces/20261022-008.yaml`: 人说「确认」，by wangwei794。session-context 无当前产品，无 OPEN 票。上一轮推送已经完成，没有待写的 sealed、accepted、aligned、resolved。这句不落任何签字字段。
+- `traces/20261022-007.yaml`: agents-check 通过，五个执行者在 ~/.claude/agents 与 ~/.cursor/agents 都指向本仓 agents/。随后提交并推送 v2。lessons.yaml.lock 是空锁文件，不入库。
+- `traces/20261022-006.yaml`: Skill 把存活指到 healthcheck 和 agent-smoke，这两份是全量检查。现在它们 block 大于 30000 记 suite_block。存活改成一行不调用工具的回复。后台 0 与 30000 通过。conductor_revision 6。
+- `traces/20261022-005.yaml`: 先开口再把 selfcheck 等到 180 秒，原检查放过。现在这四条套件 block_until_ms 大于 30000 记 suite_block。后台 0 与恰好 30000 通过。其它长命令仍只要先开口。codegraph 仍不进脚本，连续 8 回合已经挡住那串 Grep。conductor_revision
+- `traces/20261022-004.yaml`: 原脚本只抓第一句前的静默，先开口再连续 9 轮、claude -p、120 秒无正文命令都会放过。这三条补进 turn-budget.py，夹具红绿通过。codegraph 与长套件放后台仍是 Skill 里的做法。E 表未动。conductor_revision 4。
+- `traces/20261022-003.yaml`: 第二句确认是 land。按提案改 SKILL 回合预算、三处指针、turn-budget.py、红绿夹具，并接到 selfcheck。红夹具退出码 1 且打印 silent_before=9；绿夹具退出码 0；恰好 8 也通过。conductor_revision 3。phase 仍是 trial。
+- `traces/20261022-002.yaml`: 确认用语认的是 20261022-001 里的计划。按 evolve 先写提案、后改真源。提案 status=confirmed，四刀与不改什么已写死。SKILL.md 与 turn-budget.py 本轮不改。
+- `traces/20261022-001.yaml`: 认票无 OPEN_TICKET，feature 记 -。不命中 S8。两份内核会话转录里，卡住是同一回合连续几十次工具调用没有用户可见句子，并把回合堵在 selfcheck 与 claude -p 上。goose 跳过已完成迁移已在代码里，解释不了这串无正文。计划先让人看见进度，再禁掉聊天里的嵌套模型探测，不并行多开执
+- `traces/20261021-003.yaml`: semantic_gate.arch 恢复为每个档位都要人名 by。机检输出不能代替这次确认。聊天回复确认仍是落笔方式。
+- `traces/20261021-002.yaml`: wangwei794 回复确认，签收聊天确认即签字、P1/P2 两次固定签字、架构关干净则自动通过。记入提案，不另开终端。
+- `traces/20261021-001.yaml`: 聊天确认用语成为 human.gate 的签字；P1/P2 架构关机检干净时写 auto，不再单签。密封和提测仍各要一次确认。终端 idev gate approve 保留为可选。
+- `traces/20261019-002.yaml`: 认票：用户没给具体功能内容，不能直接起草 baseline；先定位仓（marker: idev, evolve: pilot，分支 fix_initer_doc），确认有 4 张活跃票但都是别的事，用户要新功能 → 新票 S1。已按 S1 冷启动读完 agent-brief/glossary/决策树/conventio
+- `traces/20261019-001.yaml`: 只读会话：session-context 报 no current product，无产线 .idev，内核 traces 最新一份是 2026-10-12 的 S5 规约回填。向人汇报状态即收尾，不派执行者、不请签。
+- `traces/20261012-001.yaml`: 两条都是 Kubernetes 测试清理安全。JoyPaaS 规约分类加类 12，全文只写 testing-automation.md，规则同步到用户目录。Kubernetes 删除语义留在产线。
+- `traces/20261001-001.yaml`: 人授权修缺陷。改 check-feature aligned 门禁与 HINT、加 late-lifecycle/second-product smoke、瘦冷启动、evolve SLA；跑 s8-preflight 与冒烟并写诚实 lite-change alias trace。
+- `traces/20260930-003.yaml`: 确认用语命中。台账 acceptance 写成 chat-confirm，confirmed_by 取 git user.name wangwei794，conductor_revision 从 0 到 1。phase 仍是 trial。
+- `traces/20260930-002.yaml`: healthcheck PASS warns=0，审计 HARD 0，selfcheck PASS。kafka 启停读到 joypaas 参数文件。elasticsearch-web 的 test 打开三张 ES 页，kafka 的 test 不开。台账仍是 trial / pending，因为本轮用语不是确认。
+- `traces/20260930-001.yaml`: workflow-defaults 改读扩展根，缺文件预检 BLOCKED。elasticsearch-web 写了 id elasticsearch。五份规则改成指向 pack，Java 规则恢复按 *.java。执行页改用 doc_home.py。selfcheck PASS。
+- `traces/20260929-003.yaml`: 四条有命令复现：启停参数文件不跟扩展根；ES 阶段页没有匹配的标记；配置正文和编辑器规则分家；执行页把票路径写死成 docs/task。现有 kafka/joypaas 票仍走 docs/task。
+- `traces/20260929-002.yaml`: 文档、自检、实测分成三个 Agent。实测 11 条命令都符合预期。完整 selfcheck 在 idev 目录重跑通过。
+- `traces/20260929-001.yaml`: 用户要再审内核内聚和 .idev 阶段参考。这是对导体的分析，走 S4。排除 S8 代码审查和交付推进。用仓解析和预检命令证明扩展在兄弟交付仓上读不到，全量 UI 配方被票挡住。
+- `reviews/20261114-evolve-review-receipt.md`: at: 2026-11-14T10:15:06+08:00
+- `reviews/20261107-evolve-review-receipt.md`: at: 2026-11-07T10:15:06+08:00
+- `reviews/weekly-evolve.stderr.log`: /Users/wangwei794/.cursor/skills/idev/scripts/evolve-review.sh: line 277: .idev/: No such file or directory
+- `reviews/20261031-evolve-review-receipt.md`: at: 2026-10-31T10:15:06+08:00
+- `reviews/weekly-agent-review.stderr.log`: weekly-agent-review.stderr.log
+- `reviews/20261024-evolve-review-receipt.md`: at: 2026-10-24T10:15:45+08:00
+- `reviews/weekly-agent-review-seed.log`: OK   /Users/wangwei794/go/src/github.com/idev/state/reviews/agent-review-latest.md
+- `reviews/20261017-evolve-review-receipt.md`: at: 2026-10-17T10:15:07+08:00
+- `reviews/20261010-evolve-review-receipt.md`: at: 2026-10-10T10:18:32+08:00
+- `reviews/weekly-audit.stderr.log`: weekly-audit.stderr.log
+- `skill-up-iterations/iteration-1`: iteration-1

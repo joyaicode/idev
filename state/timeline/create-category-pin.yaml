@@ -1,0 +1,188 @@
+schema_version: 1
+feature: create-category-pin
+events:
+- schema_version: 2
+  at: '2026-10-28T18:55:00+08:00'
+  feature: create-category-pin
+  intent: 确认文法不再参与批准
+  invoke:
+    trigger: 确认机制过于死板机械，完全是负担，没有带来任何收益，彻底废除干净。
+    matched: 批准路径不再解析原话
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 句子分类还在拒收
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: ''
+    stage: code
+    risk_tier: P1
+    why: 上一轮只放行了没有确认动词的句子。疑问、否定、解封关键字仍被拒。这次批准不再读句子。
+  rejected:
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 确认文法是上一轮留下的停点
+  thinking:
+    summary: gate approve 和 record PASS 不再调用确认文法。空句子、疑问、否定、不带关键字的解封都通过。否决只走 reject
+      命令。digest、身份、检查失败仍在。
+    signals: []
+    excluded:
+    - 再留一套句子分类
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 从批准路径去掉句子解析
+      so: 任何原话都不再被文法拒收
+  opened:
+  - internal/domain/gate/gate.go
+  - internal/app/gatesvc/gatesvc.go
+  - scripts/workflow.py
+  calls:
+  - kind: script
+    name: go test
+    from: conductor
+    to: script:go-test
+    result: cmd/idev gatesvc domain/gate pass
+  - kind: script
+    name: gate-channel.sh
+    from: conductor
+    to: script:test/gate-channel.sh
+    result: 23 OK, 0 FAIL
+  - kind: script
+    name: golden
+    from: conductor
+    to: script:test/golden/record.sh
+    result: 53 same, 0 different
+  check_feature: PASS
+  _source: 20261028-041.yaml
+- schema_version: 2
+  at: '2026-10-28T18:50:00+08:00'
+  feature: create-category-pin
+  intent: 废除交付签字确认，检查过了就写下这一关
+  invoke:
+    trigger: 把签字确认环节彻底废除，太垃圾了
+    matched: 交付四关不再等人说确认
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 确认环节挡在 arch 上
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: ''
+    stage: code
+    risk_tier: P1
+    why: arch 检查已经 0 FAIL，没有未决分叉。按新规则写下架构通过并进入 code。
+  rejected:
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 停在 arch，检查已过
+  thinking:
+    summary: 交付四关不再等确认。继续、空 quote 批准交付门。疑问、否定、驳回、解封、回退仍拒。create-category-pin 的 arch
+      检查 0 FAIL，写下 arch.accepted，stage 改为 code。
+    signals: []
+    excluded:
+    - 再请人说架构通过
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 改规则并写下这一关
+      so: 下一阶段是 code
+  opened:
+  - references/chat-confirm-signoff.md
+  - SKILL.md
+  - scripts/workflow.py
+  - docs/task/create-category-pin/arch.yaml
+  - docs/task/create-category-pin/deliver.yaml
+  calls:
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: create-category-pin arch
+    result: 0 FAIL
+  - kind: script
+    name: gate-channel.sh
+    from: conductor
+    to: script:test/gate-channel.sh
+    result: 23 OK, 0 FAIL
+  check_feature: PASS
+  _source: 20261028-040.yaml
+- schema_version: 2
+  at: '2026-10-28T18:33:00+08:00'
+  feature: create-category-pin
+  intent: YAML 已密封但库里没有行，补上与当前基线一致的密封行
+  invoke:
+    trigger: 继续
+    matched: create-category-pin 库里没有密封行
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: arch 停在缺密封行
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: ''
+    stage: arch
+    risk_tier: P1
+    why: req 已用确认密封在 YAML。库行缺失。补上这一行后再跑 arch 检查。不写架构通过。
+  rejected:
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 停在 arch，缺的是需求密封的库行
+  - kind: delegate
+    chose: none
+    why: 只补已确认的密封行
+  thinking:
+    summary: 用已记录的确认原话批准 sealed 门并写入库行。摘要与当前基线一致。check-feature arch 0 FAIL。继续不写架构通过。
+    signals: []
+    excluded:
+    - 把继续写成 arch.accepted
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 按当前清单写密封行
+      so: arch 检查不再因缺行失败
+  opened:
+  - docs/task/create-category-pin/baseline.yaml
+  - docs/task/create-category-pin/deliver.yaml
+  - scripts/check-feature.py
+  calls:
+  - kind: repo
+    name: baseline seal
+    from: conductor
+    to: repo:create-category-pin
+    result: sealed revision 1, quote 确认, channel chat
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: create-category-pin arch
+    result: 0 FAIL
+  check_feature: PASS
+  _source: 20261028-039.yaml

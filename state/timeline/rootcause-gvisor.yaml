@@ -1,0 +1,200 @@
+schema_version: 1
+feature: rootcause-gvisor
+events:
+- schema_version: 2
+  at: '2026-11-12T13:50:00+08:00'
+  feature: rootcause-gvisor
+  intent: 根因探针的审查意见落地后，记实现审核并完成提测。
+  invoke:
+    trigger: 继续
+    matched: 当前票在 code，审查意见已改，继续把这一关掉完
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一张票从实现审核进到提测
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: coding
+    stage: done
+    risk_tier: P1
+    why: code 与 test 检查都是 0 FAIL，四条用例有复跑日志，按门禁写入 aligned。
+  rejected:
+  - module: ops
+    why: 没有投产现象，这一轮是把已实现的探针收口
+  decisions:
+  - kind: gate
+    chose: 实现审核通过并进入提测
+    why: 审查五条已改，复跑有日志，code 检查 0 FAIL
+  - kind: gate
+    chose: 提测通过后关单
+    why: test 检查 0 FAIL，四条 case 有同一份复跑日志
+  thinking:
+    summary: I1 到 I5 的拆分、清理、超时和回执常量都在代码里。假 runsc 的 8 条测试通过。本机没有真 runsc，系统调用隔离仍未在这台机器上证明。
+    signals:
+    - NUDGE proceed
+    - check-feature code 0 FAIL
+    - check-feature test 0 FAIL
+    excluded:
+    - 在本机装 Linux 虚拟机来跑真 runsc
+    uncertainty: darwin/arm64 上的通过只锁住调用契约，不锁住 gVisor 内核隔离
+    steps:
+    - n: 1
+      do: 复跑 python3 scripts/test_runsc_probe.py
+      so: 8 tests OK，退出码 0
+    - n: 2
+      do: 跑 verify-plan、code、test 三道检查
+      so: 都是 0 FAIL，没有 SIGNAL
+  opened:
+  - deliver/SKILL.md
+  - verify/SKILL.md
+  - scripts/lib/runsc_probe.py
+  - scripts/test_runsc_probe.py
+  extensions: []
+  calls:
+  - kind: script
+    name: test_runsc_probe.py
+    from: conductor
+    to: script:test_runsc_probe.py
+    args: python3 scripts/test_runsc_probe.py
+    result: 8 tests OK
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: rootcause-gvisor verify-plan
+    result: 0 FAIL
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: rootcause-gvisor code
+    result: 0 FAIL
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: rootcause-gvisor test
+    result: 0 FAIL
+  check_feature: PASS
+  _source: 20261112-002.yaml
+- schema_version: 2
+  at: '2026-11-12T12:47:13+08:00'
+  feature: rootcause-gvisor
+  intent: 根因论证阶段的探针跑在 gVisor 里，减少写错宿主。
+  invoke:
+    trigger: 集成沙箱gvisor，在根因论证阶段运行在沙箱，减少犯错。
+    matched: 新需求，无 deliver.yaml，走 S1 req-review
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: implicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 端到端交付的新能力
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: S1 订边界
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 落票前定目录
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 新票从 req-review 起；drive-auto 采纳沙箱边界后密封，方案过检后进入实现。
+  rejected:
+  - module: ops
+    why: 没有现成故障现象，这是给根因阶段加隔离
+  - module: verify
+    why: plan 仍是 UNPROVEN，本轮先落运行器与单测
+  decisions:
+  - kind: gate
+    chose: 只把 --step rootcause 交给 runsc
+    why: Q1 推荐 1，drive-auto
+  - kind: gate
+    chose: 没有 runsc 就退出，不回落宿主
+    why: Q2 推荐 1，drive-auto
+  - kind: gate
+    chose: 网络关闭，不挂家目录
+    why: Q3 推荐 1，drive-auto
+  - kind: gate
+    chose: 隔离边界只认 runsc
+    why: Q4 推荐 1，drive-auto
+  thinking:
+    summary: 原话是新能力，不是已有票的小改。本机没有 runsc。采纳的边界是只把 --step rootcause 交给 runsc，缺失则拒绝，不挂家目录、不开网络。实现落在
+      repl.py 的 cmd_run 和 hypothesis.py 的 check。
+    signals:
+    - OPEN_TICKET 只有 llm-wiki，与这句话无关
+    - DRIVE mode=auto，process-eval now=CORRECT
+    - darwin/arm64，PATH 无 runsc
+    excluded:
+    - S8 lite-change：没有可绑的旧票
+    - 把 Cursor 进程放进 runsc：本仓库启动不了那个进程
+    uncertainty: 真 runsc 只在 Linux 上验证过命令行契约，本机用假 runsc 锁住调用参数
+    steps:
+    - n: 1
+      do: 认票并读 repl.py:cmd_run 与 hypothesis.py:check
+      so: 探针今天在宿主 subprocess 里跑
+    - n: 2
+      do: 密封基线并实现 runsc_probe
+      so: 单测 5 条通过；arch 检查 0 FAIL
+  opened:
+  - SKILL.md
+  - conventions/SKILL.md
+  - deliver/SKILL.md
+  - docs/SKILL.md
+  - conventions/canon.md
+  - conventions/coding.md
+  - scripts/repl.py
+  - scripts/hypothesis.py
+  extensions: []
+  calls:
+  - kind: script
+    name: session-context.py
+    from: conductor
+    to: script:session-context.py
+    args: --scenario S1 --stage req-review
+    result: DRIVE mode=auto STAFFING solo wangwei794
+  - kind: script
+    name: codegraph-sync.sh
+    from: conductor
+    to: script:codegraph-sync.sh
+    args: research
+    result: index updated
+  - kind: script
+    name: process-eval.py
+    from: conductor
+    to: script:process-eval.py
+    args: stop --drive auto
+    result: now=CORRECT drive-auto
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: rootcause-gvisor req
+    result: 0 FAIL
+  - kind: script
+    name: idev gate approve
+    from: conductor
+    to: script:bin/idev
+    args: gate 01M770RA3EEDBS35KHBBWGF8VZ
+    result: approved then baseline sealed
+  - kind: script
+    name: test_runsc_probe.py
+    from: conductor
+    to: script:test_runsc_probe.py
+    result: 5 tests OK
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: rootcause-gvisor arch
+    result: 0 FAIL
+  check_feature: PASS
+  _source: 20261112-001.yaml

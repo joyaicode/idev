@@ -1,0 +1,2649 @@
+schema_version: 1
+feature: llm-wiki
+events:
+- schema_version: 2
+  at: '2026-10-28T15:06:56+08:00'
+  feature: llm-wiki
+  intent: 整理存量时拆过时人读产物，留下权威，再按生成步骤重做。
+  invoke:
+    trigger: 确认；确认
+    matched: Q11 Q12 收下推荐，写入体例，本轮不删文件
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 Q11 Q12
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 整理规则写进体例
+  route:
+    module: conventions
+    scenario: S5
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 两句确认落在文档体例。没点名仓，不删文件，不改基线。
+  rejected:
+  - module: deliver
+    why: 不重开 llm-wiki
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 改文档契约，不改票的目标
+  - kind: delegate
+    chose: none
+    why: 导体写体例，不派去删文件
+  - kind: refuse
+    chose: do not delete documents
+    why: 没点名仓
+  thinking:
+    summary: 确认、确认收下 Q11 和 Q12。体例写明整理时拆过时人读产物，留下需求、规格、基线、代码、规约和已晋升经验，再按生成步骤重做。没点名的仓不删。本轮没有删除文件。
+    signals:
+    - 两句确认对上两个推荐
+    - 原话没有点名仓库
+    excluded:
+    - 删除需求和规格或任何仓库文件
+    - 改 llm-wiki 基线
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 把整理范围写进体例
+      so: 权威留下，产物可重做
+    - n: 2
+      do: 交付代理的体例格改成指针
+      so: 不另抄规则
+  opened:
+  - docs/SKILL.md
+  - agents/idev-deliver.md
+  - references/changelog.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: Q11 Q12 的回答
+    result: loaded
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 写入整理规则
+    result: 体例已补段落
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: docs/SKILL.md
+    from: conductor
+    to: repo:docs/SKILL.md
+    result: 整理规则已写入，未删文件
+  check_feature: skipped
+  _source: 20261028-036.yaml
+- schema_version: 2
+  at: '2026-10-28T15:05:21+08:00'
+  feature: llm-wiki
+  intent: 整理存量知识库时尽可能推倒旧文档，再按规则重生成最新知识产物。
+  invoke:
+    trigger: 存量知识库文档整理时，尽可能推倒所有存量的文档，然后按要求重新生成最新知识产物文档
+    matched: 体例已有生成步骤，这句是整理时的推倒范围，原话没有解封，也没有点名立刻删
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作文档准则
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 对上权威和生成步骤
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 推倒范围未订，不能先删
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 票已 done。这句是整理规则，不改 B1–B9，本轮不删文件。
+  rejected:
+  - module: deliver
+    why: 没有解封字样，不重开票
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 这是文档整理规则
+  - kind: delegate
+    chose: none
+    why: 范围未订，不派执行者去删
+  - kind: stop
+    chose: grilling
+    why: 推倒范围和是否现在动手未订
+  - kind: refuse
+    chose: do not delete documents
+    why: 权威是重生成的来源，原话没点名仓
+  thinking:
+    summary: 整理存量时要尽可能推倒旧文档，再按体例重生成。生成依赖审过的需求和规格，这两份不能一起推倒。本轮不删仓库文件，问推倒范围，以及这句是写进体例还是现在就对某个仓动手。
+    signals:
+    - 原话是整理时的做法
+    - 体例规定需求和规格不被生成步骤改写
+    - 原话没有点名仓库，也没有解封
+    excluded:
+    - 本轮删除需求和规格、基线、代码、规约
+    - 未定范围就改体例或删文件
+    uncertainty: 推倒是否包含权威；现在就删还是先写成规则
+    steps:
+    - n: 1
+      do: 对上体例里的权威和生成顺序
+      so: 来源留下，产物可重做
+    - n: 2
+      do: 原话没有点名立刻删哪一仓
+      so: 先问范围
+  opened:
+  - docs/SKILL.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作存量整理规则
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断能不能现在推倒文档
+    thinking: 没点名仓库，权威是生成来源，排除立刻删除
+    result: module=conventions scenario=S4 stop=grilling
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  check_feature: skipped
+  _source: 20261028-035.yaml
+- schema_version: 2
+  at: '2026-10-28T15:04:24+08:00'
+  feature: llm-wiki
+  intent: 面向人另交的文档先校准再生成；图用 archify，需求和规格不改写。
+  invoke:
+    trigger: 是；确认；确认
+    matched: Q8 Q9 Q10 收下推荐，写入体例，不改基线
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 Q8–Q10
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 生成步骤写进体例
+  route:
+    module: conventions
+    scenario: S5
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 三答落在文档体例。票已 done，B1–B9 不动。
+  rejected:
+  - module: deliver
+    why: 不重开 llm-wiki
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 改文档契约，不改票的目标
+  - kind: delegate
+    chose: none
+    why: 导体写体例
+  - kind: refuse
+    chose: do not change llm-wiki baseline
+    why: 人未说解封
+  thinking:
+    summary: 是、确认、确认分别收下 Q8 Q9 Q10。体例加上：面向人另交的文档先 ingest 再 calibrate，非 0 不生成；正文只写知识库已有句子；图用
+      archify 先校验再交 HTML，不装进内核。需求和规格仍是权威。基线未改。
+    signals:
+    - 三答对上三个推荐
+    - 原话没有解封
+    excluded:
+    - 用 archify 改写需求和规格
+    - 把 archify 装进内核
+    - 改 claims.py 或 baseline
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 把三答写进 docs/SKILL.md 体例
+      so: 生成步骤有唯一正文
+    - n: 2
+      do: 交付代理的体例格改成指针
+      so: 不另抄一套
+    - n: 3
+      do: 变更记录补一句
+      so: quote 是；确认；确认
+  opened:
+  - docs/SKILL.md
+  - agents/idev-deliver.md
+  - references/changelog.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: Q8–Q10 的回答
+    result: loaded
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 写入生成步骤
+    result: 体例已补段落
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: docs/SKILL.md
+    from: conductor
+    to: repo:docs/SKILL.md
+    result: 先校准再生成，图用 archify
+  check_feature: skipped
+  _source: 20261028-034.yaml
+- schema_version: 2
+  at: '2026-10-28T15:02:28+08:00'
+  feature: llm-wiki
+  intent: 面向人出文档时先更新知识库，再用类似 archify 的工具生成专业知识文档。
+  invoke:
+    trigger: 面向人交付输出文档时，需要AI先更新当前的最新知识库，然后使用类似archfy的工具生成友好可靠的专业知识文档。
+    matched: done 票上的体例已签，这句是新的生成步骤，原话没有解封
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作文档准则
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 体例刚写完权威，这句还没落
+    - name: archify
+      path: ~/.cursor/skills/archify/SKILL.md
+      why: 核对 archify 实际产出
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 生成范围和工具还没订
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 票已 done。这句给体例加生成步骤，不改 B1–B9。
+  rejected:
+  - module: deliver
+    why: 没有解封字样，不重开票
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 这是文档生成步骤，不是票的目标变更
+  - kind: delegate
+    chose: none
+    why: 边界未订，导体问人
+  - kind: stop
+    chose: grilling
+    why: 生成范围、更新动作、工具分工未订
+  - kind: refuse
+    chose: do not edit 体例 yet
+    why: 问句还没答
+  thinking:
+    summary: 面向人出文档要先更新知识库，再用类似 archify 的工具生成。archify 实际交付的是校验过的 HTML 图，不写需求和规格正文。审过的需求和规格仍是权威。本轮不改体例，问生成范围、更新动作、图和正文是否分开。
+    signals:
+    - 原话点名先更新知识库，再生成人读文档
+    - archify 的 deliver 产出 HTML 图，validate 非 0 不算成功
+    - llm-wiki stage=done，体例已写权威
+    excluded:
+    - 把 archify 装进内核并用来写需求规格
+    - 未答问就改 docs/SKILL.md
+    - 改 claims.py
+    uncertainty: 生成覆盖哪些文档；更新知识库是现有校准还是新步骤
+    steps:
+    - n: 1
+      do: 读 archify 的交付契约
+      so: 它产出校验过的 HTML 图
+    - n: 2
+      do: 对上刚写的体例
+      so: 需求和规格仍是权威，不由这个工具改写
+    - n: 3
+      do: 边界未订
+      so: 问范围、更新、工具
+  opened:
+  - docs/SKILL.md
+  - ~/.cursor/skills/archify/SKILL.md
+  - .idev/task/llm-wiki/deliver.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作面向人的文档生成
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句是否要改已完成票
+    thinking: 无解封字样，排除改基线和直接装 archify
+    result: module=conventions scenario=S4 stop=grilling
+  - kind: skill
+    name: archify
+    from: conductor
+    to: skill:archify
+    why: 核对工具产出
+    result: HTML 图，先 validate 再 deliver
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  check_feature: skipped
+  _source: 20261028-033.yaml
+- schema_version: 2
+  at: '2026-10-28T14:59:25+08:00'
+  feature: llm-wiki
+  intent: 把审过的需求和规格写成文档体例里的权威。
+  invoke:
+    trigger: 改
+    matched: Q7 推荐是改体例，原话收下，不改 llm-wiki 基线
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 Q7
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 体例是这句的唯一正文
+  route:
+    module: conventions
+    scenario: S5
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 人要改的是文档体例。票已 done，B1–B9 不动。
+  rejected:
+  - module: deliver
+    why: 不重开 llm-wiki，不改基线
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 改的是文档契约，不是这张票的目标
+  - kind: delegate
+    chose: none
+    why: 导体改体例正文
+  - kind: refuse
+    chose: do not change llm-wiki baseline
+    why: 人未说解封，B1–B9 保持
+  thinking:
+    summary: 「改」收下 Q7。体例改为审过的需求和规格是人机同一份权威，其余阶段文档只作对照，冲突就停。交付代理那一行改成指针。变更记录补了一句。基线未动。
+    signals:
+    - 原话是改，对上 Q7 推荐
+    - 正文只在 docs/SKILL.md 体例
+    - llm-wiki stage=done，未说解封
+    excluded:
+    - 改 claims.py 或 baseline
+    - 再写一份体例到别的页
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 改 docs/SKILL.md 体例
+      so: 权威句只留这一处
+    - n: 2
+      do: 交付代理的体例格改成指针
+      so: 不再写五份并列
+    - n: 3
+      do: 变更记录补一句
+      so: 人话 quote 改
+  opened:
+  - docs/SKILL.md
+  - agents/idev-deliver.md
+  - references/changelog.md
+  - .idev/task/llm-wiki/deliver-eval.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: Q7 答改
+    result: loaded
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 改体例正文
+    result: 体例已改
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: docs/SKILL.md
+    from: conductor
+    to: repo:docs/SKILL.md
+    result: 体例写成审过的需求和规格是权威
+  - kind: repo
+    name: agents/idev-deliver.md
+    from: conductor
+    to: repo:idev-deliver.md
+    result: 体例格改为指针
+  check_feature: skipped
+  _source: 20261028-032.yaml
+- schema_version: 2
+  at: '2026-10-28T14:55:34+08:00'
+  feature: llm-wiki
+  intent: 方案和用例继续收录，只对照审过的需求和规格，冲突就停。
+  invoke:
+    trigger: 继续收录，只作对照。和审过的需求或规格冲突就停
+    matched: done 票上的 Q6 答问，原话没有解封字样
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 llm-wiki，收下 Q6
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 体例尚未写成这句权威
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 票内分叉已合上，剩下要不要改体例
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 票已 done。这句落在 B5 与 B6 内，不改 goal。
+  rejected:
+  - module: deliver
+    why: 没有解封字样，不重开、不改基线
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: done 且答案落在现有基线内
+  - kind: delegate
+    chose: none
+    why: 合上问句，不派执行者
+  - kind: refuse
+    chose: do not change claims.py or baseline
+    why: B6 已是冲突就停，人未说解封
+  - kind: stop
+    chose: grilling
+    why: 体例要不要写成这句权威还没定
+  thinking:
+    summary: Q6 收下推荐：方案和用例继续进索引，只作对照，和审过的需求或规格冲突就停。现校准就是同一主题两句互相装不下，或句子不在来源里，退出码非
+      0。不读规格文件。baseline_conflict 改为 0。体例仍把五份并列，问要不要改那一句。
+    signals:
+    - 原话与 Q6 推荐一致
+    - 原话没有解封、解除密封、reopen
+    - claims.contradictions 只比同一 subject
+    excluded:
+    - 解封后让校准另开规格文件
+    - 停止收录方案和用例
+    - 本轮改 docs/SKILL.md：还没人要改体例
+    uncertainty: 这句权威要不要写进文档体例
+    steps:
+    - n: 1
+      do: Q6 对上 B5 与 B6
+      so: 现行为已覆盖，票不改
+    - n: 2
+      do: 合上 baseline_conflict
+      so: 记 0
+    - n: 3
+      do: 体例仍并列五份
+      so: 问要不要改那一句
+  opened:
+  - docs/SKILL.md
+  - scripts/claims.py
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/task/llm-wiki/deliver-eval.md
+  - .idev/task/llm-wiki/deliver.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作 Q6
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句是否超出 B6
+    thinking: 同一主题子串冲突已在校准里，排除解封和改代码
+    result: module=conventions scenario=S4
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: scripts/claims.py
+    from: conductor
+    to: repo:claims.py
+    result: contradictions 只比较同一 subject
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver-eval.md
+    from: conductor
+    to: repo:deliver-eval.md
+    result: baseline_conflict 1 改为 0
+  check_feature: skipped
+  _source: 20261028-031.yaml
+- schema_version: 2
+  at: '2026-10-28T14:52:21+08:00'
+  feature: llm-wiki
+  intent: 审过的需求和规格人机同一份；其它阶段文档不是权威知识库。
+  invoke:
+    trigger: 纠正：审过的需求和Spec人机同一份，其它的阶段文档不作为权威知识库。
+    matched: done 后纠正权威范围，原话没有解封字样
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 llm-wiki，收下纠正
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 体例现在把五份文档并列成同一份
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 纠正打开索引还收不收方案和用例
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 票已 done。这句纠正权威，不点名解封，不改基线。
+  rejected:
+  - module: deliver
+    why: 没有解封字样，不重开阶段、不改 goal
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: done 且本轮不改 goal
+  - kind: delegate
+    chose: none
+    why: 订权威范围，不派执行者
+  - kind: stop
+    chose: grilling
+    why: 方案和用例还进不进索引未定
+  - kind: refuse
+    chose: do not write reopen_baseline
+    why: 原话没有解封字样
+  thinking:
+    summary: 纠正撤回「需求和规格是 AI 不读的快照」。审过的需求和规格人机同一份，是权威。方案、测试设计、评审、测试报告不是权威知识库。B5 仍摄取方案和用例。本轮不改基线，问这两类还进不进索引。
+    signals:
+    - deliver.yaml stage=done reopen_baseline=false
+    - 原话点名审过的需求和 Spec
+    - 原话没有解封、解除密封、reopen
+    excluded:
+    - 继续把需求和规格当 AI 不读的快照
+    - 写 reopen_baseline
+    - 改 docs/SKILL.md：提案和拷问未完
+    uncertainty: 方案和用例还被索引收录来对照，还是解封后不再收录
+    steps:
+    - n: 1
+      do: 把纠正对上先前的快照结论
+      so: 需求和规格恢复为人机同一份权威
+    - n: 2
+      do: 对其它阶段文档和 B5
+      so: 方案和用例今天仍被摄取
+    - n: 3
+      do: 票已 done 且未点名解封
+      so: 只问索引还收不收它们
+  opened:
+  - SKILL.md
+  - docs/SKILL.md
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/deliver-eval.md
+  - .idev/task/llm-wiki/baseline.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作权威纠正
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断纠正是否改已完成票的目标
+    thinking: stage=done，无解封字样，排除改基线
+    result: module=conventions scenario=S4 stop=grilling
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 对照五份文档并列的体例
+    result: loaded
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver-eval.md
+    from: conductor
+    to: repo:deliver-eval.md
+    result: 冲突改成权威差在方案和用例
+  check_feature: skipped
+  _source: 20261028-029.yaml
+- schema_version: 2
+  at: '2026-10-28T14:52:04+08:00'
+  feature: llm-wiki
+  intent: 确认。票已 done，不写新字段。
+  invoke:
+    trigger: 确认
+    matched: 没有新的停问点
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 已是 done
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 上一轮已经写下 aligned 与 stage=done。本轮没有将代写。确认不改任何字段。
+  rejected:
+  - module: ops
+    why: 不是线上现象
+  - module: verify
+    why: 提测结果已经收下
+  decisions:
+  - kind: refuse
+    chose: none
+    why: 没有新的停问点
+  - kind: route
+    chose: deliver
+    why: 票已 done
+  - kind: delegate
+    chose: none
+    why: 没有可派的步骤
+  thinking:
+    summary: 人又说确认。deliver.stage 仍是 done，aligned 仍是 true，by 仍是 wangwei794。没有新的停问点，字段不改。
+    signals:
+    - 原话是单独的确认
+    - stage done aligned true
+    excluded:
+    - 再写一轮签字
+    - 问 promote
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 读 deliver.yaml
+      so: 确认阶段仍是 done
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断还有没有停问点
+    thinking: 上一轮已经 done，本轮没有将代写
+    result: 不写字段
+  check_feature: PASS
+  _source: 20261028-028.yaml
+- schema_version: 2
+  at: '2026-10-28T14:48:31+08:00'
+  feature: llm-wiki
+  intent: 快照只含需求和规格；知识重算确认票内主张；第三句确认解封建议。
+  invoke:
+    trigger: 需求和Spec；确认；确认
+    matched: done 后的答问，原话没有解封字样，不改 goal
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 llm-wiki，核对三答能不能解封
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 需求和规格现在人机同一份
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 快照收窄后，已完成的票还要不要解封
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 票已 done。原话没点名解封，goal 不动，不回交付改基线。
+  rejected:
+  - module: deliver
+    why: 没有解封字样，不准写 reopen_baseline，也不重开阶段
+  - module: verify
+    why: 不是红绿
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: done 且本轮不改 goal
+  - kind: delegate
+    chose: none
+    why: 订边界，不派执行者
+  - kind: stop
+    chose: grilling
+    why: 快照收窄后，解封这张 done 票会作废已通过用例
+  - kind: refuse
+    chose: do not write reopen_baseline
+    why: 原话没有解封、解除密封或 reopen
+  thinking:
+    summary: 三答对上上一轮：快照只含需求和规格；知识只从机读工件和代码重算票内主张；第三句确认的是解封建议。整句 parse_confirm 对 reopen_baseline
+      是 no-verb，单独的确认是 keyword-mismatch。票已 done。B5 仍可摄取方案。剩下的差在文档契约。本轮不改基线，问这张已完成的票还解不解封。
+    signals:
+    - deliver.yaml stage=done aligned=true
+    - 三答：需求和Spec；确认；确认
+    - parse_confirm reopen_baseline no-verb；单独确认 keyword-mismatch
+    excluded:
+    - 把确认写成 reopen_baseline：原话没有解封字样
+    - 把确认写成提测通过：提测已经签完
+    - 改 baseline 正文：密封项不准改
+    uncertainty: 快照收成需求和规格之后，还要不要把这张 done 票解封
+    steps:
+    - n: 1
+      do: 三答拆开对上 Q2 Q3 Q4
+      so: 范围收下；解封未点名
+    - n: 2
+      do: 对照 B5 与文档体例
+      so: 方案仍可摄取；差在需求和规格的契约
+    - n: 3
+      do: 票已 done
+      so: 问还解不解封，本轮不写 reopen
+  opened:
+  - SKILL.md
+  - docs/SKILL.md
+  - references/chat-confirm-signoff.md
+  - scripts/lib/workflow_spec.py
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/deliver-eval.md
+  - .idev/task/llm-wiki/grill.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作三问答问
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断确认能否写下解封
+    thinking: stage=done，原话无解封字样，排除改基线和补签提测
+    result: module=conventions scenario=S4 stop=grilling
+  - kind: script
+    name: workflow_spec.parse_confirm
+    from: conductor
+    to: script:workflow_spec.py
+    args: 需求和Spec；确认；确认 reopen_baseline
+    result: no-verb；单独确认 keyword-mismatch
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver.yaml
+    from: conductor
+    to: repo:deliver.yaml
+    result: stage=done aligned=true reopen_baseline=false
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver-eval.md
+    from: conductor
+    to: repo:deliver-eval.md
+    result: 记下三答，baseline_conflict 仍为 1
+  check_feature: skipped
+  _source: 20261028-027.yaml
+- schema_version: 2
+  at: '2026-10-28T14:47:55+08:00'
+  feature: llm-wiki
+  intent: 确认。test 检查已过，写下 aligned，阶段改为 done。
+  invoke:
+    trigger: 确认
+    matched: 上一轮将代写 aligned；确认文法通过；check-feature test 0 FAIL
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: 提测结果写入 done
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: done
+    risk_tier: P1
+    why: 上一轮列出将代写 aligned、by、stage=done，并附上 test 0 FAIL 与三族残留面。本轮原话是单独的确认。检查仍是 0 FAIL。写下
+      aligned 与 stage=done。不问 promote。
+  rejected:
+  - module: ops
+    why: 不是线上现象
+  - module: verify
+    why: 提测结果已由本轮确认收下，不另开一轮用例
+  decisions:
+  - kind: call
+    chose: chat-confirm-signoff
+    why: 本轮原话是确认，by=wangwei794，test 检查 0 FAIL
+  - kind: route
+    chose: deliver
+    why: 提测结果进入 done
+  - kind: delegate
+    chose: none
+    why: 签字由导体落盘
+  thinking:
+    summary: 人说确认。parse_confirm 通过。check-feature test 仍是 0 FAIL。按将代写写下 deliver.aligned=true、by=wangwei794、stage=done。check-feature
+      没有 done 档。不写 promote。
+    signals:
+    - 原话是单独的确认
+    - 上一轮将代写含 aligned 与 stage=done
+    - check-feature test 0 FAIL
+    excluded:
+    - 问 promote
+    - 改 baseline goal
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: parse_confirm 与 check-feature test
+      so: 文法通过且 0 FAIL
+    - n: 2
+      do: 写 aligned、by、stage=done
+      so: 提测结果落盘
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 将代写已列出且检查过了
+    thinking: 确认用语且 check-feature test 为 0 FAIL
+    result: chat-confirm-signoff
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki test
+    result: 0 FAIL
+  check_feature: PASS
+  _source: 20261028-026.yaml
+- schema_version: 2
+  at: '2026-10-28T14:42:30+08:00'
+  feature: llm-wiki
+  intent: 人读文档只在人需要时出一份当时快照，之后不更新，AI 不读；AI 读实时知识库或从代码重算。
+  invoke:
+    trigger: 减少给人看的文档产物，只有在人需要时再产出；禁止 AI 参考这类临时产物
+    matched: llm-wiki stage=test，原话改的是已密封目标，不是提测结果确认
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作同一票，判断这句是否改 goal
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 人读稿与机读稿现在是同一份
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 答案打开快照范围和重算范围两个分叉
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: test
+    risk_tier: P1
+    why: 票在 test。这句与密封基线和文档体例冲突，走 baseline-conflict，不改基线。
+  rejected:
+  - module: verify
+    why: 原话不是红绿或提测签字
+  - module: ops
+    why: 不是线上现象
+  - module: handoff
+    why: 不是产品专属接入
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 目标冲突走交付反馈通道，不走提测
+  - kind: delegate
+    chose: none
+    why: 导体记冲突并问人，不派执行者
+  - kind: stop
+    chose: grilling
+    why: baseline-conflict，等人选基线内修或 reopen
+  - kind: refuse
+    chose: do not unseal baseline
+    why: 人未说解除密封或 reopen
+  thinking:
+    summary: 人把人读文档收成按需快照，生成后不更新，AI 不读。AI 的依据是实时知识库或从代码重算。这与 B5 摄取 design.md、文档体例人机同一份、以及
+      B2/B4 不从代码编第二份知识冲突。标 baseline_conflict=1，基线未改。本轮问快照范围、重算范围、走基线内修还是解封。
+    signals:
+    - deliver.yaml stage=test，code 已于 14:40 签过
+    - baseline sealed，reopen_baseline false
+    - docs 体例要求五份叙述人机同一份
+    excluded:
+    - 直接改 baseline 或 grill frontier：密封项不准改
+    - 在 claims.py 加从代码编知识：超出 B4/B5
+    - 把本轮当提测确认：原话没有确认用语
+    uncertainty: 五份现有人读稿是否都改成快照；从代码重算是票内主张还是整仓
+    steps:
+    - n: 1
+      do: 认票 llm-wiki，stage=test
+      so: S2 deliver，不跑 verify
+    - n: 2
+      do: 对到 B2、B4、B5 和 docs 体例
+      so: 标 baseline-conflict，不改基线
+    - n: 3
+      do: 答案打开新分叉
+      so: 问快照范围、重算范围、修还是解封
+  opened:
+  - SKILL.md
+  - docs/SKILL.md
+  - deliver/references/gates.md
+  - deliver/references/deliver-schema.md
+  - references/feedback-loop.md
+  - ~/.cursor/skills/grilling/SKILL.md
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/deliver-eval.md
+  - .idev/task/llm-wiki/baseline.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作知识库准则
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句是否要解封
+    thinking: stage=test 但原话改目标，排除提测签字和改基线
+    result: module=deliver scenario=S2 stop=baseline-conflict
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 对照人机同一份体例
+    result: loaded
+  - kind: skill
+    name: grilling
+    from: conductor
+    to: skill:grilling
+    why: 快照范围和重算范围未订
+    result: frontier Q2 Q3 Q4
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver-eval.md
+    from: conductor
+    to: repo:deliver-eval.md
+    result: baseline_conflict 0 改为 1，基线未改
+  check_feature: skipped
+  _source: 20261028-024.yaml
+- schema_version: 2
+  at: '2026-10-28T14:42:08+08:00'
+  feature: llm-wiki
+  intent: 确认。code 检查已过，记下实现审核并进入 test。
+  invoke:
+    trigger: 确认
+    matched: 确认文法通过；check-feature code 0 FAIL；随后 test 0 FAIL
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: 实现审核后进入 test
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: coding
+    stage: test
+    risk_tier: P1
+    why: 本轮原话是确认。补了 review.md 与验收索引，复跑 9 tests OK，check-feature code 0 FAIL。记下 semantic_gate.code，stage
+      改为 test，plan.mode 改为 test。三族无用例的面写入 unproven_surfaces 后，check-feature test 也是
+      0 FAIL。aligned 仍是 false。
+  rejected:
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: call
+    chose: chat-confirm-signoff
+    why: 本轮原话是确认，by=wangwei794，code 检查 0 FAIL
+  - kind: route
+    chose: deliver
+    why: 实现审核后进入 test
+  - kind: delegate
+    chose: none
+    why: 审查记录与签字由导体在本轮落盘
+  thinking:
+    summary: 人说确认。先补审查和验收索引，code 检查 0 FAIL，才记下实现审核。进入 test 后补了 concurrency、performance、ui-prototype
+      三族不适用的说明。test 检查 0 FAIL。同一次确认不写 aligned。
+    signals:
+    - 原话是单独的确认
+    - check-feature code 0 FAIL
+    - check-feature test 0 FAIL
+    - 9 tests OK
+    excluded:
+    - 同一次确认写 aligned
+    - 问要不要提测
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 拆开超线函数并复跑测试
+      so: 9 tests OK
+    - n: 2
+      do: 写 review.md 与 verify/accept.md
+      so: check-feature code 0 FAIL
+    - n: 3
+      do: 记下 semantic_gate.code，stage=test，补 unproven_surfaces
+      so: check-feature test 0 FAIL
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: code 检查已过，记下实现审核
+    thinking: 确认用语且 check-feature code 为 0 FAIL
+    result: chat-confirm-signoff
+  - kind: script
+    name: test_claims.py
+    from: conductor
+    to: script:scripts/test_claims.py
+    result: 9 tests OK
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki code
+    result: 0 FAIL
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki test
+    result: 0 FAIL
+  check_feature: PASS
+  _source: 20261028-023.yaml
+- schema_version: 2
+  at: '2026-10-28T14:37:34+08:00'
+  feature: llm-wiki
+  intent: 知识库要 AI 友好以对齐认知，并在需要时输出人读文档。
+  invoke:
+    trigger: 知识库/文档准则：AI友好对齐认知；需要时输出面向人的知识文档
+    matched: 已有票 stage=code，原话改的是知识库目的，不是配方别名
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 续作 llm-wiki，先认票再看准则是否改 goal
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 准则落在产线文档体例
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: 第 2 条与已密封非目标冲突，frontier 重新打开
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: code
+    risk_tier: P1
+    why: 票在 code，基线已密封。这两条是对目标的订正，不改代码。
+  rejected:
+  - module: verify
+    why: 本轮不是红绿，是目标是否要加输出人读文档
+  - module: ops
+    why: 不是线上现象
+  - module: handoff
+    why: 不是产品专属接入
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 已有票停在 code，准则是对交付目标的订正
+  - kind: delegate
+    chose: none
+    why: 订边界由导体问人，不派执行者
+  - kind: stop
+    chose: grilling
+    why: 第 2 条会改已密封目标，未说解除密封
+  - kind: refuse
+    chose: do not rewrite sealed baseline
+    why: 确认不能改 goal；后确认不改写密封 item
+  thinking:
+    summary: llm-wiki 停在 code，基线与架构已签。第 1 条就是现目标：索引导模型对准来源。第 2 条（按需输出人读知识文档）不在 B1–B9，且非目标写了不编译第二份文档。不改密封基线，本轮只问要不要解除密封。
+    signals:
+    - deliver.yaml stage=code，baseline sealed，arch accepted
+    - 操作只有 ingest、query、calibrate、guard
+    - non_goal 含不编译第二份内核文档
+    excluded:
+    - S8 lite-change：这会改 goal
+    - 直接加渲染命令：密封项不因后确认改写
+    - 改 grill.md 为 frontier open：密封基线要求 frontier empty
+    uncertainty: 人要的是把第 2 条收进这张票，还是维持现有手写人读稿
+    steps:
+    - n: 1
+      do: 认票 llm-wiki，stage=code
+      so: 走 S2 deliver，不新开票
+    - n: 2
+      do: 把两条准则对到 B1–B9 与 non_goal
+      so: 第 1 条已覆盖；第 2 条是新义务
+    - n: 3
+      do: 密封期间不改 baseline、不写 open frontier
+      so: 停问是否解除密封
+  opened:
+  - SKILL.md
+  - docs/SKILL.md
+  - references/agent-brief.md
+  - references/invoke.md
+  - ~/.cursor/skills/grilling/SKILL.md
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/design.md
+  - .idev/task/llm-wiki/grill.md
+  - references/claim-index.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 续作知识库准则
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 对照密封基线看两条准则落不落得进去
+    thinking: stage=code 且会改 goal，排除 lite-change 和直接改代码
+    result: module=deliver scenario=S2 stop=grilling
+  - kind: skill
+    name: docs
+    from: conductor
+    to: skill:docs
+    why: 人读稿与机读稿的体例
+    result: loaded
+  - kind: skill
+    name: grilling
+    from: conductor
+    to: skill:grilling
+    why: 第 2 条与密封非目标冲突
+    result: frontier Q1
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/deliver.yaml
+    from: conductor
+    to: repo:deliver.yaml
+    result: stage=code arch passed code not passed
+  check_feature: skipped
+  _source: 20261028-021.yaml
+- schema_version: 2
+  at: '2026-10-28T14:37:02+08:00'
+  feature: llm-wiki
+  intent: 确认。架构检查已过，记下架构通过，并落地主张索引。
+  invoke:
+    trigger: 确认
+    matched: 确认文法通过；check-feature arch 0 FAIL；chat-confirm-signoff
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: 架构通过后进入 code
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: code
+    risk_tier: P1
+    why: 门已批准。baseline seal 写入库中的 sealed 行，verify intact，check-feature arch 0 FAIL。本轮原话是确认。按聊天签字记下
+      arch.accepted 与 semantic_gate.arch，stage 改为 code。接着落地 claims.py。
+  rejected:
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: call
+    chose: chat-confirm-signoff
+    why: 本轮原话是确认，by=wangwei794，架构检查 0 FAIL
+  - kind: route
+    chose: deliver
+    why: 签完进入 code
+  - kind: delegate
+    chose: none
+    why: 这一轮先记下通过并落地三个新文件
+  thinking:
+    summary: 人说确认。门已由 wangwei794 在终端批准。seal 后检查 0 FAIL。记下架构通过。实现 claims.py、test_claims.py、claim-index.md。9
+      个测试通过。票内 ingest 与 calibrate 退出码 0。
+    signals:
+    - 原话是单独的确认
+    - gate approved quote 确认 handle wangwei794
+    - check-feature arch 0 FAIL
+    - python3 scripts/test_claims.py 9 OK
+    excluded:
+    - 代写 semantic_gate.code
+    - 把 plan.accepted 写成 true
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: baseline seal --project-yaml=false
+      so: 库中有 sealed 行且 YAML 不被重排
+    - n: 2
+      do: check-feature llm-wiki arch
+      so: 0 FAIL 后才记架构通过
+    - n: 3
+      do: 写 claims.py 与测试并跑绿
+      so: 九条用例有跑证
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 检查已过，记下当前停问点
+    thinking: 确认用语且 check-feature arch 为 0 FAIL
+    result: chat-confirm-signoff
+  - kind: script
+    name: idev baseline seal
+    from: conductor
+    to: script:bin/idev
+    args: --feature llm-wiki --gate 01M60GF99DPY4A3JADAAJS6SQ0 --project-yaml=false
+    result: sealed revision 1 manifest intact
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki arch
+    result: 0 FAIL
+  - kind: script
+    name: test_claims.py
+    from: conductor
+    to: script:scripts/test_claims.py
+    result: 9 tests OK
+  check_feature: PASS
+  _source: 20261028-020.yaml
+- schema_version: 2
+  at: '2026-10-28T14:24:36+08:00'
+  feature: llm-wiki
+  intent: 如何才能通过？说明密封门、检查和将代写的顺序。
+  invoke:
+    trigger: 如何才能通过？
+    matched: 询问架构通过的路径，不是签字
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 人在问怎样才能通过。答案是先在自己的终端批准 pending 的 sealed 门，再由导体 baseline seal 并跑检查。检查 0 FAIL
+      之后才列将代写。本轮不写字段。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 这一步是给人看的顺序
+  thinking:
+    summary: 人问如何通过。聊天确认写不了库中的 sealed 行。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending，须人在
+      TTY 批准。批准后导体 seal 并 check-feature。0 FAIL 后才列将代写，下一句整句确认才写 arch.accepted。
+    signals:
+    - 原话是如何才能通过？
+    - parse 类问题不是确认用语
+    - 门仍 pending，短码 6SQ0
+    excluded:
+    - 代写 arch.accepted
+    - gate approve
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 读 gate approve 的 TTY 要求
+      so: 把人要做的那一步写准
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 如何才能通过
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 给出通过顺序
+    thinking: 检查失败只剩 sealed 行，行要已批准的门
+    result: 说明顺序，不写字段
+  check_feature: FAIL
+  _source: 20261028-018.yaml
+- schema_version: 2
+  at: '2026-10-28T14:22:57+08:00'
+  feature: llm-wiki
+  intent: 通过。不是确认用语，不写架构通过。
+  invoke:
+    trigger: 通过
+    matched: parse_confirm no-verb；门仍 pending
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 通过不在确认用语里。门仍 pending。不写 arch.accepted，不再追问。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 通过不是确认用语，门仍 pending
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 没有可派的执行步骤
+  thinking:
+    summary: 人说通过。parse_confirm 为 no-verb。确认用语只有确认、全签、同意、lgtm。门仍 pending。字段不改。
+    signals:
+    - 原话是通过
+    - parse_confirm no-verb
+    - gate status pending
+    excluded:
+    - 把通过当成 arch.accepted
+    - gate approve
+    - 再请人去终端或再请一句确认
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: parse_confirm 与 gate status
+      so: 通过不收，门仍 pending
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 通过
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断通过能否落字段
+    thinking: 通过不在确认用语里
+    result: 不写字段
+  - kind: script
+    name: idev gate status
+    from: conductor
+    to: script:bin/idev
+    args: 01M60GF99DPY4A3JADAAJS6SQ0
+    result: pending digest_match true
+  check_feature: FAIL
+  _source: 20261028-016.yaml
+- schema_version: 2
+  at: '2026-10-28T14:22:10+08:00'
+  feature: llm-wiki
+  intent: 确认。文法通过，但不写架构通过。
+  invoke:
+    trigger: 确认
+    matched: 确认文法通过；上一轮没有将代写；门仍 pending
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 本轮原话是单独的确认，文法通过。上一轮没有将代写。门仍 pending，架构检查仍过不了。不写 arch.accepted，不再追问。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 上一轮没有将代写，且密封门仍 pending，检查不能过
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 没有可派的执行步骤
+  thinking:
+    summary: 人说确认。文法通过。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending。上一轮回复没有将代写。检查仍缺 sealed
+      行，不能代签。不再请终端。
+    signals:
+    - 原话是单独的确认
+    - gate status pending digest_match true
+    - 上一轮没有将代写
+    excluded:
+    - 代写 arch.accepted
+    - gate approve
+    - 再请人去终端
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: gate status
+      so: 门仍 pending
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断能否写架构通过
+    thinking: 文法通过，但没有将代写且门未批准
+    result: 不写字段
+  - kind: script
+    name: idev gate status
+    from: conductor
+    to: script:bin/idev
+    args: 01M60GF99DPY4A3JADAAJS6SQ0
+    result: pending digest_match true
+  check_feature: FAIL
+  _source: 20261028-015.yaml
+- schema_version: 2
+  at: '2026-10-28T13:58:00+08:00'
+  feature: llm-wiki
+  intent: 确认，继续。不签架构，不把继续当决定。
+  invoke:
+    trigger: 确认，继续
+    matched: unparsed-tail；继续不是签字也不是决定
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 本轮原话 parse_confirm 为 unparsed-tail。继续不算签字或决定。门仍 pending。不写 arch.accepted，不再追问。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 本轮原话不是确认文法，继续不作决定，门仍 pending
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 没有可派的执行步骤
+  thinking:
+    summary: 人说确认，继续。整句文法不收。单独的继续按规则不算决定。门 01M60GF99DPY4A3JADAAJS6SQ0 仍 pending，digest
+      仍匹配。架构检查上一轮已是 1 FAIL。字段不改，也不再请终端。
+    signals:
+    - 原话是确认，继续
+    - parse_confirm unparsed-tail
+    - gate status pending digest_match true
+    excluded:
+    - 把继续当成进入编码的决定
+    - 代写 arch.accepted
+    - gate approve
+    - 再请人去终端
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: parse_confirm 与 gate status
+      so: 整句不收，门仍 pending
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认，继续
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断能否推进
+    thinking: 继续不是决定，门未批准
+    result: 不写字段
+  - kind: script
+    name: idev gate status
+    from: conductor
+    to: script:bin/idev
+    args: 01M60GF99DPY4A3JADAAJS6SQ0
+    result: pending digest_match true
+  check_feature: FAIL
+  _source: 20261028-013.yaml
+- schema_version: 2
+  at: '2026-10-28T13:51:17+08:00'
+  feature: llm-wiki
+  intent: 确认，不用一直询问。不再请终端。这句不签架构。
+  invoke:
+    trigger: 确认，不用一直询问
+    matched: 停止追问。整句不是确认文法，架构检查仍 1 FAIL
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 人要求停止追问。整句 parse_confirm 为 unparsed-tail。check-feature arch 仍 1 FAIL：YAML
+      已密封但没有库中的 sealed 行。不写 arch.accepted，不再请终端批准。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 本轮原话不是确认文法，且 check-feature arch 为 1 FAIL
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 没有可派的执行步骤
+  thinking:
+    summary: 人说确认并要求不要再问。整句不能当签字原话。单独的确认能过文法，但本轮多了尾巴。架构检查 1 FAIL，不能代签。密封行要已批准的门，代理不跑
+      gate approve，按人的要求也不再请终端。
+    signals:
+    - 原话是确认，不用一直询问
+    - parse_confirm unparsed-tail
+    - check-feature arch 1 FAIL：no sealed row
+    - 门 01M60GF99DPY4A3JADAAJS6SQ0 上一轮仍是 pending
+    excluded:
+    - 代写 arch.accepted
+    - gate approve
+    - 再请人去终端
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: parse_confirm 本轮原话
+      so: 整句不是签字句
+    - n: 2
+      do: check-feature llm-wiki arch
+      so: 1 FAIL，不能代签
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 停止追问并带确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断能否写架构通过
+    thinking: 文法不收整句，检查未过
+    result: 不写字段，不再追问
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki arch
+    result: 1 FAIL no sealed row
+  check_feature: FAIL
+  _source: 20261028-011.yaml
+- schema_version: 2
+  at: '2026-10-28T13:45:40+08:00'
+  feature: llm-wiki
+  intent: 确认。门仍 pending，不写架构通过。
+  invoke:
+    trigger: 确认
+    matched: 密封门仍 pending；这句不是架构通过
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 确认不改变门状态。01M60GF99DPY4A3JADAAJS6SQ0 仍 pending，digest 仍匹配。不写 arch.accepted。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 门未批准，且没有架构将代写
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 批准必须人在自己的终端做
+  thinking:
+    summary: 人再次说确认。查门状态为 pending，digest_match true。终端没有批准记录。聊天确认不能跑 gate approve，也还没有架构将代写。字段不改。
+    signals:
+    - 原话是单独的确认
+    - gate status pending digest_match true
+    excluded:
+    - 代写 arch.accepted
+    - 在代理 shell 里 gate approve
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: gate status 01M60GF99DPY4A3JADAAJS6SQ0
+      so: 确认门仍 pending
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 再次确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句确认能否推进
+    thinking: 门仍 pending，没有架构将代写
+    result: 不写字段
+  - kind: script
+    name: idev gate status
+    from: conductor
+    to: script:bin/idev
+    args: 01M60GF99DPY4A3JADAAJS6SQ0
+    result: pending digest_match true
+  check_feature: FAIL
+  _source: 20261028-010.yaml
+- schema_version: 2
+  at: '2026-10-28T13:42:19+08:00'
+  feature: llm-wiki
+  intent: 确认。不写架构通过。重建 idev 并请人在终端批准密封门。
+  invoke:
+    trigger: 确认
+    matched: 架构检查仍缺库中的 sealed 行；这句不是架构通过
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 确认仍不写 arch.accepted。bin/idev 已按源码重建，并请了一道 sealed 门，等人在自己的终端批准。
+  rejected:
+  - module: verify
+    why: 计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 这句确认没有架构将代写，检查也还没有 sealed 行
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 请门由导体做，批准必须人在终端做
+  thinking:
+    summary: 人再次说确认。架构通过仍不能代写。旧 bin/idev 没有 baseline sealed，所以检查把已写的 YAML 当成没有库行。已按源码重建。baseline
+      sealed 现在明确返回没有 llm-wiki 的密封行。已请门 01M60GF99DPY4A3JADAAJS6SQ0，短码 6SQ0。代理不跑 gate
+      approve。
+    signals:
+    - 原话是单独的确认
+    - 重建后 baseline sealed 退出码 1：no sealed baseline for llm-wiki
+    - gate request 返回 01M60GF99DPY4A3JADAAJS6SQ0
+    excluded:
+    - 代写 arch.accepted
+    - 在代理 shell 里 gate approve
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 重建 bin/idev
+      so: baseline sealed 命令存在
+    - n: 2
+      do: gate request type=sealed revision=1
+      so: 等人在 TTY 批准
+  opened:
+  - cmd/idev/app.go
+  - internal/app/baselinesvc/baselinesvc.go
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 再次确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断能否写架构通过
+    thinking: 没有将代写，检查未过
+    result: 不写 arch.accepted，改请密封门
+  - kind: script
+    name: go build
+    from: conductor
+    to: script:go
+    args: build -o bin/idev ./cmd/idev
+    result: bin/idev rebuilt
+  - kind: script
+    name: idev baseline sealed
+    from: conductor
+    to: script:bin/idev
+    args: --feature llm-wiki
+    result: no sealed baseline for llm-wiki
+  - kind: script
+    name: idev gate request
+    from: conductor
+    to: script:bin/idev
+    args: --feature llm-wiki --type sealed --risk P1 --revision 1
+    result: gate 01M60GF99DPY4A3JADAAJS6SQ0 short 6SQ0
+  check_feature: FAIL
+  _source: 20261028-009.yaml
+- schema_version: 2
+  at: '2026-10-28T13:39:29+08:00'
+  feature: llm-wiki
+  intent: 确认。这句没有将代写，不写架构通过。
+  invoke:
+    trigger: 确认
+    matched: 架构检查仍失败，上一轮没有列出架构通过的将代写
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 arch，检查未过
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 确认没有对应的将代写。check-feature arch 仍是 1 FAIL。不写 arch.accepted。
+  rejected:
+  - module: verify
+    why: 计划未接受，用例未跑
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: refuse
+    chose: arch.accepted
+    why: 没有将代写，且 check-feature arch 不是 0 FAIL
+  - kind: route
+    chose: deliver
+    why: 票仍在 arch
+  - kind: delegate
+    chose: none
+    why: 这轮只拒绝越级签字
+  thinking:
+    summary: 人又说确认。需求通过已经写过。上一轮说明不请架构通过，也没有列出架构的将代写。库里的 sealed 行要已批准的门，代理不能自己 approve。这句不落任何签字字段。
+    signals:
+    - 原话是单独的确认
+    - arch.accepted 仍是 false
+    - 上一轮 check-feature arch 为 1 FAIL
+    excluded:
+    - 代写 arch.accepted
+    - 自己跑 idev gate approve
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 对照上一轮将代写
+      so: 需求通过已写完，这句没有新的字段列表
+    - n: 2
+      do: 看 baseline seal 的前提
+      so: 必须有已批准的 sealed 门，代理不能代批
+  opened:
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/arch.yaml
+  - internal/app/baselinesvc/baselinesvc.go
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 又一次确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句写不写架构通过
+    thinking: 没有将代写，检查未过
+    result: 不写 arch.accepted
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/arch.yaml
+    from: conductor
+    to: repo:arch.yaml
+    result: accepted false
+  check_feature: FAIL
+  _source: 20261028-008.yaml
+- schema_version: 2
+  at: '2026-10-28T13:37:25+08:00'
+  feature: llm-wiki
+  intent: 确认。按将代写写入需求通过，阶段进入架构。
+  invoke:
+    trigger: 确认
+    matched: req 末的需求通过；将代写已在上一轮列出
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: 签完进入 arch，并交出方案
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: arch
+    risk_tier: P1
+    why: 这句确认就是上一轮列出的需求通过。已写密封、拆解接受和语义门，阶段改为 arch。方案已起草。架构检查还差库里的 sealed 行，所以不请架构通过。
+  rejected:
+  - module: verify
+    why: 用例还是 UNPROVEN，计划未接受
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: call
+    chose: chat-confirm-signoff
+    why: 确认原话写入需求通过，by=wangwei794
+  - kind: route
+    chose: deliver
+    why: 签完进入 arch
+  - kind: delegate
+    chose: none
+    why: 方案由导体起草
+  - kind: refuse
+    chose: arch.accepted
+    why: check-feature arch 不是 0 FAIL，这次确认也不覆盖架构通过
+  thinking:
+    summary: 人单独说确认。上一轮将代写已经列明。parse_confirm 为 ok，wangwei794 在白名单。YAML 写入密封、req.accepted、两道语义门、shared_understanding，阶段改为
+      arch。方案、arch.yaml 和未跑的用例骨架已写。check-feature arch 有 1 FAIL：bin/idev 查不到 sealed
+      行。代理不能自己 gate approve，所以不补库，也不请架构签字。
+    signals:
+    - 原话是单独的确认
+    - 上一轮将代写含 baseline.sealed 与 req.accepted
+    - check-feature arch 1 FAIL：no sealed row
+    excluded:
+    - 代写 arch.accepted
+    - 自己跑 idev gate approve
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 按将代写写入 YAML
+      so: sealed、req.accepted、语义门、shared_understanding、stage=arch
+    - n: 2
+      do: 起草 design.md 与 arch.yaml
+      so: 九条用例意图，影响面是三个新文件
+    - n: 3
+      do: 跑 check-feature arch
+      so: 1 FAIL，不请架构通过
+  opened:
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/task/llm-wiki/deliver.yaml
+  - .idev/task/llm-wiki/design.md
+  - .idev/task/llm-wiki/arch.yaml
+  - cmd/idev/baseline_cli.go
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 需求通过的确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 这句对应上一轮将代写
+    thinking: 单独的确认，文法通过，只写需求通过
+    result: YAML 密封，不写 arch.accepted
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki arch
+    result: 1 FAIL no sealed row in the store
+  - kind: repo
+    name: .idev/task/llm-wiki/baseline.yaml
+    from: conductor
+    to: repo:baseline.yaml
+    result: sealed true by wangwei794
+  check_feature: FAIL
+  _source: 20261028-007.yaml
+- schema_version: 2
+  at: '2026-10-28T13:30:57+08:00'
+  feature: llm-wiki
+  intent: 确认。按习惯收下 Q10=A，起草拆解。这句不写需求通过。
+  invoke:
+    trigger: 确认
+    matched: Q10 的推荐；frontier 随后合上并起草 req。不是本轮的需求通过
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: frontier 空后起草拆解
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: Q10 已答，没有新问题
+  route:
+    module: deliver
+    scenario: S2
+    convention_class: docs
+    stage: req
+    risk_tier: P1
+    why: 确认按习惯收下 Q10=A。frontier 合上后直接写 req.yaml。这句发生在拆解给出之前，不写 sealed。
+  rejected:
+  - module: verify
+    why: 还没有方案和用例计划
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: frontier 已空，停在 req 末等需求通过
+  - kind: delegate
+    chose: none
+    why: 拆解由导体起草，签字等人
+  - kind: refuse
+    chose: sealed
+    why: 这句确认发生在拆解展示之前，只回答 Q10
+  - kind: stop
+    chose: grilling
+    why: 需求通过要下一次确认，将代写已列出
+  thinking:
+    summary: 人再次单独说确认。上一轮要求 Q10 用字母回答，但这句和前几轮一样是在收下推荐。不把它当成需求通过，因为拆解当时还不存在。Q10=A 写成
+      B9：只挡住索引点名的代码。frontier 改为 empty。check-feature req 为 0 FAIL。下一句确认才写密封和拆解接受。
+    signals:
+    - 原话是单独的确认
+    - 上一轮推荐是 Q10=A
+    - check-feature llm-wiki req 0 FAIL
+    excluded:
+    - 用这句代写 baseline.sealed
+    - 再开一题问哪些代码
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 把确认读成收下 Q10=A
+      so: 补 B9，不密封
+    - n: 2
+      do: frontier 没有新问题
+      so: 改为 empty，起草九条 slice
+    - n: 3
+      do: 跑 check-feature req
+      so: 0 FAIL，可以请下一次确认
+  opened:
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/task/llm-wiki/req.yaml
+  - .idev/task/llm-wiki/grill.md
+  - .idev/docs/spec/llm-wiki.md
+  - deliver/references/gates.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句是答 Q10 还是需求通过
+    thinking: 拆解还没给到人，这句只收下推荐
+    result: 不写 sealed
+  - kind: script
+    name: check-feature.sh
+    from: conductor
+    to: script:check-feature.sh
+    args: llm-wiki req
+    result: 0 FAIL
+  - kind: repo
+    name: .idev/task/llm-wiki/req.yaml
+    from: conductor
+    to: repo:req.yaml
+    result: 9 slices, accepted false
+  check_feature: PASS
+  _source: 20261028-006.yaml
+- schema_version: 2
+  at: '2026-10-28T13:23:30+08:00'
+  feature: llm-wiki
+  intent: 确认。收下 Q7 到 Q9。代码是否也在写之前停，仍要答。
+  invoke:
+    trigger: 确认
+    matched: 按上一轮约定回答 Q7 到 Q9；不是需求通过
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 req-review
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: Q7-Q9 的回答带出 Q10
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: docs
+    stage: req-review
+    risk_tier: P1
+    why: 确认收下 Q7 到 Q9。parse_confirm 为 ok，但这句是答问。Q9 没有覆盖代码，frontier 仍开。
+  rejected:
+  - module: verify
+    why: 基线未密封，拆解还没写
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 仍在 req-review
+  - kind: delegate
+    chose: none
+    why: 还差一个边界
+  - kind: refuse
+    chose: sealed
+    why: 这句确认是答问；frontier 不是 empty，req.yaml 还不存在
+  - kind: stop
+    chose: grilling
+    why: Q10 未答
+  thinking:
+    summary: 人按约定用确认收下 Q7 到 Q9。签字文法能通过这句，但 frontier 未合上，拆解未写，不写 sealed。基线补上 B5、B7、B8。Q9
+      的票内工件不含代码，而目标写了代码也要对齐，所以还问 Q10。
+    signals:
+    - 原话是单独的确认
+    - parse_confirm 返回 ok
+    - 上一轮约定这句只回答 Q7 到 Q9
+    excluded:
+    - 代写 baseline.sealed 和 req.accepted
+    - 现在起草 req.yaml
+    uncertainty: 改代码之前是否也因冲突停步
+    steps:
+    - n: 1
+      do: 核对确认文法与上一轮约定
+      so: 这句是答问，不密封
+    - n: 2
+      do: 把 Q7 到 Q9 写入未密封基线
+      so: B5 B7 B8 可测
+    - n: 3
+      do: 看回答是否打开新问题
+      so: Q10：代码算不算写之前要停的那一步
+  opened:
+  - .idev/task/llm-wiki/grill.md
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/docs/prd/llm-wiki.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认 Q7 到 Q9
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句确认写不写密封
+    thinking: 文法通过，但 Q10 仍开，拆解未写
+    result: 不写 sealed
+  - kind: script
+    name: workflow_spec.parse_confirm
+    from: conductor
+    to: script:workflow_spec.py
+    args: 确认
+    result: ok=true reason=ok
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/baseline.yaml
+    from: conductor
+    to: repo:baseline.yaml
+    result: sealed false; added B5 B7 B8
+  check_feature: skipped
+  _source: 20261028-005.yaml
+- schema_version: 2
+  at: '2026-10-28T13:18:59+08:00'
+  feature: llm-wiki
+  intent: 确认并继续。收下 Q3 到 Q6，接着问和现有账本的接法。
+  invoke:
+    trigger: 确认，继续
+    matched: 答问收下 Q3-Q6；parse_confirm 为 unparsed-tail，不是需求通过
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 req-review
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: Q3-Q6 已答，重算 frontier
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: docs
+    stage: req-review
+    risk_tier: P1
+    why: 确认，继续收下 Q3 到 Q6 的推荐。整句不是签字。frontier 还有 Q7 到 Q9。
+  rejected:
+  - module: verify
+    why: 基线未密封
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 仍在 req-review
+  - kind: delegate
+    chose: none
+    why: 还在订边界
+  - kind: refuse
+    chose: sealed
+    why: 确认，继续的尾部不是签字文法，frontier 不是 empty
+  - kind: stop
+    chose: grilling
+    why: Q7 到 Q9 未答
+  thinking:
+    summary: 人写确认，继续。上一轮约定这句收下 Q3 到 Q6。parse_confirm 结果是 unparsed-tail，不写 sealed。基线补上
+      B3、B4、B6，以及不设耗时、不加 check-feature 门禁。接着问 realign 与 lessons 的接法、主张怎样才登记、校准何时跑。
+    signals:
+    - 原话是确认，继续
+    - parse_confirm 返回 unparsed-tail
+    - grill frontier 仍是 open
+    excluded:
+    - 代写 sealed
+    - 现在就起草 req.yaml
+    uncertainty: Q7 接法、Q8 主张范围、Q9 校准时机
+    steps:
+    - n: 1
+      do: 用 parse_confirm 核对原话
+      so: 不是需求通过
+    - n: 2
+      do: 把 Q3 到 Q6 写入 grill 和未密封基线
+      so: B3 B4 B6 可测，B5 留给未决问
+    - n: 3
+      do: 重算 frontier
+      so: 问 Q7 Q8 Q9
+  opened:
+  - .idev/task/llm-wiki/grill.md
+  - .idev/task/llm-wiki/baseline.yaml
+  - .idev/docs/prd/llm-wiki.md
+  - scripts/lib/workflow_spec.py
+  - deliver/references/req-quality.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 确认，继续
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句是否密封
+    thinking: 整句有继续，签字文法不收
+    result: 不写 sealed
+  - kind: script
+    name: workflow_spec.parse_confirm
+    from: conductor
+    to: script:workflow_spec.py
+    args: 确认，继续
+    result: ok=false reason=unparsed-tail
+  - kind: repo
+    name: .idev/task/llm-wiki/baseline.yaml
+    from: conductor
+    to: repo:baseline.yaml
+    result: sealed false; items B1 B2 B3 B4 B6
+  check_feature: skipped
+  _source: 20261028-004.yaml
+- schema_version: 2
+  at: '2026-10-28T13:14:03+08:00'
+  feature: llm-wiki
+  intent: 继续。这句不回答 Q3 到 Q6，也不密封基线。
+  invoke:
+    trigger: 继续
+    matched: req-review 拷问未闭合；继续不是确认用语
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票 llm-wiki
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: stage 仍是 req-review
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: frontier 仍是 open
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: docs
+    stage: req-review
+    risk_tier: P1
+    why: 继续不能代答 Q3 到 Q6，也不能写 sealed。票停在原处。
+  rejected:
+  - module: verify
+    why: 基线未密封
+  - module: ops
+    why: 不是线上现象
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 票仍在 req-review
+  - kind: delegate
+    chose: none
+    why: 还在等边界答案
+  - kind: refuse
+    chose: sealed
+    why: 继续不是确认用语，frontier 不是 empty
+  - kind: stop
+    chose: grilling
+    why: Q3 到 Q6 没有答案
+  thinking:
+    summary: 人说继续。确认文法不收这句，frontier 仍是 open，Q3 到 Q6 没有回答行。不改基线，不进入拆解。要往下走，需要一句确认来收下这四题的推荐，或写出要改的题号。
+    signals:
+    - 原话只有继续
+    - 'grill.md frontier: open'
+    - deliver.stage=req-review，semantic_gate.req-review.passed=false
+    excluded:
+    - 把继续写成 Q3-Q6 的答案
+    - 代写 sealed
+    uncertainty: 人是想收下四题推荐，还是要改某一题
+    steps:
+    - n: 1
+      do: 读 grill.md 与 deliver.yaml
+      so: Q1 Q2 已答，Q3-Q6 仍开，阶段仍是 req-review
+    - n: 2
+      do: 对照确认文法
+      so: 继续拒收，不写密封
+  opened:
+  - .idev/task/llm-wiki/grill.md
+  - .idev/task/llm-wiki/deliver.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 同一票说继续
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断继续能否推进
+    thinking: 继续不是确认，frontier 未空
+    result: 停在 req-review
+  - kind: script
+    name: console.py
+    from: conductor
+    to: script:console.py
+    args: pending
+    result: 'pending: 0'
+  - kind: repo
+    name: .idev/task/llm-wiki/grill.md
+    from: conductor
+    to: repo:grill.md
+    result: frontier open
+  check_feature: skipped
+  _source: 20261028-003.yaml
+- schema_version: 2
+  at: '2026-10-28T13:12:15+08:00'
+  feature: llm-wiki
+  intent: 确认上一轮推荐：三层模式，知识服务交付票。继续订事实、落点和登记范围。
+  invoke:
+    trigger: 确认
+    matched: 回答 grilling 推荐，不是需求通过；frontier 仍开着
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: continuation
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 同一票继续 req-review
+    - name: deliver
+      path: ~/.cursor/skills/idev/deliver/SKILL.md
+      why: S1 只开 deliver
+    - name: grilling
+      path: ~/.cursor/skills/grilling/SKILL.md
+      why: Q1 Q2 已答，重算 frontier
+    - name: docs
+      path: ~/.cursor/skills/idev/docs/SKILL.md
+      why: 问句写入票目录 grill.md
+  route:
+    module: deliver
+    scenario: S1
+    convention_class: docs
+    stage: req-review
+    risk_tier: P1
+    why: 确认收下 Q1=A 与 Q2=A。frontier 未空，不写 sealed，接着问事实、落点、登记范围和验收。
+  rejected:
+  - module: verify
+    why: 基线未密封，没有用例
+  - module: ops
+    why: 不是线上现象
+  - module: handoff
+    why: 不是产品接入
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 票在 req-review，只开 deliver
+  - kind: delegate
+    chose: none
+    why: 仍在订边界，导体问人
+  - kind: refuse
+    chose: sealed
+    why: 没有当前停问点，frontier 不是 empty，确认只表示收下推荐
+  - kind: stop
+    chose: grilling
+    why: Q3 到 Q6 未答
+  thinking:
+    summary: 「确认」整句符合确认文法，但上一轮问的是推荐答案，不是停问点，也没有将代写。按 deliver 规则，回答问题不是需求通过。Q1 Q2 收下。索引是派生层，T10
+      有项答不出必须先问。本轮问事实归谁、索引放哪、登记什么、验收看不看耗时。与 lessons、realign 的接法等事实归谁定了再问。
+    signals:
+    - 人原话只有「确认」
+    - grill frontier 上一轮是 Q1 Q2
+    - realign 已有七类票内漂移；lessons 候选经人确认才升级
+    excluded:
+    - 代写 sealed / req.accepted
+    - 安装第三方 wiki 引擎
+    - 本轮就接 lessons 与 realign 的实现
+    uncertainty: 事实归谁、索引放哪、登记范围、验收是否含耗时
+    steps:
+    - n: 1
+      do: 对照 chat-confirm-signoff：回答问题不是确认用语所指的停问
+      so: 不写 sealed
+    - n: 2
+      do: 把 Q1 Q2 写入 grill.md 和未密封基线
+      so: 票 llm-wiki 停在 req-review
+    - n: 3
+      do: 用 T10 与 realign、lessons 的现有职责重算 frontier
+      so: 问 Q3 到 Q6，经验与漂移的接法留到下一轮
+  opened:
+  - deliver/SKILL.md
+  - deliver/references/deliver-schema.md
+  - deliver/references/grill.example.md
+  - references/chat-confirm-signoff.md
+  - conventions/canon.md
+  - scripts/realign.py
+  - scripts/lessons.py
+  - .idev/task/llm-wiki/grill.md
+  - .idev/task/llm-wiki/baseline.yaml
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 同一票上回确认
+    result: continuation
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 判断这句确认写不写密封
+    thinking: frontier 未空，确认只收下推荐
+    result: 仍是 req-review，不写 sealed
+  - kind: script
+    name: codegraph-sync.sh
+    from: conductor
+    to: script:codegraph-sync.sh
+    args: --repo /Users/wangwei794/go/src/github.com/idev research
+    result: code changed; index updated
+  - kind: script
+    name: session-context.py
+    from: conductor
+    to: script:session-context.py
+    args: --feature llm-wiki --scenario S1 --stage req-review
+    result: TICKET .idev/task/llm-wiki STAGE req-review
+  - kind: script
+    name: doc_home.py
+    from: conductor
+    to: script:doc_home.py
+    args: --feature llm-wiki --key task
+    result: .idev/task/llm-wiki
+  - kind: module
+    name: deliver/SKILL.md
+    from: conductor
+    to: module:deliver
+    args: stage=req-review
+    result: grill 未闭合不准请签
+  - kind: repo
+    name: .idev/task/llm-wiki/grill.md
+    from: conductor
+    to: repo:grill.md
+    result: frontier open; Q1 Q2 answered; Q3-Q6 open
+  check_feature: skipped
+  _source: 20261028-002.yaml

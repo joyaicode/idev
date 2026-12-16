@@ -1,0 +1,43 @@
+schema_version: 1
+feature: skill-up
+events:
+- schema_version: 2
+  at: '2026-11-16T12:42:00+08:00'
+  feature: skill-up
+  intent: 集成 skill-up，内核变动后自动跑规则评测
+  invoke:
+    trigger: 集成skill-up，并在内核变动后自动跑评测
+    matched: skill-up
+    how: explicit
+  route:
+    scenario: S8
+    module: conventions
+    stage: code
+    risk_tier: P1
+    convention_class: evidence
+    why: 分数不能当门禁，skill-up 只接规则断言，内核树变化后由停止钩子后台跑
+  thinking:
+    summary: skill-up 只做 must_contain 断言；停止钩子在内核树变化后后台跑，失败不挡本轮。
+    signals: []
+    excluded: []
+  opened:
+  - scripts/delegation.py
+  - scripts/lib/workflow_spec.py
+  - scripts/workflow.py
+  - references/chat-confirm-signoff.md
+  - references/changelog.md
+  calls:
+  - kind: script
+    name: scripts/test_skill_up_eval.py
+    from: conductor
+    to: repo:scripts/test_skill_up_eval.py
+    result: 11 passed
+    duration_s: 2
+  - kind: script
+    name: scripts/skill-up-eval.py
+    from: conductor
+    to: repo:state/skill-up/latest
+    result: 2 passed 0 failed
+    duration_s: 35
+  check_feature: skipped
+  _source: 20261116-001.yaml

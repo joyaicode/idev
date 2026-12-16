@@ -1,0 +1,713 @@
+schema_version: 1
+feature: idev-conductor
+events:
+- schema_version: 2
+  at: '2026-10-24T18:23:45+08:00'
+  feature: idev-conductor
+  intent: 把上次留下的周审计、evolve 草稿和自测日志全部提交
+  invoke:
+    trigger: 全量提交
+    matched: 工作区剩余文件全部入库
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要把剩下的文件全部提交
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 只是把已有产物入库，不改编排。
+  rejected:
+  - module: verify
+    why: 没有新的产品票要跑
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 动作是提交内核仓里剩下的文件
+  - kind: delegate
+    chose: none
+    why: 提交由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  thinking:
+    summary: 上次提交故意留下的 state/reviews、evolve 草稿和 verify/target 自测日志，这次按人的原话全部入库。
+    signals:
+    - 同类周审计日志本来就在版本库里
+    excluded: []
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: git add 剩余文件并提交
+      so: 工作区不再留这次的未提交文件
+  opened: []
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是全量提交
+    result: loaded
+  check_feature: skipped
+  _source: 20261024-006.yaml
+- schema_version: 2
+  at: '2026-10-24T18:16:52+08:00'
+  feature: idev-conductor
+  intent: 把这一轮改造提交，并重新接上五个执行者
+  invoke:
+    trigger: 提交并重新构建agent
+    matched: 提交工作区里的改造，再构建二进制并重链 agents
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要提交并重新构建 agent
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 提交的是内核编排和机检，不是产品票。
+  rejected:
+  - module: verify
+    why: 没有产品票要跑
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 动作是提交内核，不另开产品票
+  - kind: delegate
+    chose: none
+    why: 提交由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  thinking:
+    summary: 提交体例、审查、配置说明、并行波、磁盘围栏和投影。周审计日志与 evolve 草稿不进提交。然后 go build bin/idev，再
+      link-agents。
+    signals:
+    - 人不提交 state/reviews
+    excluded:
+    - state/reviews 周审计
+    - state/proposals/20261024-101544-evolve-review.md
+    - verify/target
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 提交内核改造
+      so: 工作区里这一轮的约定和机检进版本库
+    - n: 2
+      do: go build 与 link-agents
+      so: 二进制和五个执行者指向这份提交
+  opened: []
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是提交并重新构建 agent
+    result: loaded
+  check_feature: skipped
+  _source: 20261024-005.yaml
+- schema_version: 2
+  at: '2026-10-24T18:11:13+08:00'
+  feature: idev-conductor
+  intent: 补完并行波的磁盘围栏、一次委派、文档机检和扫描执行
+  invoke:
+    trigger: 继续完成所有改造
+    matched: 上一轮列出的五处缺口
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要把还敞着的改造做完
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 补的是编排、投影、体例机检和扫描。不另加人签。
+  rejected:
+  - module: verify
+    why: 没有产品票要跑
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 缺口在内核编排和机检，不在某一张产品票
+  - kind: delegate
+    chose: none
+    why: 改的是内核，由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  - kind: refuse
+    chose: no super-linter download
+    why: 扫描只跑本机已经安装的工具
+  thinking:
+    summary: 波次打开时给票目录留哈希，组外新文件 record 拒绝。delegate --open 一次委派整波。steps 投影带 group 和
+      writes。design 六节和报告索引进 check-feature。super-linter 配置改跑本机已有工具。
+    signals:
+    - golden verify 53 same
+    - sqlite TestProjectRunKeepsTheWave ok
+    - doc form 与 disk 与 coding-scan exec ok
+    excluded:
+    - 不下载 super-linter
+    - 不从 Python 去拉起 Cursor 的 subagent
+    uncertainty: 同一波里静默改写兄弟步骤的文件，磁盘对账认作对方的 writes，分不出是谁写的。
+    steps:
+    - n: 1
+      do: record 对照波次打开时的票目录哈希
+      so: 组外的新文件记不进去
+    - n: 2
+      do: delegate --open、投影列、体例机检、本地扫描
+      so: 上一轮列出的缺口都有对应的检查或命令
+  opened:
+  - scripts/workflow.py
+  - scripts/check-feature.py
+  - scripts/coding-scan.sh
+  - internal/adapters/store/sqlite/migrations/00003_step_group.sql
+  - cmd/idev/app.go
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是继续完成所有改造
+    result: loaded
+  - kind: script
+    name: test/golden/record.sh
+    from: conductor
+    to: script:record.sh
+    args: --verify
+    result: 53 same 0 different
+  - kind: script
+    name: go test
+    from: conductor
+    to: script:go-test
+    args: ./internal/adapters/store/sqlite/
+    result: ok
+  check_feature: skipped
+  _source: 20261024-004.yaml
+- schema_version: 2
+  at: '2026-10-24T17:53:31+08:00'
+  feature: idev-conductor
+  intent: 复跑回写用例，并拦住 writes 之外的改动
+  invoke:
+    trigger: 继续修上一轮列出的问题
+    matched: lite-change 的 refresh 与 writes 检查
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要接着修并行之后还敞着的口子
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 补的是配方、record 和 Go 领域模型。不另加人签。
+  rejected:
+  - module: verify
+    why: 没有产品票要跑
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 缺口在编排，不在某一张产品票
+  - kind: delegate
+    chose: none
+    why: 改的是内核，由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  - kind: refuse
+    chose: no sqlite migration
+    why: run 的 Create 还没接线，组字段先留在领域模型
+  thinking:
+    summary: review.fix 之后加 refresh，回写 plan.yaml 并重写两份报告。有委派的 grouped 步骤，CHANGED 超出
+      writes 就拒绝 record。Go 的 Open 允许同一 group 一起激活。
+    signals:
+    - go test domain/run 与 runsvc 通过
+    - golden verify 52 same
+    - writes-outside 退出码 2
+    excluded:
+    - 不把没交委派的 record 当成写过文件
+    - 不改 SQLite steps 表
+    uncertainty: Go 的 run Create 仍未接线，导体路径还是 workflow.py。
+    steps:
+    - n: 1
+      do: 在 fix 和实现审核之间加 refresh
+      so: 实现审核看到的是改完代码之后的跑证
+    - n: 2
+      do: record 对照 CHANGED 和 writes；Go priorsFinished 放过同组
+      so: 越界路径记不进去，组后的人闸仍要等
+  opened:
+  - workflows/lite-change.yaml
+  - scripts/workflow.py
+  - internal/domain/run/run.go
+  - internal/app/runsvc/runsvc.go
+  - agents/idev-verifier.md
+  - test/golden/record.sh
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是继续
+    result: loaded
+  - kind: script
+    name: go test
+    from: conductor
+    to: script:go-test
+    args: ./internal/domain/run/ ./internal/app/runsvc/
+    result: ok
+  - kind: script
+    name: test/golden/record.sh
+    from: conductor
+    to: script:record.sh
+    args: --verify
+    result: 52 same 0 different
+  check_feature: skipped
+  _source: 20261024-003.yaml
+- schema_version: 2
+  at: '2026-10-24T15:24:13+08:00'
+  feature: idev-conductor
+  intent: 编码之后用例、自测、审查、验收索引可以同一波做
+  invoke:
+    trigger: 增强 Agent 并行：代码 Review、测试用例、自测、验收可以并行，并列出下一轮要修的问题
+    matched: lite-change 的 check 组
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要的是交付主路径上的并行，不是再加一次人签
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 改的是配方和编排器。人闸和写租约仍一次一步。
+  rejected:
+  - module: verify
+    why: 本轮没有产品票要跑
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 并行落在配方和编排器，不在某一张产品票
+  - kind: delegate
+    chose: none
+    why: 改的是内核，由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  - kind: refuse
+    chose: fix and human gates stay serial
+    why: 改代码会使这一波的报告过时，人闸不能和写者并排
+  thinking:
+    summary: lite-change 在 code-pass 之后把 plan、run、review、accept 放进 group check，写集分别是
+      plan.yaml、selftest.md、review.md、accept.md。next 打 PARALLEL。fix 和两个人闸留在组外。
+    signals:
+    - workflow-check PASS
+    - golden verify 51 same
+    - parallel-next 同时列出四步
+    excluded:
+    - 不把实现审核并进这一波
+    - 不放开第二份活跃 run
+    uncertainty: Go 的 run.Step 还没有 group。writes 还不会在 record 时拒收越界文件。
+    steps:
+    - n: 1
+      do: 看 current_step 和 verify 租约的唯一索引
+      so: 单指针在配方；写租约唯一索引不含 verify
+    - n: 2
+      do: 给步骤加 group 和 writes，lite-change 收成一波
+      so: 组外的步骤要等这一波记完
+  opened:
+  - scripts/workflow.py
+  - scripts/lib/workflow_spec.py
+  - workflows/lite-change.yaml
+  - references/workflow-schema.md
+  - references/agents.md
+  - agents/idev-verifier.md
+  - agents/idev-reviewer.md
+  - test/golden/record.sh
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是增强并行并列出下一轮的问题
+    result: loaded
+  - kind: script
+    name: scripts/workflow-check.py
+    from: conductor
+    to: script:workflow-check.py
+    result: PASS
+  - kind: script
+    name: test/golden/record.sh
+    from: conductor
+    to: script:record.sh
+    args: --verify
+    result: 51 same 0 different
+  check_feature: skipped
+  _source: 20261024-002.yaml
+- schema_version: 2
+  at: '2026-10-24T15:10:00+08:00'
+  feature: idev-conductor
+  intent: 补文档体例、编码审查和扩展配置说明
+  invoke:
+    trigger: 文档格式、编码缺 Review、扩展配置没有说明
+    matched: 三处缺口都落在已有权威页，不新开产品票
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人指出交付文档、编码审查和扩展配置仍有缺口
+  route:
+    scenario: S5
+    module: conventions
+    convention_class: coding
+    stage: code
+    risk_tier: P1
+    why: 三句话补的是已有页：文档体例、编码审查、扩展配置。不另加一次人签。
+  rejected:
+  - module: verify
+    why: 没有新的提测计划
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 缺口在规约和配方，不在某一张产品票
+  - kind: delegate
+    chose: none
+    why: 改的是内核页，由导体落笔
+  - kind: model
+    chose: inherit
+    why: 本轮没有换模型
+  - kind: refuse
+    chose: no extra human gate
+    why: 实现审核仍是编码之后唯一的人签
+  thinking:
+    summary: 文档体例只写在 docs/SKILL.md。编码完成前由 idev-reviewer 写编码规范节，lite-change 在实现审核前增加审查和修改，不另设人闸。单文件
+      400 行、新增文件和触及文件进 §2.4。扩展配置每个键的解释和示例只在 extension-config.md。
+    signals:
+    - test_review_coding 27 OK
+    - golden verify 50 same
+    - config-doc-check PASS
+    excluded:
+    - 不新装 super-linter
+    - 不把实现审核拆成第二次人签
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 对照 coding.md、lite-change 和 workflow-defaults 的读取点
+      so: 审查是编码者自写；配置键散落没有示例
+    - n: 2
+      do: 补体例、独立审查、配置页和机检
+      so: 审查者与文件行数不过则 check-feature code 失败
+  opened:
+  - docs/SKILL.md
+  - conventions/coding.md
+  - conventions/coding-tables.md
+  - references/extension-config.md
+  - workflows/lite-change.yaml
+  extensions: []
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是三处仍存在的问题
+    result: loaded
+  - kind: module
+    name: docs/SKILL.md
+    from: conductor
+    to: module:docs
+    why: 文档体例只留这一页
+    result: added 体例
+  - kind: script
+    name: scripts/test_review_coding.py
+    from: conductor
+    to: script:test_review_coding.py
+    result: 27 OK
+  - kind: script
+    name: test/golden/record.sh
+    from: conductor
+    to: script:record.sh
+    args: --verify
+    result: 50 same 0 different
+  check_feature: skipped
+  _source: 20261024-001.yaml
+- schema_version: 2
+  at: '2026-10-23T22:14:30+08:00'
+  feature: idev-conductor
+  intent: 验收四层观察
+  invoke:
+    trigger: 验收
+    matched: 上一轮 trace 观察字段的红绿对照，不是新产品票
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要求验收上一轮观察字段
+  route:
+    scenario: S4
+    module: conventions
+    convention_class: evidence
+    stage: ''
+    risk_tier: ''
+    why: 验收要用例红绿，不把上次说明当证据。
+  rejected:
+  - module: deliver
+    why: 没有要推进的产品阶段
+  - module: verify
+    why: 没有 plan
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 证据闭环在 conventions/evidence.md
+  - kind: delegate
+    chose: none
+    why: 验收由导体自己跑用例
+  - kind: model
+    chose: inherit
+    why: 本轮没有覆盖模型
+  thinking:
+    summary: 51 条对照用例全绿：四层在路径上可见，剥掉字段就变成 (none)，写坏被拒，短表不展开，审计计数且 HARD_COUNT 仍为 0。selfcheck
+      退出码 0。20261023-001 没有模型跳，路径上确实看不到 model=。
+    signals:
+    - 对照脚本 PASS 51 FAIL 0
+    - selfcheck PASS exit 0，观察段的五条负例按预期拒绝
+    excluded:
+    - '不把 duration_s: 0 收成机检；文档只说不要用 0 充数'
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 样例剥掉 how/skills/delegate/model/from/to
+      so: 路径三行变成 (none)，放回后又出现
+    - n: 2
+      do: 另造跨 deliver 与 verify 的 calls
+      so: HARD_COUNT 仍大于 0，观察字段没有把硬报警盖掉
+    - n: 3
+      do: 跑 scripts/selfcheck.sh
+      so: selfcheck PASS，退出码 0
+  opened:
+  - conventions/evidence.md
+  - references/trace.md
+  - scripts/trace.py
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话是验收
+    result: loaded
+  - kind: script
+    name: scripts/trace.py
+    from: conductor
+    to: script:trace.py
+    args: 51 acceptance cases
+    result: PASS 51 FAIL 0
+  - kind: script
+    name: scripts/selfcheck.sh
+    from: conductor
+    to: script:selfcheck.sh
+    result: selfcheck PASS exit 0
+  check_feature: skipped
+  _source: 20261023-003.yaml
+- schema_version: 2
+  at: '2026-10-23T22:10:54+08:00'
+  feature: idev-conductor
+  intent: 增强 trace，用来观察技能调起、委派、模型和组件跳
+  invoke:
+    trigger: 增强日志和细节补充，用于观察和优化
+    matched: 导体自身可观测；不是产品票，不走 S8
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要求补观察细节
+  route:
+    scenario: S4
+    module: conventions
+    convention_class: ''
+    stage: ''
+    risk_tier: ''
+    why: 改的是导体自己的 trace 契约，不是交付阶段机。
+  rejected:
+  - module: deliver
+    why: 不是产品票的阶段推进
+  - module: verify
+    why: 没有 plan
+  - module: ops
+    why: 不是投产现象
+  decisions:
+  - kind: route
+    chose: conventions
+    why: 契约在 references/trace.md
+  - kind: delegate
+    chose: none
+    why: 内核契约由导体自己改，本步没有 DELEGATE
+  - kind: model
+    chose: inherit
+    why: 本轮没有覆盖执行者模型
+  - kind: refuse
+    chose: do not make observation a gate
+    why: 缺字段只显示 (none)，不另停
+  thinking:
+    summary: 四层都做成可选字段：技能入口、委派决定、模型与一行思考、组件跳。缺了不挡本轮，周审计只计数。旧痕迹不用回填。今天早些时候的 20261023-001
+      已经按这个形状在写，校验通过。
+    signals:
+    - 'state/traces/20261023-001 已有 how、skills、from/to、delegate: none'
+    - 全部既有痕迹校验 0 FAIL
+    excluded:
+    - 不把观察字段做成门禁
+    - 不另造 interactions 块，组件跳就记在 calls.from/to
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 对照 trace.md 与今天已落盘的 20261023-001
+      so: 沿用 how / skills / from / to / delegate，不另起一套字段名
+    - n: 2
+      do: 校验只在字段出现且写坏时失败
+      so: 旧痕迹仍通过
+    - n: 3
+      do: 路径视图与周审计只加计数
+      so: 能看见谁没记，但不进 HARD_COUNT
+  opened:
+  - references/trace.md
+  - scripts/trace.py
+  - scripts/audit_traces_lib.py
+  - references/agents.md
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话要求增强日志
+    result: loaded
+  - kind: model
+    name: inherit
+    model: inherit
+    from: conductor
+    to: skill:idev
+    why: 先定字段落点，再改校验
+    thinking: 观察不能变成门禁；组件跳并进 calls，不单开第二套账
+    result: optional fields on schema v2
+  - kind: script
+    name: scripts/trace.py
+    from: conductor
+    to: script:trace.py
+    args: check example + all state/traces
+    result: PASS, FAIL_FILES 0
+  - kind: script
+    name: scripts/audit_traces_lib.py
+    from: conductor
+    to: script:audit_traces_lib.py
+    args: example fixture and last 20
+    result: HARD_COUNT 0, coverage counted
+  check_feature: skipped
+  _source: 20261023-002.yaml
+- schema_version: 2
+  at: '2026-10-23T21:50:00+08:00'
+  feature: idev-conductor
+  intent: 交付主路径收成四次人确认
+  invoke:
+    trigger: 流程优化：签字确认太多
+    matched: 改停问点 / chat-confirm-signoff
+    alias: ''
+    skill_path: ~/.cursor/skills/idev/SKILL.md
+    how: explicit
+    skills:
+    - name: idev
+      path: ~/.cursor/skills/idev/SKILL.md
+      why: 人要求减少签字
+  route:
+    scenario: S2
+    module: deliver
+    convention_class: ''
+    stage: ''
+    risk_tier: P1
+    why: 改的是导体停问，不是一张产品票
+  rejected: []
+  decisions:
+  - kind: route
+    chose: deliver
+    why: 停问权威页在 references，阶段步骤在 deliver
+  - kind: delegate
+    chose: none
+    why: 本步没有 DELEGATE
+  - kind: refuse
+    chose: do not drop the architecture review
+    why: 2026-10-21 已要求架构仍由人签
+  thinking:
+    summary: 四次停问：需求通过、架构整包评审、自测后的实现审核、提测结果。问答不是签字。
+    signals: []
+    excluded: []
+    uncertainty: ''
+    steps:
+    - n: 1
+      do: 对照 chat-confirm 与 check-feature
+      so: P0 也不再把密封和拆解拆开
+  opened:
+  - references/chat-confirm-signoff.md
+  - deliver/SKILL.md
+  - scripts/check-feature.py
+  calls:
+  - kind: skill
+    name: idev
+    from: user
+    to: skill:idev
+    why: 原话要求减少签字
+    result: loaded
+  - kind: module
+    name: deliver/SKILL.md
+    from: conductor
+    to: module:deliver
+    args: signoff
+    result: four gates
+  - kind: script
+    name: check-feature-tiers.sh
+    from: conductor
+    to: script:check-feature-tiers.sh
+    result: PASS
+  check_feature: skipped
+  _source: 20261023-001.yaml

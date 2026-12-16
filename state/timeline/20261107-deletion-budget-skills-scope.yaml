@@ -1,0 +1,91 @@
+schema_version: 1
+feature: 20261107-deletion-budget-skills-scope
+events:
+- schema_version: 2
+  at: '2026-11-07T15:02:44+08:00'
+  feature: 20261107-deletion-budget-skills-scope
+  intent: 按推荐继续：把删除预算的 skills/ 盲点收进度量，并完成提案、trace 与全量验证。
+  invoke:
+    trigger: 好的，按推荐进行
+    matched: 承接上一轮推荐，只修 deletion-budget 的度量盲点，不扩展成新门禁
+    how: continuation
+    skills:
+    - name: idev
+      path: /Users/wangwei794/.joycode/skills/idev/SKILL.md
+      why: 内核自进化、删除预算、提案与 trace 契约
+    - name: writing-for-agents
+      path: /Users/wangwei794/.agents/skills/writing-for-agents/SKILL.md
+      why: 更新提案与 trace 时保持单一真源和可检查的完成条件
+    - name: verification-before-completion
+      path: /Users/wangwei794/.joycode/skills/verification-before-completion/SKILL.md
+      why: 完成声明必须基于本轮真实命令输出
+  route:
+    module: conventions
+    scenario: S4
+    convention_class: specials
+    why: 本轮是内核自进化的度量范围修正与提案收口，不进入产品交付阶段
+  decisions:
+  - kind: route
+    chose: 把 skills/ 纳入 deletion-budget 统计范围
+    why: self-evolution 已把提示词、规则与配方路径定义为度量对象，同伴技能副本是当前最大零删除增量
+  - kind: refuse
+    chose: 不新增门禁、不改 2.0 阈值、不把 state/ 纳入
+    why: 本轮只修度量盲点，保持 WARN 为提示而不是 FAIL
+  - kind: route
+    chose: 补齐 test_deletion_budget.py 执行位并复跑 selfcheck
+    why: 首轮 selfcheck 只发现新增测试脚本有 shebang 但不可执行
+  thinking:
+    summary: 先把 deletion-budget 的路径范围与 self-evolution 对齐，再用临时 git 仓锁住 skills 计入与 state
+      排除；首轮 selfcheck 暴露测试脚本执行位缺口，补齐后定向测试、引用检查、Phase 2、预算输出与全量自检均通过。
+    signals:
+    - self-evolution 的删除预算规则已覆盖提示词、规则与配方路径
+    - 最近 6 个 commit 中 skills/ 是最大零删除增量
+    - selfcheck 首轮仅报 test_deletion_budget.py 缺执行位
+    steps:
+    - n: 1
+      do: 对齐 deletion-budget 与 self-evolution 的统计范围，并新增临时 git 仓范围锁测试
+      so: skills/ 计入、state/ 排除，范围漂移可机检
+    - n: 2
+      do: 补执行位并复跑定向测试与全量自检
+      so: 完成声明基于真实输出
+    - n: 3
+      do: 更新提案验证记录并写入 trace
+      so: 落地证据可追溯
+  opened:
+  - SKILL.md
+  - references/agent-brief.md
+  - references/glossary.md
+  - references/self-evolution.md
+  - references/changelog.md
+  - scripts/deletion-budget.py
+  - scripts/test_deletion_budget.py
+  - scripts/trace.py
+  - state/proposals/20261107-deletion-budget-skills-scope.md
+  - .joycode/memory/project_efficiency_root_cause.md
+  calls:
+  - kind: script
+    name: scripts/test_deletion_budget.py
+    result: Ran 1 test, OK
+  - kind: script
+    name: scripts/deletion-budget.py
+    args: --since HEAD~30
+    result: added=72536 deleted=1689 ratio=42.95 WARN
+  - kind: script
+    name: scripts/refs-check.sh
+    result: refs-check PASS
+  - kind: script
+    name: scripts/test_phase2.py
+    result: Ran 6 tests, OK
+  - kind: script
+    name: python3
+    args: -m py_compile scripts/deletion-budget.py scripts/test_deletion_budget.py
+    result: exit 0
+  - kind: script
+    name: git
+    args: diff --check -- <本轮文件>
+    result: 无输出，空白检查通过
+  - kind: script
+    name: scripts/selfcheck.sh
+    result: 首轮 FAIL：test_deletion_budget.py 缺执行位；补执行位后 PASS（170s），文档措辞收紧后终跑 PASS（167s）
+  check_feature: skipped
+  _source: 20261107-006.yaml
