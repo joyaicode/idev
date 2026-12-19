@@ -44,6 +44,11 @@ type channelFile struct {
 	Default      string                  `yaml:"default,omitempty"`
 	DefaultModel string                  `yaml:"default_model,omitempty"`
 	Providers    map[string]ChannelEntry `yaml:"providers"`
+	// Decision is the judgment-sidecar block. Raw YAML here on purpose:
+	// the provider package does not know the decision schema, it just
+	// carries the node for the decision package to decode — one file,
+	// two owners, no import edge between them.
+	Decision yaml.Node `yaml:"decision,omitempty"`
 }
 
 // ChannelSet is the loaded, immutable view of the config file. A nil
@@ -53,6 +58,7 @@ type ChannelSet struct {
 	defaultChannel string
 	defaultModel   string
 	entries        map[string]ChannelEntry
+	decision       yaml.Node
 }
 
 // LoadChannels reads path. A missing file is not an error: it returns
@@ -80,6 +86,7 @@ func LoadChannels(path string) (*ChannelSet, error) {
 		defaultChannel: cf.Default,
 		defaultModel:   cf.DefaultModel,
 		entries:        cf.Providers,
+		decision:       cf.Decision,
 	}
 	if err := set.Validate(); err != nil {
 		return nil, fmt.Errorf("provider: %s: %w", path, err)
@@ -130,6 +137,16 @@ func (s *ChannelSet) DefaultChannel() string {
 		return ""
 	}
 	return s.defaultChannel
+}
+
+// DecisionNode returns the raw decision: block for the decision package
+// to decode, and whether the block was present. The zero Node means
+// "not configured" — the sidecar stays off.
+func (s *ChannelSet) DecisionNode() (yaml.Node, bool) {
+	if s == nil || s.decision.Kind == 0 {
+		return yaml.Node{}, false
+	}
+	return s.decision, true
 }
 
 // DefaultModelFor returns the model a channel should start with: the

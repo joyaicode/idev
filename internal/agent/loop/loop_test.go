@@ -59,8 +59,10 @@ func (f *fakeProvider) Stream(ctx context.Context, msgs []provider.Message, tool
 	return yield(provider.Delta{Done: true, Finish: r.FinishReason})
 }
 
-func (f *fakeProvider) Capabilities() provider.Capabilities { return provider.Capabilities{Tools: true} }
-func (f *fakeProvider) Describe() string                   { return "fake" }
+func (f *fakeProvider) Capabilities() provider.Capabilities {
+	return provider.Capabilities{Tools: true}
+}
+func (f *fakeProvider) Describe() string { return "fake" }
 
 // fakeTool records invocations; a write tool for ordering checks.
 type fakeTool struct {
@@ -73,8 +75,8 @@ type fakeTool struct {
 	delay bool
 }
 
-func (t *fakeTool) Name() string             { return t.name }
-func (t *fakeTool) Description() string      { return "test tool" }
+func (t *fakeTool) Name() string        { return t.name }
+func (t *fakeTool) Description() string { return "test tool" }
 func (t *fakeTool) ParametersJSON() json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{"x":{"type":"string"}}}`)
 }

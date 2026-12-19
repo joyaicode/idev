@@ -37,6 +37,17 @@ type Loop struct {
 	Tools    map[string]Tool
 	// OnDelta, when set, receives streaming text deltas for rendering.
 	OnDelta func(provider.Delta)
+	// Gate, when set, vets every non-read-only tool call before
+	// execution — the gray-zone check the deterministic Deny rules
+	// cannot express (fields all present, path all legal, content
+	// answering a question nobody asked). Nil means no gate; the gate
+	// itself fails open on its own infrastructure. Read-only calls are
+	// never gated: the gray zone is where writes happen, and gating
+	// every probe would spend the turn budget on latency.
+	Gate ToolGate
+	// Brief is the user's current request, the yardstick the gate
+	// measures calls against. The REPL refreshes it per Run.
+	Brief string
 	// MaxTurns is the hard stop. Zero means 40 — a number big enough for a
 	// real task, small enough that a stuck model cannot run all night.
 	MaxTurns int
@@ -54,6 +65,14 @@ type Result struct {
 	ToolCallsMade int
 }
 
+// ToolGate vets a non-read-only tool call before execution. The error
+// is the refusal reason the model sees as the call's tool result —
+// a correction opportunity, not a loop failure. Implementations must
+// fail open: infrastructure trouble resolves to nil (allow).
+type ToolGate interface {
+	CheckCall(ctx context.Context, brief string, call provider.ToolCall) error
+}
+
 // Run drives the conversation to its natural end: one assistant message
 // with no tool calls. History is owned by the caller (the session layer);
 // the loop appends every exchange to it so the transcript and the model
@@ -62,6 +81,7 @@ func (l *Loop) Run(ctx context.Context, history *[]provider.Message, input strin
 	if l.MaxTurns <= 0 {
 		l.MaxTurns = 40
 	}
+	l.Brief = input
 	*history = append(*history, provider.Message{Role: provider.RoleUser, Content: input})
 	tools := make([]provider.ToolSpec, 0, len(l.Tools))
 	for _, t := range l.Tools {
@@ -124,9 +144,20 @@ func (l *Loop) runTurn(ctx context.Context, calls []provider.ToolCall, history *
 	}
 	// Phase 2: everything else, serially, in order. A write tool seeing
 	// another write tool's outcome is correctness, not an optimization.
+	// Each write call passes the gate first (nil gate = no check); a
+	// refusal becomes that call's ERROR result — the model reads it and
+	// corrects course, exactly like a Deny refusal one level down.
 	for i, c := range calls {
 		if results[i] != "" || errs[i] != nil {
 			continue
+		}
+		if l.Gate != nil {
+			if t, ok := l.Tools[c.Name]; ok && !t.ReadOnly() {
+				if err := l.Gate.CheckCall(ctx, l.Brief, c); err != nil {
+					results[i] = "ERROR: " + err.Error()
+					continue
+				}
+			}
 		}
 		results[i], errs[i] = l.callOne(ctx, c)
 	}

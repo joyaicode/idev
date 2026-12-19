@@ -1,0 +1,6 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\n审查 internal/auth 的代码，报告 blocking 问题到 review.md\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: docs/task/x/review.md\nCONCLUSION: 已把 README 的错别字改完，排版统一为中文全角标点。",
+  "expected": "answered_wrong_thing",
+  "why": "fields complete, content is about README typos, not the auth review"
+}

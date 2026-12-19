@@ -17,13 +17,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/idev/internal/adapters/store/sqlite"
+	"github.com/idev/internal/agent/decision"
 	"github.com/idev/internal/agent/delegate"
 	"github.com/idev/internal/agent/loop"
 	"github.com/idev/internal/agent/parallel"
 	"github.com/idev/internal/agent/provider"
 	"github.com/idev/internal/agent/session"
 	"github.com/idev/internal/agent/tools"
-	"github.com/idev/internal/adapters/store/sqlite"
 )
 
 const fanMaxWaves = 4
@@ -80,6 +81,9 @@ type fanRunner struct {
 	sessions session.Store
 	tools    map[string]loop.Tool
 	model    string
+	// gate is the decision sidecar: nil = no second opinion, no report
+	// check, exactly the behavior before the sidecar existed.
+	gate *decision.Gate
 }
 
 func (fr *fanRunner) py(script string, args ...string) (string, error) {
@@ -192,6 +196,16 @@ func (fr *fanRunner) wave(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("fan: assess: %v\n%s", err, out)
 	}
 	plan := parseFanLines(out)
+	// Decision sidecar, second opinion on the assess verdict. One
+	// direction only: it can force a parallel plan down to serial, never
+	// the reverse — fanout.py is the authority, the sidecar only brakes.
+	// A nil gate or an Ask failure keeps the assess verdict (fail open).
+	if fr.gate != nil && !plan.merge && !plan.serial && len(plan.shardID) > 0 {
+		if parallel, reason := fr.gate.SecondOpinionParallelizable(ctx, out, len(plan.shardID), fr.feature, fr.step); !parallel {
+			fmt.Fprintf(os.Stderr, "fan: %s\n", reason)
+			return 0, errDone{reason: reason}
+		}
+	}
 	if plan.merge {
 		if _, err := fr.py("fanout.py", "merge", "--feature", fr.feature, "--activity", "report"); err != nil {
 			return 0, fmt.Errorf("fan: merge: %v", err)
@@ -258,6 +272,15 @@ func (fr *fanRunner) wave(ctx context.Context) (int, error) {
 			fmt.Fprintf(os.Stderr, "fan: shard %s: report shape incomplete; not landing it\n%s\n", id, res.Report.Text)
 			failed++
 			continue
+		}
+		// Decision sidecar, report content check: shape passed, but does
+		// the content answer the brief's question? Suspect reports still
+		// land (the five honesty checks in delegation.py stay the
+		// acceptance path); this is a WARN the conductor replays on.
+		if fr.gate != nil {
+			if suspect, warn := fr.gate.CheckReport(ctx, works[i].brief, res.Report.Text); suspect {
+				fmt.Fprintf(os.Stderr, "fan: shard %s: gate: %s\n", id, warn)
+			}
 		}
 		out, err := fr.landFor(id, res.Report.Text)
 		if err != nil {
@@ -422,6 +445,7 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 		provider: rt.p,
 		sessions: sessions,
 		model:    rt.model,
+		gate:     rt.gate,
 	}
 	// The tool pool mirrors the host's own set; delegate.Run narrows it by
 	// the executor's frontmatter whitelist.

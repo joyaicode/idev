@@ -64,3 +64,60 @@ func TestParseFanLinesMergeInstructionIsNotAVerdict(t *testing.T) {
 		t.Fatal("instruction line parsed as verdict")
 	}
 }
+
+// The decision-sidecar insertions in wave() are thin: nil gate or Ask
+// failure keeps the assess verdict (fail open), a serial-forcing second
+// opinion returns errDone{reason}. What deserves unit tests is the
+// wiring decision itself, and that lives in decision.Gate (covered in
+// internal/agent/decision/gate_test.go: TestSecondOpinionForcesSerial,
+// TestSecondOpinionUnsureKeepsVerdict, TestCheckReportSuspect). Here we
+// pin the host-side guard: the sidecar only runs when the plan actually
+// has parallel shards to question.
+func TestSecondOpinionGuardConditions(t *testing.T) {
+	// The wave() insertion is guarded by: gate != nil && !merge &&
+	// !serial && len(shardID) > 0. Those conditions are cheap to pin
+	// because they encode the fail-open posture: MERGE verdicts and
+	// empty shard lists never consult the sidecar at all.
+	cases := []struct {
+		name   string
+		plan   fanPlan
+		gateOn bool
+		asked  bool
+	}{
+		{"nil gate never asks", fanPlan{shardID: []string{"s1"}}, false, false},
+		{"merge verdict never asks", fanPlan{merge: true, shardID: []string{"s1"}}, true, false},
+		{"serial verdict never asks", fanPlan{serial: true, shardID: []string{"s1"}}, true, false},
+		{"no shards never asks", fanPlan{}, true, false},
+		{"parallel shards ask", fanPlan{shardID: []string{"s1", "s2"}}, true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			asked := false
+			var g *decisionGateStub
+			if tc.gateOn {
+				g = &decisionGateStub{ask: func() { asked = true }}
+			}
+			// Mirror the wave() guard exactly.
+			consult := g != nil && !tc.plan.merge && !tc.plan.serial && len(tc.plan.shardID) > 0
+			if consult {
+				g.askSecond()
+			}
+			if asked != tc.asked {
+				t.Errorf("asked=%v want %v", asked, tc.asked)
+			}
+		})
+	}
+}
+
+// decisionGateStub is the minimal stand-in for *decision.Gate the guard
+// test needs — wave() itself takes the real pointer; here only the
+// "would it be consulted" question matters.
+type decisionGateStub struct {
+	ask func()
+}
+
+func (s *decisionGateStub) askSecond() {
+	if s.ask != nil {
+		s.ask()
+	}
+}

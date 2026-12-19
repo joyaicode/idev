@@ -103,9 +103,20 @@ providers:
     models: [m-a, m-b]
     timeout_s: 60           # 可选：单请求超时（默认 120s）
     extra_headers: {X-Org: acme}
+decision:                   # 可选：判断模型边车（不写 = 不启用）
+  mode: jcp                # jcp（本地代理，推荐）| ollama | typesafe | off
+  model: GLM-5.3-jcloud    # jcp 模型名见 `jcp model list`；ollama 用 tag
+  timeout_s: 45            # jcp 是思考模型，一次采样要留足；5 票并发跑，墙钟≈最慢一票
+  votes: 5                 # jcp 专用：并发计票采样数（默认 5，上限 9）
+  gate:                     # 阈值从 evals/decision/ 校准车道出，不照抄官方值
+    tool_gate_conf: 0.80    # 工具门禁：exceeds 判定的 confidence 下限
+    fanout_conf: 0.50       # fanout 第二意见：串行回落的 confidence 下限
+    report_conf: 0.50       # 回报内容检查：suspect 的 confidence 下限
 ```
 
 显式旗标/env 恒优先于文件（旗标模式下 `/use` 不可用、`/model` 接受任意名）；文件存在但解析失败是启动错误，不是静默回退。
+
+**decision 边车**（配置一次、启动时读一次、不跟随 `/use`）：判断模型只做 prefill 式判定（choice/score/noul + 概率分布），三个挂点——非只读工具调用的灰区门禁（拒绝 = 该调用的 ERROR 工具结果，模型可改口）、fanout assess 的并行第二意见（只踩刹车不加油门）、委派回报的内容对题检查（suspect 只 WARN 不拒收）。任何故障（无配置/超时/端点错）一律放行；确定性 Deny 红线仍在它下面独立生效。provider 三选：`jcp` 本地代理（思考模型，5 票计票当分布，2026-12-19 校准 8 例 accuracy 0.875）、`ollama`（单 token logprobs 读分布）、`typesafe`（真协议）。本地 confidence 均**未校准**——阈值必须由 `evals/decision/`（`scripts/test_decision_calibration.py`）的可靠性曲线背书。
 
 会话转录落 `~/.idev/agent.db`（sessions/messages 表，append-only）。架构与边界全文见 `state/proposals/20261118-ideva-main-agent.md`。
 

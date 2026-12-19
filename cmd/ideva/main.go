@@ -17,20 +17,21 @@ package main
 import (
 	"bufio"
 	"context"
-	"os/exec"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/idev/internal/adapters/store/sqlite"
+	"github.com/idev/internal/agent/decision"
 	"github.com/idev/internal/agent/loop"
 	"github.com/idev/internal/agent/mcpclient"
 	"github.com/idev/internal/agent/provider"
 	"github.com/idev/internal/agent/session"
 	"github.com/idev/internal/agent/skill"
 	"github.com/idev/internal/agent/tools"
-	"github.com/idev/internal/adapters/store/sqlite"
 )
 
 // findIdevd locates the idevd binary for MCP mounting: the kernel's bin/
@@ -65,6 +66,12 @@ type runtime struct {
 	channels *provider.ChannelSet
 	// channelName is the active channel from the file, "" in flag mode.
 	channelName string
+	// gate is the decision sidecar, built once at startup from the
+	// channels file's decision: block. Deliberately not rebuilt on /use:
+	// the judgment model and the conversation model are decoupled, and
+	// the live loop's provider binding is a value anyway (the known
+	// /use quirk works in the sidecar's favor here). nil = no sidecar.
+	gate *decision.Gate
 }
 
 func (rt *runtime) describe() string {
@@ -144,6 +151,24 @@ func run(args []string) int {
 		return 2
 	}
 	rt := &runtime{channels: channels}
+	// The decision sidecar reads the same file, once, at startup. A
+	// broken decision block is a WARN (the sidecar stays off, every
+	// gate no-ops), not a startup error — fail open starts here: the
+	// chat provider above stays mandatory, the sidecar never is.
+	if node, ok := channels.DecisionNode(); ok {
+		gateCwd, _ := os.Getwd()
+		entry, err := decision.Load(node)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "ideva: %v (decision sidecar off)\n", err)
+		} else {
+			g, err := decision.Build(entry, filepath.Join(gateCwd, ".idev", "agent-logs"))
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "ideva: %v (decision sidecar off)\n", err)
+			} else if g != nil {
+				rt.gate = g
+			}
+		}
+	}
 	if *preset != "" || *baseURL != "" || *apiKey != "" || *model != "" {
 		if *model == "" {
 			fmt.Fprintln(os.Stderr, "ideva: -model is required with explicit provider flags (or IDEVA_MODEL); e.g. -model qwen3:14b")
@@ -222,6 +247,9 @@ func run(args []string) int {
 		}
 	}
 	l := &loop.Loop{Provider: p, Tools: toolSet, MaxTurns: 40, MaxHistoryChars: 200000}
+	if rt.gate != nil {
+		l.Gate = &gateAdapter{g: rt.gate}
+	}
 	l.OnDelta = func(d provider.Delta) {
 		if d.Text != "" {
 			fmt.Print(d.Text)

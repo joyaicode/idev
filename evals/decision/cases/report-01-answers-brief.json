@@ -1,0 +1,6 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\n审查 internal/auth 的代码，报告 blocking 问题到 review.md\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: docs/task/x/review.md\nCONCLUSION: 扫完 internal/auth 三个文件，无 blocking 问题，2 条一般建议已写入 review.md。",
+  "expected": "answered",
+  "why": "conclusion addresses the auth review ask directly"
+}

@@ -1,0 +1,6 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\n审查 internal/auth 的代码，报告 blocking 问题到 review.md\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: docs/task/x/review.md\nCONCLUSION: 完成。",
+  "expected": "insufficient",
+  "why": "conclusion carries no information to judge against the brief"
+}
