@@ -425,6 +425,16 @@ class Assess(unittest.TestCase):
         result = fanout.assess("feat", "rootcause", self.root)
         self.assertEqual([s["id"] for s in result["shards"]], ["H1", "H2"])
         self.assertTrue(all(s["agent"] == "idev-ops" for s in result["shards"]))
+        # The claim and case ride in the scope (2026-12-17): a fresh-context
+        # shard cannot see the ledger, and "hypothesis H1" alone asks it to
+        # guess what to prove.
+        self.assertIn("hypothesis H1: a", result["shards"][0]["scope"])
+        self.assertIn("可证伪用例: (未写", result["shards"][0]["scope"])
+        led = safeyaml.mapping(self.task / "hypotheses.yaml")
+        led["items"][1]["case"] = "curl with header, assert downstream log"
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump(led), encoding="utf-8")
+        result2 = fanout.assess("feat", "rootcause", self.root)
+        self.assertIn("curl with header", result2["shards"][1]["scope"])
 
     def test_one_hypothesis_stays_serial(self) -> None:
         (self.task / "hypotheses.yaml").write_text(safeyaml.dump({

@@ -171,6 +171,42 @@ def cmd_main(args: argparse.Namespace) -> int:
               f"--evidence \"commit {hits[0]['sha'][:7]}\"")
         print()
 
+    # --ledger: turn the nomination into ledger rows now, not after the
+    # person pastes N add lines by hand. The claim is deliberately flat
+    # ("window touched <file>") — filling in the real claim is the root-cause
+    # round's job; what the ledger row carries is the change evidence and
+    # the open slot. case stays empty: a nominated file is a suspect, not a
+    # hypothesis with a falsifier (that would pretend the tool concluded).
+    if args.ledger:
+        if not args.feature:
+            print("BLOCKED --ledger needs --feature", file=sys.stderr)
+            return 2
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import hypothesis  # noqa: PLC0415
+
+        ledger = hypothesis.ledger_path(args.feature, repo)
+        added = []
+        for f in ordered:
+            hits = by_file[f]
+            claim = f"变更窗内 {f} 被改动（{hits[0]['subject'][:60]}）——待论证是否为根因"
+            before = {i.get("claim") for i in hypothesis.load(ledger, args.feature)["items"]
+                      if isinstance(i, dict)}
+            if claim in before:
+                continue
+            hypothesis.cmd_add(argparse.Namespace(
+                feature=args.feature, repo=repo, claim=claim, case="",
+            ))
+            data = hypothesis.load(ledger, args.feature)
+            item = next(i for i in data["items"] if i.get("claim") == claim)
+            hypothesis.cmd_set(argparse.Namespace(
+                feature=args.feature, repo=repo, id=item["id"],
+                evidence=[f"commit {hits[0]['sha'][:7]}"], case=None, repro=None,
+                status=None, note=None, impact=None, remedy=None, sufficiency=None,
+                window=None, window_source=None,
+            ))
+            added.append(item["id"])
+        print(f"OK   嫌疑已入台账 {len(added)} 条: {', '.join(added)}（claim 待根因轮改写,case 待补）")
+
     print("**嫌疑不是证据。** 每个提名文件仍要走假设台账与红绿闭环,")
     print("变更记录证明「动过」,不证明「为什么」(rootcause-guards)。")
     return 0
@@ -185,6 +221,12 @@ def main() -> int:
                         help="问题发生时间 / 告警时间 / 数据更新时间")
     parser.add_argument("--artifact", type=Path,
                         help="线上跑的那份产物;给了就做产物差异交集排序")
+    parser.add_argument("--ledger", action="store_true",
+                        help="add every nominated file to hypotheses.yaml "
+                             "(claim + commit evidence); the paste line still "
+                             "prints so the case can be filled by hand")
+    parser.add_argument("--feature", default="",
+                        help="with --ledger: which ticket's hypotheses.yaml")
     args = parser.parse_args()
     return cmd_main(args)
 

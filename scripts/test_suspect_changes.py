@@ -18,7 +18,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "suspect-changes.py"
-
 BASE = datetime(2026, 11, 20, 9, 0, 0, tzinfo=timezone(timedelta(hours=8)))
 
 
@@ -107,6 +106,47 @@ class SuspectChanges(unittest.TestCase):
         self.assertIn("hypothesis.py add", out)
         self.assertRegex(out, r'commit [0-9a-f]{7}')
         self.assertIn("嫌疑不是证据", out)
+
+    def test_ledger_files_every_suspect_as_an_open_hypothesis(self) -> None:
+        # 2026-12-17: the paste line was the end of the automation — a big
+        # window meant N hand-copied adds before the root-cause wave could
+        # split. --ledger writes the rows (claim + change evidence, case
+        # empty on purpose: a suspect is not a hypothesis with a falsifier).
+        import yaml
+
+        self.commit("touch A", [("src/main/A.java", "a\nb\n")])
+        self.commit("touch B", [("src/main/C.java", "c\n")])
+        (self.repo / ".idev" / "task" / "demo").mkdir(parents=True)
+        rc, out = self.run_cmd(
+            "--window", "2026-11-20T00:00:00+08:00..2026-11-21T00:00:00+08:00",
+            "--window-source", "告警时间", "--ledger", "--feature", "demo")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("嫌疑已入台账 2 条", out)
+        ledger = yaml.safe_load(
+            (self.repo / ".idev" / "task" / "demo" / "hypotheses.yaml").read_text("utf-8"))
+        self.assertEqual(len(ledger["items"]), 2)
+        for item in ledger["items"]:
+            self.assertEqual(item["status"], "open")
+            self.assertEqual(item["repro"], "pending")
+            self.assertEqual(item["case"], "")
+            self.assertRegex(",".join(item["evidence"]), r"commit [0-9a-f]{7}")
+            self.assertIn("被改动", item["claim"])
+        # rerunning is idempotent: the same window does not duplicate rows
+        rc2, out2 = self.run_cmd(
+            "--window", "2026-11-20T00:00:00+08:00..2026-11-21T00:00:00+08:00",
+            "--window-source", "告警时间", "--ledger", "--feature", "demo")
+        self.assertEqual(rc2, 0, out2)
+        ledger2 = yaml.safe_load(
+            (self.repo / ".idev" / "task" / "demo" / "hypotheses.yaml").read_text("utf-8"))
+        self.assertEqual(len(ledger2["items"]), 2)
+
+    def test_ledger_without_a_feature_is_refused(self) -> None:
+        self.commit("touch A", [("src/main/A.java", "a\nb\n")])
+        rc, out = self.run_cmd(
+            "--window", "2026-11-20T00:00:00+08:00..2026-11-21T00:00:00+08:00",
+            "--window-source", "告警时间", "--ledger")
+        self.assertEqual(rc, 2)
+        self.assertIn("--feature", out)
 
 
 if __name__ == "__main__":

@@ -113,7 +113,7 @@ python3 scripts/turn-budget.py [--max 8] [--min-reads 6] [--min-ratio 1.5] [<tra
 | 每一格 | 再派执行者，只为上一手生成时拿不到的信息；下一轮只接失败项和证据路径 | — | [agents.md](references/agents.md)「再派一个执行者」「下一轮只接核实过的状态」「控制面对上现有部件」 |
 | `test` | UI 剧本生命周期 create→read→change→restore→cleanup | `ui-playbook.py --repo <仓>` | [idev-verifier.md](agents/idev-verifier.md)「UI 剧本」 |
 | `test` | 写剧本时查状态冲突，提 branch / reorder | `ui-evolve.py --repo <仓>` | [idev-coder.md](agents/idev-coder.md)「写剧本时的状态冲突」 |
-| `ops` | 根因九条强约束 + 报告三问 | `hypothesis.py check --feature <f>` | [rootcause-guards.md](references/rootcause-guards.md) |
+| `ops` | 根因十条强约束 + 报告三问 | `hypothesis.py check --feature <f>` | [rootcause-guards.md](references/rootcause-guards.md) |
 | `ops` | 变更窗归因：时间窗 × 变更记录（只提名，不立案） | `suspect-changes.py --repo <仓根> --window <from>..<to> --window-source <来源>` | [rootcause-guards.md](references/rootcause-guards.md) |
 | `ops` | 插桩台账：登记 / 双向对账 / 清零（有 active 即 FAIL） | `instrument.py add\|list\|sweep\|check --feature <f>` | [rootcause-guards.md](references/rootcause-guards.md) |
 | `ops` | 产物与源码是否同源（读源码之前先问这个） | `artifact-match.py --artifact <jar>` | [boost.md](references/boost.md) |

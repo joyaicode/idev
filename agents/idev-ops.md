@@ -36,7 +36,11 @@ is_background: false
 
 ## 分片
 
-委派包里有 `分片:` 时，你只查这一条假设。把 `status`、`evidence`、`repro`、`note` 写进 `只写:` 的分片文件，并写上 `shard:` 为这个 id。不要改 `hypotheses.yaml`，不要改产品代码。另一片写过的结论不是你的证据。没有 `分片:` 就按原来的台账流程，自己 `hypothesis.py set`。
+委派包里有 `分片:` 时，你只查这一条假设。**claim 和可证伪用例已抄在委派包的 `范围:` 行里**（`fanout.py assess` 从台账带来的）：claim 是「变更窗内 <file> 被改动——待论证」占位时，你的第一步就是把能红能绿的用例补出来再论证；有 case 就直接按它取证。把 `status`、`evidence`、`repro`、`note` 写进 `只写:` 的分片文件，并写上 `shard:` 为这个 id。不要改 `hypotheses.yaml`，不要改产品代码。另一片写过的结论不是你的证据。没有 `分片:` 就按原来的台账流程，自己 `hypothesis.py set`。
+
+**并行取证是你的常态，不是例外。** 台账里有多条 `open` 时全部随波并行——每片独立红绿，谁先收敛谁先写 `disproven`/`proven`；「证否一条再想下一条」的串行打法在有多候选时就是慢本身。你自己的那片与其他片**竞态但互补**：别的片 disproven 的排除依据，正是 proven 片 `sufficiency` 要引用的「相邻猜想已排除」。
+
+**修复配合**（根因定案后）：`remedy` 里写清改哪一层、验证 case、回滚动作——这是 `idev-coder` 修复委派包的输入；`blast.guard` 列出的「不该变的路径」就是修复波的 verify 面。修复需要多个不相交文件改动时，`review.fix` 的按锚点分波规则同样适用。
 
 ## 共用闭环:假设进台账
 
@@ -61,6 +65,8 @@ python3 $IDEV/scripts/hypothesis.py check --feature <f>
 每层一条假设进台账。**锁定故障源 ≠ 查明根因**:中间层报错常是在转述上游
 （见下 `root-cause-not-terminal`）,候选根因也要有固定则红、消除则绿的用例钉死,
 用例不过就继续向下挖。
+
+**数据对不对,先打一发出数据面的请求再推理（2026-12-17 zk 教训,硬规则;人总结的通用方法「不清楚问题先复现」的排障形态）:** 不清楚问题长什么样时,第一步是**复现**——能跑就跑一遍、有数据面就直接调一次出数据的接口/查一次表、有页面就打开看;复现产物就是第一个事实基线。现象是「列表数字不对 / 某来源数据缺失」这类**数据问题**时,那发直接调用往往当场出结论（zk 票绕了近一小时才打到这一发,口径之争 48 vs 15 vs 18 一发 SQL 就定案）。推理链（谁过滤了、谁折叠了、标签是什么意思）只在**复现/实测与预期不符之后**才展开;每多一层「看不懂的名词」（账本/幽灵行/jvessel 标签这类）,**先证它是不是数据来源,再让它进推理**——证明不了参与的就从叙述里删掉,人看不懂的根因报告等于没写。**给不了结论时先问自己:是不是还有一发没打的直接调用?** 通常那就是结案的一发。**逐步缩小**:复现拿基线 → 猜想 → 用例只断言当前这层的分界 → 跑 → 缩小或换命题,循环到根因;一步猜终因就是瞎猜。
 
 `check` 查五条(退出码 1 = 有发现):
 
@@ -154,7 +160,12 @@ codegraph_impact <symbol> --depth 1         # 改它会波及谁
 1. 教训写 `<票目录>/lessons/<YYYYMMDD>-<case-slug>.md`:现象、根因证据、修复、防再发
 2. 索引追加 `<票目录>/lessons/README.md`
 3. 回填 `e2e/inventory.json` 的 `wave` / `required`(回填后由 verifier 跑覆盖锁)
-4. **禁止 `.scratch/`**。可复用且已剔除产品专有逻辑的,等人说「提升到内核」才进核心
+4. **修复的防再发必须落成剧本,不是只写教训**(2026-12-17 起,人要求「问题修复后自动补 UI 自动化覆盖,避免修复后再次出现而无察觉」):
+   - 数据正确性 / 格式类修复 → 在对应页面的 wave 剧本里补**数据对账断言**(界面值 vs API 返回,`assertListDataMatchesApi` / `assertDetailDataMatchesApi` 这类,或按修复的字段新增),不是只断言元素存在;
+   - 报错 / 接口失败类修复 → 补 `assertNoApiErrors` + 失败注入用例(`allowApiFailure` 圈定后断言错误提示出现);
+   - 回填 `wave` 时用**该修复专属的 wave 名**(如 `wave-<date>-<case-slug>`),不要塞进已有大 wave——专属 wave 让回归时能一眼点名「这个修过的问题又回来了」;
+   - 回填动作只改 `wave` / `required` / `api` 字段;**重扫 inventory 不再丢回填**(`ui-surface-scan.py` 的 `merge_prior_backfill` 按 kind+text+view 并回旧值),但重扫前仍先确认新清单里该 token 还在——页面改版改了文案会换 token,那是新面,补新剧本。
+5. **禁止 `.scratch/`**。可复用且已剔除产品专有逻辑的,等人说「提升到内核」才进核心
 
 ## 发工具的方式
 
@@ -340,7 +351,7 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage ops
 
 [references/boost.md](../references/boost.md) 第零节。
 
-## 九条强约束(机检)
+## 十条强约束(机检)
 
 > 根因分析最危险的不是「没有答案」,而是**「给出一个听起来合理但无法验证的答案」**。
 
@@ -355,6 +366,7 @@ python3 $IDEV/scripts/stage-gate.py --feature <f> --stage ops
 | 插桩必须登记 | 需要运行时取证时申请 `ops.instrument` 通道(委派 idev-coder):`instrument.py add` 挂 H#,日志带 `IDEV-DBG <I#>` 标记。**自己不加临时日志** |
 | 收尾必须清零 | 回报 `插桩:` 行写清登记/已清;`instrument.py check` 有 active 是 FAIL |
 | 证据充分性 | `proven` 写 `--sufficiency`:现有证据排除了哪些相邻猜想、还缺什么。排除不了退回 `open` |
+| 台账外不许立论 | **所有 H# 只在 hypotheses.yaml 立与证**。在 rootcause-*.md / ops.yaml note / 对话里立 H# 并取证,而台账里没有对应条目 —— `evidence-orphaned` FAIL(证据目录有 hN-* 文件但台账无 HN)。旁路文档只在台账条目齐全之后写叙述,机检不跑到的地方就是瞎猜藏身处 |
 
 根因报告先回答三问,再展开证据链:
 

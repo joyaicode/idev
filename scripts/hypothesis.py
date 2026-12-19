@@ -137,6 +137,14 @@ MIDDLE_ONLY = re.compile(
     r"(?i)[\w.-]*(?:service|svc|gateway)\b|\bapi\b|"
     r"[一-鿿]{1,6}服务|网关|中台|接口层|上游服务")
 STATUS = ("open", "proven", "disproven")
+# 数据症状先实测（2026-12-17 zk 教训）：「列表/数字/数据不对」类现象，第一条
+# 假设的证据里应有一次直接的数据面实测（请求/SQL/查询输出）；绕过实测直接立
+# 机制假设（读代码/推理标签语义），就是那轮绕了一小时才结案的形态。
+DATA_SYMPTOM = re.compile(r"(?i)列表|数据|数字|计数|total|条数|缺失|不显示|看不到|统计")
+# 实测证据的形态：一次请求/响应、一条 SQL、一份查询输出文件。
+PROBE_EVIDENCE = re.compile(
+    r"(?i)\.(log|json|txt|out|csv)\b|request|response|请求|响应|查询|select\b|sql\b"
+    r"|curl\b|实例数|= *[0-9]+ *行|rows?")
 
 
 def ledger_path(feature: str, repo: Path | None) -> Path:
@@ -155,13 +163,24 @@ def load(path: Path, feature: str) -> dict:
             if not isinstance(data["items"], list):
                 print(f"WARN items is not a list, reset: {path}", file=sys.stderr)
                 data["items"] = []
+            # The sibling evidence dir is where a root-cause round leaves its
+            # hN-* files; check() compares those Ns against the ledger ids.
+            # Derived here so every caller (cmd_check, cmd_set, cmd_add)
+            # carries it without each one remembering.
+            candidate = path.parent / "verify" / "evidence"
+            if candidate.is_dir():
+                data["_evidence_dir"] = str(candidate)
             return data
     return {"schema_version": 1, "feature": feature, "items": []}
 
 
 def save(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(safeyaml.dump(data), encoding="utf-8")
+    # _-prefixed keys are runtime annotations (load's _evidence_dir), not
+    # ledger fields; writing them back would make the file drift from every
+    # other ticket's ledger.
+    strip = {k: v for k, v in data.items() if not str(k).startswith("_")}
+    path.write_text(safeyaml.dump(strip), encoding="utf-8")
 
 
 def now() -> str:
@@ -333,6 +352,37 @@ def check(data: dict, verbose: bool = True) -> int:
     errors: list[str] = []
     warns: list[str] = []
 
+    # Orphan-hypothesis check (2026-12-17, zk instance-list-page-fill): a
+    # root-cause round that reasons in side documents while the ledger holds
+    # only the first wave's items is exactly the "guessing without evidence"
+    # shape. H4–H13 lived in rootcause-*.md and ops.yaml notes; the ledger
+    # kept H1–H3, so every machine check — case-before-next, sufficiency,
+    # two-sources — silently never ran on the round that mattered. The
+    # reference is the ticket's own evidence dir: files named hN-* with no
+    # ledger HN are conclusions the checker never saw.
+    ledger_ids = {str(i.get("id") or "") for i in items if isinstance(i, dict)}
+    feature = str(data.get("feature") or "")
+
+    def _orphan_evidence(evidence_dir: Path | None, feature: str) -> list[str]:
+        if evidence_dir is None or not evidence_dir.is_dir() or not feature:
+            return []
+        found: list[str] = []
+        seen: set[str] = set()
+        for path in evidence_dir.iterdir():
+            m = re.match(r"(?i)^h(\d+)[-_]", path.name)
+            if not m:
+                continue
+            hid = "H" + str(int(m.group(1)))
+            if hid in ledger_ids or hid in seen:
+                continue
+            seen.add(hid)
+            found.append(hid)
+        return sorted(found, key=lambda h: int(h[1:]))
+
+    ev_dir = None
+    if feature and data.get("_evidence_dir"):
+        ev_dir = Path(str(data["_evidence_dir"]))
+
     for item in items:
         if not isinstance(item, dict):
             errors.append(f"items 里有非 mapping 条目,无法检查: {item!r}")
@@ -416,14 +466,21 @@ def check(data: dict, verbose: bool = True) -> int:
                     "现有证据排除了哪些相邻猜想、还缺什么才敢下这个结论;"
                     "排除不了的退回 open,不要标 proven")
         for path in evidence:
-            if not Path(str(path)).exists():
+            # Non-path evidence kinds (commit ids, artifact verdicts,
+            # monitoring pointers) are matched by their EVIDENCE_KINDS
+            # regex, not by existing on disk; warning about them as missing
+            # files teaches agents to stop writing them down.
+            s = str(path)
+            if Path(s).exists():
+                if repl_transcript_missing_receipt(s):
+                    errors.append(
+                        f"{hid}: repl-transcript-without-runsc-receipt — "
+                        f"{path} 是 repl transcript,旁边没有 {runsc_probe.RUNTIME_MARK} 的回执。"
+                        "根因命令证据必须来自 runsc;没有回执就不能把这段输出当成证据"
+                    )
+                continue
+            if not kinds_of([s]) - {"repro"}:
                 warns.append(f"{hid}: evidence path not found: {path}")
-            if repl_transcript_missing_receipt(str(path)):
-                errors.append(
-                    f"{hid}: repl-transcript-without-runsc-receipt — "
-                    f"{path} 是 repl transcript,旁边没有 {runsc_probe.RUNTIME_MARK} 的回执。"
-                    "根因命令证据必须来自 runsc;没有回执就不能把这段输出当成证据"
-                )
 
     # 排除也要举证. A ruled-out candidate with no reason sends the next
     # round down the same path — the record exists to stop exactly that.
@@ -450,6 +507,41 @@ def check(data: dict, verbose: bool = True) -> int:
             f"{proven_ids[0]}: 只有一条假设且直接证成,没有任何被排除的候选 —— "
             "第一个猜想恰好就是根因是可能的,但更常见的是别的可能性从未被写下来。"
             "把考虑过又排除的原因记成 disproven,它们是证据链的一部分")
+
+    # Orphan evidence: the round reasoned outside the ledger (see the
+    # comment at the top of check()). The evidence dir is the ticket's own
+    # hand — files named hN-* whose HN has no ledger row mean conclusions
+    # the checks above never saw. FAIL, not WARN: the ledger is the one
+    # place these checks run, and a bypassed ledger is the guessing shape.
+    orphans = _orphan_evidence(ev_dir, feature)
+    if orphans:
+        errors.append(
+            f"evidence-orphaned — 证据目录里有 {','.join(orphans)} 的取证文件,"
+            "但假设台账里没有这些条目。旁证在 rootcause-*.md / ops.yaml 里论证,"
+            "机检(case-before-next/sufficiency/two-sources)就一条都没跑到 ——"
+            "这正是「不看证据瞎猜」的形态。先把台账补齐再下结论")
+
+    # data-symptom-probe-first (2026-12-17 zk 教训): a symptom about wrong
+    # data (list counts, missing rows) got an hour of mechanism reasoning
+    # before anyone made the one direct call that settled it. When the
+    # phenomenon reads as a data problem and the FIRST hypothesis carries no
+    # probe evidence (a request/response, a query output), the round is
+    # reasoning before measuring. WARN, not FAIL: the probe is usually the
+    # right H1 but a code-reading H1 is legitimate when the data path is
+    # unreachable from here. 人总结的方法：不清楚问题先复现——复现那一发
+    # 就是这里要的实测证据。
+    first = next((i for i in items if isinstance(i, dict) and i.get("id")), None)
+    if first is not None:
+        phenomenon = " ".join(str(i.get("claim", "")) for i in items[:3])
+        if DATA_SYMPTOM.search(phenomenon):
+            ev0 = [str(e) for e in safeyaml.as_list(first.get("evidence"))]
+            if ev0 and not any(PROBE_EVIDENCE.search(e) for e in ev0):
+                warns.append(
+                    f"{first.get('id')}: data-symptom-probe-first — 现象是数据问题"
+                    f"(列表/数字/缺失),但第一条假设的证据里没有一次直接实测"
+                    "(请求/响应、SQL、查询输出)。不清楚问题先复现:先打一发出"
+                    "数据面的请求拿到事实基线,再立机制假设 —— zk 票上这一发"
+                    "SQL 就是结案的一发,之前的机制推理全是绕路")
 
     # case-before-next: an open hypothesis with no case, while later ones exist.
     for i, item in enumerate(items):

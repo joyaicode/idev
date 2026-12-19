@@ -758,6 +758,28 @@ python3 "${S}/hypothesis.py" --repo "$TMP" add --feature "$FEATURE" --claim "jum
 expect 1 "case-before-next fires" -- \
   python3 "${S}/hypothesis.py" --repo "$TMP" check --feature "$FEATURE"
 contains "case-before-next" "names case-before-next"
+
+# evidence-orphaned (2026-12-17): the zk instance-list round reasoned in
+# rootcause-*.md while the ledger held only H1-H3, so no machine check ran
+# on the round that mattered. An hN-* evidence file with no ledger HN is
+# that bypass, and now it fails the check.
+EVDIR="$TICKET/verify/evidence"
+mkdir -p "$EVDIR"
+echo '{}' > "$EVDIR/h4-network.log"
+expect 1 "orphan evidence file fails the ledger check" -- \
+  python3 "${S}/hypothesis.py" --repo "$TMP" check --feature "$FEATURE"
+contains "evidence-orphaned" "names evidence-orphaned"
+# adding the ledger row clears it
+python3 "${S}/hypothesis.py" --repo "$TMP" add --feature "$FEATURE" \
+  --claim "H4 as a ledger row" --case "c" >/dev/null 2>&1
+rm "$EVDIR/h4-network.log"
+expect 1 "only the older finding remains (H4 has no case line yet)" -- \
+  python3 "${S}/hypothesis.py" --repo "$TMP" check --feature "$FEATURE"
+if printf '%s' "$LAST_OUT" | grep -q "evidence-orphaned"; then
+  bad "a ledgered H4 still reports as orphaned"
+else
+  ok "ledgered hypothesis clears the orphan finding"
+fi
 expect 0 "list works" -- python3 "${S}/hypothesis.py" --repo "$TMP" list --feature "$FEATURE"
 
 say "5b instrument ledger (bounded runtime forensics)"

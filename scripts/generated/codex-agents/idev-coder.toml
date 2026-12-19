@@ -87,7 +87,7 @@ developer_instructions = """
      | 数据 | 列表、详情、提交后读回 | 界面显示的值与接口返回或提交的值一致;提交后重新打开,数据还在 |
      | 数据权限 | 同一页面,不同账号看到的数据不同 | 用没有权限的账号打开,看不到无权的数据和操作入口;直接请求接口被拒 |
      | 菜单权限 | 无权的菜单、页签、按钮不显示或不可点 | 无权账号登录后菜单里没有该项;直接输入地址时显示无权页 |
-     | 前端报错与接口报错 | 脚本异常、请求失败时不白屏、不静默 | 监听 `pageerror` 与 `console.error`,剧本期间不允许出现未预期的报错;让接口返回失败(拦截后返回 4xx/5xx),界面出现明确的错误提示 |
+     | 前端报错与接口报错 | 脚本异常、请求失败时不白屏、不静默 | `attachQuality` 双断言:`assertNoJsErrors`(pageerror/console.error 未预期报错)+ `assertNoApiErrors`(产品 /v1/ 路径 HTTP≥400 即红,白名单只在 quality-math.cjs `IGNORE_API_FAILURE`,5xx 永不放行)。故意注入失败的剧本用 `allowApiFailure(method, status, path)` 圈定豁免范围,断言错误提示出现。**旧的「listen pageerror 即算覆盖」不够:必须两条断言都在剧本里** |
      没有覆盖到的项,写进回报的 `UNPROVEN:` 行并说明原因(控件没有稳定的定位方式、需要一个无权账号而环境里没有),不要把没写的说成已覆盖。
      剧本要走完 `create → read → change → restore → cleanup`,实体名带
      `AUTOTEST`/`E2E_` 标记,cleanup 放 `afterEach`/`finally`。写完自检:

@@ -483,17 +483,29 @@ def assess_rootcause(task: Path, cap: int) -> dict:
         sid = _slug(item.get("id"))
         if not sid:
             return _serial("rootcause", f"hypothesis id is not a shard slug: {item.get('id')}")
+        # The claim and case ride in the scope: a fresh-context shard cannot
+        # see the ledger, and "hypothesis H3" alone asks it to guess what to
+        # prove. A claim with no case yet (a --ledger nomination) names the
+        # file so the shard's first job is to write the falsifier.
+        claim = str(item.get("claim") or "").strip()
+        case = str(item.get("case") or "").strip()
+        scope = (
+            f"hypothesis {sid}: {claim or '(claim 未写,先读 hypotheses.yaml)'}。"
+            f"可证伪用例: {case or '(未写——你的第一步就是把能红能绿的用例补出来,再论证)'}。"
+            "写完只写本分片文件,不改 hypotheses.yaml,不改产品代码;另一片的结论不是证据"
+        )
         shards.append({
             "id": sid,
             "agent": AGENTS["rootcause"],
             "writes": [shard_path("rootcause", sid)],
-            "scope": f"hypothesis {sid}; write only this shard; do not write hypotheses.yaml; another shard is not evidence",
+            "scope": scope,
             "units": [sid],
         })
     if len({shard["id"] for shard in shards}) != len(shards):
         return _serial("rootcause", "duplicate hypothesis id")
     return _finish(
-        "rootcause", shards, cap, "",
+        "rootcause", shards, cap,
+        "每个分片独立取证、独立红绿;先完成的一片不取消其余,disproven 的排除依据写给 merge",
         {"hypotheses.yaml": _fingerprint(path)},
         "fewer than two open hypotheses",
     )
@@ -535,7 +547,14 @@ LENS_AXES = {
     ),
     "security": (
         "安全",
-        "coding-tables §3.8 第 5 条触发面(身份/输入/出站/密钥); security-and-hardening。",
+        "coding-tables §3.8 第 5 条触发面(身份/输入/出站/密钥); security-and-hardening。"
+        "方法: source-to-sink 数据流追踪(2026-12-18 吸纳自 fine-code-review-security-auditor)"
+        "——每个外部输入视为潜在载荷,追到敏感操作为止;只认代码事实,不认「调用方会保证安全」。"
+        "四类最小覆盖: 注入(输入入口→转义/参数化→DB/exec/file open)、"
+        "鉴权(接口注册→中间件链→受保护资源)、凭证(配置/常量/测试代码)、"
+        "泄露(错误路径→日志/响应/调试输出)。"
+        "安全 FINDING 必须带 Source(入口 file:line)→ Sink(敏感操作 file:line)→ 传播路径三行,"
+        "只有端点没有链路的记 UNPROVEN;没有完成覆盖不写「安全过」。"
     ),
     "performance": (
         "性能",

@@ -213,7 +213,7 @@ super-linter 是「仓内已有就跑」的例子，不是要新装的依赖。`
 2. **必开**：本页 §1/§2；（有结构调整再开 §3）。入口决策仍看 [coding.md](coding.md) §0。
 3. **必开**：`code-review-and-quality` 五轴（正确性 / 可读性 / 架构 / 安全 / 性能）。审查分片（FANOUT）时五轴按片分担——单模块按轴各派一片独立深读，合并后仍是整份五轴结果。
 4. **按栈打开**指南。compiler=8 Java → `code-review-skill` 的 `reference/java8.md`；Go → `reference/go.md`；再加 `common-bugs-checklist.md`。Vue 打开 [vue.md](vue.md)，按阶段打开 vuejs-ai 技能。
-5. 触及身份 / 输入 / 出站 / 密钥 → 再开 `security-and-hardening`；Java 可叠 plinth `124-java-secure-coding`。
+5. 触及身份 / 输入 / 出站 / 密钥 → 再开 `security-and-hardening`；Java 可叠 plinth `124-java-secure-coding`。**安全轴的方法与证据链**（2026-12-18 吸纳自 fine-code-review-security-auditor）：source-to-sink 数据流追踪——每个外部输入视为潜在载荷，追到敏感操作（SQL/shell/文件打开/日志/响应序列化）为止，只认代码事实不认「调用方会保证安全」；开工先列覆盖账（输入入口 / 鉴权点 / 凭证位 / 泄露路径，逐项标已查 / 不适用 / 查不到），**pending 没清完不写「安全过」**；安全类 `I*` 必须带 Source（入口 `file:line`）→ Sink（敏感操作 `file:line`）→ 传播路径，只有一端没有链路的降 UNPROVEN；PR 描述 / issue / spec 不作为 finding 依据（只认 diff 与源码）。
 6. 测试已绿、只想减复杂度 → `code-simplification`（行为不变；仍须满足 §3 R1–R7）。
 7. 跑仓内已有的规范扫描（§3.7）：有 super-linter 就跑那一套，否则 Java 的 `problems-scan.sh`、Python / Go / Shell / JS / Vue 的 `lang-scan.sh`、前端 `lint-fix`；仓内若有 Checkstyle/PMD/SpotBugs 一并跑。这些层只跑 idev 自带插件，不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。不为 Checkstyle、PMD、SpotBugs、super-linter 新装。
 8. `review.md` 写清：五轴结果、栈指南名、增强扫描是否已跑、`审查者: idev-reviewer`、带数字的 `文件与行数`；气味/场景仍用本页编号。
