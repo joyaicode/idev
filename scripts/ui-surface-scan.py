@@ -368,6 +368,40 @@ def access_tokens(src: str, root: Path, rel: str) -> list[dict]:
     return out
 
 
+def merge_prior_backfill(tokens: list[dict], prior_path: Path | None) -> list[dict]:
+    """Carry a previous inventory's wave/required/writes/api onto the rescan.
+
+    ui.fix_deposit backfills wave/required by hand after a fix; the rescan
+    used to reset those to blank, and the only thing standing between the
+    backfill and the loss was a prose rule in idev-verifier.md. A token is
+    the same surface when kind, text and view all match — the view keeps
+    two same-named dialogs on different pages apart. A prior token whose
+    view no longer exists is dropped with the page it went with: that
+    surface is gone, its wave assignment should go too.
+    """
+    if prior_path is None or not prior_path.is_file():
+        return tokens
+    try:
+        prior = json.loads(prior_path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError):
+        return tokens
+    carried: dict[tuple[str, str, str], dict] = {}
+    for row in (prior.get("tokens") or []):
+        if not isinstance(row, dict):
+            continue
+        backfill = {key: row.get(key) for key in ("wave", "required", "writes", "api")
+                    if row.get(key) not in (None, "", False)}
+        if backfill:
+            carried[(str(row.get("kind") or ""), str(row.get("text") or ""), str(row.get("view") or ""))] = backfill
+    if not carried:
+        return tokens
+    for row in tokens:
+        hit = carried.get((str(row.get("kind") or ""), str(row.get("text") or ""), str(row.get("view") or "")))
+        if hit:
+            row.update(hit)
+    return tokens
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--root", required=True, help="frontend package root")
@@ -407,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
         "product": args.product or root.name,
         "root": str(root),
         "pages": pages,
-        "tokens": tokens,
+        "tokens": merge_prior_backfill(tokens, Path(args.out) if args.out != "-" else None),
     }
     text = json.dumps(doc, ensure_ascii=False, indent=2)
     if args.out == "-":

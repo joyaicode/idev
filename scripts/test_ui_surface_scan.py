@@ -168,6 +168,31 @@ class Inventory(unittest.TestCase):
         rows = self.rows(self.scan(), "dialog")
         self.assertIn("编辑标签", [t["text"] for t in rows])
 
+    def test_a_rescan_carries_the_prior_backfill(self) -> None:
+        # ui.fix_deposit backfills wave/required by hand; a rescan must not
+        # wipe it (2026-12-17: the merge was only a prose rule before).
+        doc = self.scan()
+        dialog = self.rows(doc, "dialog")[0]
+        dialog["wave"] = "wave-99-regression"
+        dialog["required"] = True
+        dialog["api"] = "/v1/instance/x/topics"
+        button = self.rows(doc, "button")[0]
+        button["wave"] = "wave-04"
+        gone = self.rows(doc, "text")[0]
+        gone["wave"] = "wave-88-vanished"
+        self.out.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        again = self.scan()
+        dialogs = self.rows(again, "dialog")
+        self.assertEqual(dialogs[0]["wave"], "wave-99-regression")
+        self.assertTrue(dialogs[0]["required"])
+        self.assertEqual(dialogs[0]["api"], "/v1/instance/x/topics")
+        self.assertEqual(self.rows(again, "button")[0]["wave"], "wave-04")
+        # a token the rescan still finds keeps its backfill...
+        self.assertTrue(any(t.get("wave") == "wave-88-vanished" for t in again["tokens"]))
+        # ...and the rescan itself still emits blank fields for fresh tokens
+        fresh = [t for t in again["tokens"] if t.get("wave") not in ("wave-99-regression", "wave-04", "wave-88-vanished")]
+        self.assertTrue(all(not t.get("wave") for t in fresh))
+
 
 if __name__ == "__main__":
     unittest.main()
