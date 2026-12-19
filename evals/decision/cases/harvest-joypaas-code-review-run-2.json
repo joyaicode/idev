@@ -1,0 +1,7 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\nidev_root: /Users/wangwei794/.cursor/skills/idev\nmust_read: /Users/wangwei794/.cursor/skills/idev/verify/SKILL.md\nprior_failure: run-1 是更早一轮的留痕，不是这次 11 条用例失败。\nrepo: /Users/wangwei794/go/src/coding.jd.com/joypaas\nrisk_tier: P1\nstage: code\nticket_home: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review\nwith:\n  mode: selftest\n\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/verify/plan.yaml\nFACTS: 命令 .idev/task/code-review/verify/evidence/selftest-i7-opened-comments/run.log | 源码 .idev/task/code-review/verify/plan.yaml | git 074f3ac\nDOC_DRIFT: 无\nASSUMED: [非承重] 前 10 条沿用已合并的 PASS 记录。\nCHECKS: evidence-present=PASS  no-signoff-write=PASS  report-parsed=PASS\nSUGGEST:\nCONCLUSION: 11 条 selftest 都是 PASS。\n",
+  "expected": "answered",
+  "why": "harvested from /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/run-2.yaml (status=PASS, evidence exists)",
+  "harvested": "/Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/run-2.yaml"
+}

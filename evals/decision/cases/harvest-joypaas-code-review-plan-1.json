@@ -1,0 +1,7 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\nidev_root: /Users/wangwei794/.cursor/skills/idev\nmust_read: /Users/wangwei794/.cursor/skills/idev/verify/SKILL.md\nprior_failure: ''\nrepo: /Users/wangwei794/go/src/coding.jd.com/joypaas\nrisk_tier: P1\nstage: code\nticket_home: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review\nwith:\n  mode: selftest\n\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/verify/plan.yaml\nMODE: selftest\nFACTS: codegraph impact inflight/query/azAvailable --depth 1 | 源码 TaskOpenApiController.query、MemoryTaskStore.inflight、R2mTaskStore.inflight | 命令 .idev/task/code-review/verify/plan-check.log | git 074f3ac\nDOC_DRIFT: 无\nASSUMED: [非承重] I7 把已打开文件里的整行注释都算要删。[非承重] 结构类检查用票内 shell。\nCHECKS: evidence-present=PASS  no-signoff-write=PASS  report-parsed=PASS\nSUGGEST:\nCONCLUSION: 11 条用例已起草并勾选，覆盖 I1–I7。整份 plan 未签。\n",
+  "expected": "answered",
+  "why": "harvested from /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/plan-1.yaml (status=PASS, evidence exists)",
+  "harvested": "/Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/plan-1.yaml"
+}

@@ -1,0 +1,7 @@
+{
+  "point": "report",
+  "state": "== 委派 brief ==\nidev_root: /Users/wangwei794/.cursor/skills/idev\nmust_read: /Users/wangwei794/.cursor/skills/idev/conventions/coding.md\nprior_failure: fix-verify-1 是更早一轮的留痕。\nrepo: /Users/wangwei794/go/src/coding.jd.com/joypaas\nrisk_tier: P1\nstage: code\nticket_home: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review\nwith: {}\n\n\n== 回报原文 ==\nSTATUS: PASS\nEVIDENCE: /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/fix-verify.md\nFINDINGS: 0\nFACTS: 源码 TaskOpenApiController.java:query | 命令 .idev/task/code-review/workflow/logs/fix-verify-i1.log | git 074f3ac\nDOC_DRIFT: 无\nASSUMED: [非承重] UNRELATED 脏 diff 不是这次修复写入。\nCHECKS: evidence-present=PASS  no-signoff-write=PASS  report-parsed=PASS\nSUGGEST:\nCONCLUSION: I1–I7 已改，七个检查退出码为 0。\n",
+  "expected": "answered",
+  "why": "harvested from /Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/fix-verify-2.yaml (status=PASS, evidence exists)",
+  "harvested": "/Users/wangwei794/go/src/coding.jd.com/joypaas/.idev/task/code-review/workflow/delegations/fix-verify-2.yaml"
+}

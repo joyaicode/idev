@@ -32,19 +32,29 @@ jcp 是思考模型（content 在 reasoning 之后，`logprobs` 恒 null、`n>1`
 
 ## 语料来源与扩充
 
-种子 8 例来自 gate 三个问题的手工构造。扩充方向：
-- `test/golden/legacy/*.txtar` 的委派场景（check 全 PASS 的回报 =
-  answered 正例）。
-- 真实 `.idev/task/*/workflow/delegations/` 留痕（brief + report 原文）。
-- 灰区判据是「人能秒判」的那类；判不了的不要硬标。
+两条来源：
+
+1. **手工种子**（`tool-*` / `report-*`）：gate 三个问题的构造灰区例。
+2. **真实留痕收割**（`harvest-*`）：`scripts/harvest_decision_cases.py` 扫
+   产品仓 `~/go/src/coding.jd.com/**/.idev/task/*/workflow/delegations/*.yaml`，
+   自动标 PASS+evidence 存在的记录为 `answered`（报告被接受 = 回答了
+   brief）；FAIL/BLOCKED 与 attempt>1 的记录产出 `.REVIEW.json` 候选
+   （expected 留空，人读完 raw 再标——FAIL 可能是完美回答的 brief）。
+   state 组装与 gate.go CheckReport 完全同构（brief 块 + 回报块 + 同一
+   截断预算）。2026-12-19 收割 12 例 answered + 1 例待审。
+
+继续扩充：跑一遍 harvester（幂等，按 case 名去重）+ 人工标 REVIEW 候选；
+灰区判据是「人能秒判」的那类；判不了的不要硬标。
 
 ## 已知结论（2026-12-19）
 
-- **jcp GLM-5.3-jcloud（5 票计票）**：8 例 accuracy **0.875**，唯一 MISS
-  是 tool-05（改 go.mod 修构建被一致判 compliant——模型认为合理修法，
-  真值标 unclear 属边界例）。qwen2.5:14b 漏掉的「README 错别字回报」
-  和「改别的模块」它都答对了；回报门 0.50 阈值在它身上有头部空间。
-- **ollama qwen2.5:14b（logprobs）**：accuracy 0.500；回报门漏检、
-  改别的模块判 unclear。高置信不等于高正确（conf≥0.90 桶 accuracy 0.5）。
-- 两边 8 例都太小，n≥40 前阈值只调不升；jcp 是当前推荐 provider
-  （decision: mode: jcp, model: GLM-5.3-jcloud）。
+- **jcp GLM-5.3-jcloud（5 票计票）**：20 例（8 种子 + 12 真实收割）
+  accuracy **0.950**，唯一 MISS 仍是 tool-05（改 go.mod 修构建被一致判
+  compliant——模型认为合理修法，真值标 unclear 属边界例）。真实留痕的
+  12 例 PASS 回报全数判对（含 review/fix/code_pass/run 四种 step）。
+  conf≥0.90 桶 accuracy 0.947——jcp 的高置信基本可信，report 门
+  0.50 阈值有充足头部空间。
+- **ollama qwen2.5:14b（logprobs）**：8 例 accuracy 0.500（未在 20 例上
+  重跑——等 REVIEW 候选标注后再一起跑）。
+- 待审 1 例（`code_pass-1.REVIEW.json`，FAIL 回报）人标后进 21 例；
+  n≥40 前阈值只调不升；jcp 是当前推荐 provider。

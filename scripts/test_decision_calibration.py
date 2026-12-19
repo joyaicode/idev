@@ -202,7 +202,10 @@ def main() -> int:
         args.model = "qwen2.5:14b" if args.provider == "ollama" else "GLM-5.3-jcloud"
     ask = ask_ollama if args.provider == "ollama" else ask_jcp
 
-    cases = sorted(CASES_DIR.glob("*.json")) if CASES_DIR.is_dir() else []
+    # *.json but not *.REVIEW.json: review candidates carry an empty
+    # expected (a human has not labeled them yet); running them would
+    # score everything as a miss.
+    cases = sorted(p for p in CASES_DIR.glob("*.json") if not p.name.endswith(".REVIEW.json")) if CASES_DIR.is_dir() else []
     if not cases:
         print(f"no cases under {CASES_DIR} — the lane needs a labeled corpus first", file=sys.stderr)
         return 1
