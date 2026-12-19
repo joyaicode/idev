@@ -5,7 +5,7 @@
   "status": "pass",
   "visualReview": "pending",
   "artifact": {
-    "path": "/Users/wangwei794/go/src/github.com/idev/docs/idev-architecture.html",
+    "path": "docs/idev-architecture.html",
     "sha256": "c802c8a501244172ece4b6c9cc9295aed91aa1f903ff2fa5a053542a99851653",
     "bytes": 734763
   },
