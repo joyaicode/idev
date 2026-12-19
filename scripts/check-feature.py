@@ -795,6 +795,30 @@ def _design_section(text: str, name: str) -> str | None:
     return match.group(1) if match else None
 
 
+def collect_outside_dismissed(root: Path, feature: str) -> set[str]:
+    """Paths/symbols the design's 影响面 section has explicitly addressed.
+
+    An outside_impact row counts as addressed when its path or symbol appears
+    in design.md's 影响面 section — either argued into include or dismissed
+    with a reason. Prose-only mention elsewhere does not count: the section
+    is where the arch sign-off reads.
+    """
+    try:
+        found = homes((root).resolve(), feature)
+    except Exception:
+        return set()
+    design = found.get("task", root) if isinstance(found, dict) else root
+    for candidate in (
+        design / "design.md",
+        (root / "docs" / "task" / feature / "design.md"),
+        (root / ".idev" / "task" / feature / "design.md"),
+    ):
+        if candidate.is_file():
+            section = _design_section(candidate.read_text(encoding="utf-8", errors="replace"), "影响面") or ""
+            return {line.strip() for line in section.splitlines() if line.strip()}
+    return set()
+
+
 def _mentions_id(text: str, item_id: str) -> bool:
     return re.search(r"(?<![\w-])" + re.escape(item_id) + r"(?![\w-])", text) is not None
 
@@ -1406,6 +1430,23 @@ def check_arch_stage(
         fail("arch impact hop > 1: %s" % ",".join(bad), errors)
     else:
         ok("impact hops <= 1")
+    # outside_impact (2026-12-18, absorbed from Birdview's outside-scope
+    # impact layer): neighbors connected to the plan but not declared in
+    # include. The arch sign-off is the last moment a person can see what
+    # the plan forgot to declare; after the seal it only shows up in review.
+    outside = [
+        str(row.get("path") or row.get("symbol") or "?").strip()
+        for row in (arch.get("outside_impact") or [])
+        if isinstance(row, dict)
+    ]
+    if args.stage == "arch" and outside:
+        dismissed = collect_outside_dismissed(root, args.feature)
+        open_rows = [p for p in outside if p not in dismissed]
+        if open_rows:
+            print("SIGNAL arch outside_impact not addressed: %s" % ",".join(open_rows[:6])
+                  + " —— include 或在 design.md 影响面节写明为何不动" + _drive_signal_suffix())
+        else:
+            ok("outside_impact all addressed in design.md")
     if not scalar(arch, "approach") or not scalar(arch, "non_approach"):
         fail("arch.approach and arch.non_approach must both be set", errors)
     else:

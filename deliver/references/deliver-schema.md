@@ -113,6 +113,7 @@ semantic_gate:
 | `baseline_revision` / `req_revision` | 对应当时密封本与拆解 |
 | `approach` / `non_approach` | 不得改写基线 goal/non_goal |
 | `impact_candidates` | hop ≤ 1，人 `include` |
+| `outside_impact[]` | 可选。`{path, symbol, callers}`：include 符号的 hop-1 调用方里**未声明 include 的**（吸纳自 Birdview outside-scope impact 层）。arch 起草时算；每条在 `design.md` 影响面节处置（纳入 include 或写明为何不动），未处置的 `check-feature.sh arch` 打 SIGNAL。空合法（无外溢或小变更） |
 | `case_intents[]` | `id` + `slice_id` + `baseline_item_id` + `dimension` + `hint` |
 | `scope_debt.decision` | `pending`（有既有问题，等人选）、`mark`（本次不修，或一条都没有）、`fix-first` |
 | `scope_debt.recommend` | 建议：`mark` 或 `fix-first`。人还没选时也要写。判据只在架构阶段 |

@@ -100,7 +100,9 @@ LENSES = {
     },
     "architect": {
         "arch": (
-            "契约变更、数据真源、回退路径、被拒方案是否真被拒",
+            "契约变更、数据真源、回退路径、被拒方案是否真被拒;"
+            "callerKnowledge:每条契约变更写清改动前后调用方必须知道什么(具体义务,不是形容词)——"
+            "方案声称减少的正是这个接口宽度(吸纳自 Birdview review-architecture)",
             ("conventions/canon.md §5 A1–A8", "conventions/domain-modeling.md"),
             "grill",
         ),
