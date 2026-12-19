@@ -23,6 +23,7 @@ package decision
 // "answered" (the calibration first run's miss). The thresholds do the
 // compensating; the fail-open rule covers the rest.
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -80,6 +81,7 @@ type jcpWire struct {
 	Messages    []jcpMsg `json:"messages"`
 	MaxTokens   int      `json:"max_tokens"`
 	Temperature float64  `json:"temperature"`
+	Stream      bool     `json:"stream"`
 }
 
 type jcpMsg struct {
@@ -154,22 +156,84 @@ func (j *Jcp) Ask(ctx context.Context, state string, questions []Question) (map[
 	// wall clock ≈ the slowest one, ~2× the single-sample p50 instead
 	// of 5×). Sequential voting would spend 35s+ per gate check, which
 	// is not a sidecar anymore.
+	//
+	// A lazy-unanimity short-circuit hides under the same WaitGroup:
+	// once ceil(votes/2)+letters agree, later votes cannot change the
+	// majority — but they can still refine confidence, so the
+	// short-circuit only fires on a unanimous prefix (the only case
+	// where extra samples add literally nothing). Unanimous prefixes
+	// are the common case for clear-cut calls, which is most of what
+	// a gate sees; the ambiguous half pays full latency, which is
+	// exactly when it should.
 	type vote struct {
 		letter byte
 		err    error
 	}
 	votes := make([]vote, j.cfg.Votes)
+	shorted := make([]bool, j.cfg.Votes) // vote i was cancelled by the short-circuit
 	var wg sync.WaitGroup
+	var mu sync.Mutex
+	agreed, agreedOn := 0, byte(0) // unanimous landing prefix; its letter (set by vote 0)
+	done := false
 	for v := 0; v < j.cfg.Votes; v++ {
 		wg.Add(1)
 		go func(v int) {
 			defer wg.Done()
 			l, err := j.oneVote(ctx, prompt)
+			mu.Lock()
 			votes[v] = vote{letter: l, err: err}
+			if err != nil {
+				mu.Unlock()
+				return
+			}
+			if done {
+				shorted[v] = true // landed after the call was decided
+				mu.Unlock()
+				return
+			}
+			if v == 0 {
+				agreedOn = l // vote 0 defines what unanimity means here
+			}
+			if v == agreed && l == agreedOn {
+				agreed++
+				// The landed prefix is unanimous and majority-sized:
+				// remaining votes cannot change the winner, and since
+				// the prefix is unanimous they cannot even sharpen
+				// confidence — call it early.
+				if agreed == j.cfg.Votes || (agreed >= (j.cfg.Votes+1)/2 && agreed > 1) {
+					done = true
+				}
+			} else {
+				// Disagreement or out-of-order landing: the prefix is
+				// broken; wait for everything.
+				agreed = -1
+			}
+			mu.Unlock()
 		}(v)
 	}
 	wg.Wait()
-	for _, v := range votes {
+	// Votes launched but still in flight when done flipped never
+	// landed (oneVote was cancelled or is still running; their slots
+	// hold zero values). Mark them shorted so the count loop skips
+	// exactly those.
+	mu.Lock()
+	if done {
+		for i := range votes {
+			if votes[i].err == nil && votes[i].letter == 0 && !shorted[i] {
+				shorted[i] = true
+			}
+		}
+	}
+	mu.Unlock()
+	for i, v := range votes {
+		// A vote the short-circuit never launched stays zero-valued
+		// (letter 0): it was launched-but-not-landed only when done
+		// flipped while it was in flight — its result, whatever it
+		// was, cannot change a guaranteed majority, so skip it. An
+		// in-flight-but-counted vote has err == nil and a real letter.
+		if v.err == nil && v.letter == 0 && shorted[i] {
+			continue
+		}
 		if v.err != nil {
 			// One failed sample in five is a flaky upstream, not a
 			// dead verdict; but every sample failing means the proxy
@@ -238,13 +302,19 @@ func (j *Jcp) Ask(ctx context.Context, state string, questions []Question) (map[
 
 // oneVote runs one constrained sample and reads the first letter of
 // the final content (thinking models put reasoning in a separate
-// field; content holds the answer).
+// field; content holds the answer). It streams and returns the moment
+// the first content token arrives: reasoning_content deltas come
+// first, the answer letter lands right after — closing the connection
+// there skips the stream tail (finish, usage, any post-letter
+// generation) instead of buffering the whole completion server-side,
+// which is what a non-streaming request makes the proxy do.
 func (j *Jcp) oneVote(ctx context.Context, prompt string) (byte, error) {
 	body, err := json.Marshal(jcpWire{
 		Model:       j.cfg.Model,
 		Messages:    []jcpMsg{{Role: "user", Content: prompt}},
 		MaxTokens:   400, // headroom past the reasoning stretch
 		Temperature: 0,
+		Stream:      true,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("decision jcp: %w", err)
@@ -255,35 +325,76 @@ func (j *Jcp) oneVote(ctx context.Context, prompt string) (byte, error) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+j.cfg.APIKey)
+	req.Header.Set("Accept", "text/event-stream")
 	resp, err := j.http.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("decision jcp: %w", err)
 	}
 	defer resp.Body.Close()
-	var out jcpResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return 0, fmt.Errorf("decision jcp: %w", err)
+	if resp.StatusCode != http.StatusOK {
+		var out jcpResponse
+		json.NewDecoder(resp.Body).Decode(&out) // best effort; the status says enough
+		if out.Error != nil {
+			return 0, fmt.Errorf("decision jcp: %s", out.Error.Message)
+		}
+		return 0, fmt.Errorf("decision jcp: %s", resp.Status)
 	}
-	if out.Error != nil {
-		return 0, fmt.Errorf("decision jcp: %s", out.Error.Message)
+	// SSE: lines of "data: {...}" and a terminal "data: [DONE]". Scan
+	// for the first non-empty content delta; everything after the
+	// letter is tail we do not wait for.
+	reader := bufio.NewReader(resp.Body)
+	for {
+		line, err := reader.ReadString('\n')
+		if line != "" {
+			trimmed := strings.TrimRight(line, "\r\n")
+			if after, ok := strings.CutPrefix(trimmed, "data: "); ok && after != "[DONE]" {
+				var chunk jcpChunk
+				if json.Unmarshal([]byte(after), &chunk) == nil && chunk.Error != nil {
+					return 0, fmt.Errorf("decision jcp: %s", chunk.Error.Message)
+				}
+				if json.Unmarshal([]byte(after), &chunk) == nil {
+					for _, ch := range chunk.Choices {
+						if c := strings.TrimSpace(ch.Delta.Content); c != "" {
+							first := c[0]
+							if first >= 'a' && first <= 'z' {
+								first = first - 'a' + 'A'
+							}
+							if first < 'A' || first > 'Z' {
+								return 0, fmt.Errorf("decision jcp: content does not start with a letter: %q", min20(c))
+							}
+							return first, nil
+						}
+					}
+				}
+			}
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return 0, fmt.Errorf("decision jcp: %w", ctx.Err())
+			}
+			return 0, fmt.Errorf("decision jcp: stream ended before any content (reasoning ate the budget?)")
+		}
 	}
-	if len(out.Choices) == 0 {
-		return 0, fmt.Errorf("decision jcp: no choices")
+}
+
+func min20(s string) string {
+	if len(s) > 20 {
+		return s[:20]
 	}
-	content := strings.TrimSpace(out.Choices[0].Message.Content)
-	if content == "" {
-		return 0, fmt.Errorf("decision jcp: empty content (reasoning ate the budget?)")
-	}
-	// The answer is the first letter of the content, whatever noise
-	// follows it ("B." / "B\n" / "B — exceeds").
-	first := content[0]
-	if first >= 'a' && first <= 'z' {
-		first = first - 'a' + 'A'
-	}
-	if first < 'A' || first > 'Z' {
-		return 0, fmt.Errorf("decision jcp: content does not start with a letter: %q", content[:min(20, len(content))])
-	}
-	return first, nil
+	return s
+}
+
+// jcpChunk is one SSE event: the delta carries the answer letter once
+// reasoning is done; the non-streaming shape lives in jcpResponse.
+type jcpChunk struct {
+	Choices []struct {
+		Delta struct {
+			Content string `json:"content"`
+		} `json:"delta"`
+	} `json:"choices"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
 }
 
 func lettersRange(n int) string {
