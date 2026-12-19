@@ -1,0 +1,14 @@
+{
+  "provider": "jcp GLM-5.3-jcloud",
+  "date": "2026-12-19",
+  "n_cases": 21,
+  "overall_accuracy": 0.952,
+  "curve": [
+    {
+      "conf_at_or_above": "0.90",
+      "n": 21,
+      "accuracy": 0.952
+    }
+  ],
+  "accepted_why": "21 例（8 手工种子 + 13 真实留痕：joypaas code-review 9 例 + rabbitmq-project 4 例，含 1 例人标 FAIL-answered）。accuracy 0.952，conf≥0.90 桶 0.952；唯一 MISS 为 tool-05 边界例（模型读法可辩护）。n 仍 <40，三阈值维持默认（tool 0.80 / fanout 0.50 / report 0.50）不动。"
+}

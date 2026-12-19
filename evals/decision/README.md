@@ -56,5 +56,7 @@ jcp 是思考模型（content 在 reasoning 之后，`logprobs` 恒 null、`n>1`
   0.50 阈值有充足头部空间。
 - **ollama qwen2.5:14b（logprobs）**：8 例 accuracy 0.500（未在 20 例上
   重跑——等 REVIEW 候选标注后再一起跑）。
-- 待审 1 例（`code_pass-1.REVIEW.json`，FAIL 回报）人标后进 21 例；
-  n≥40 前阈值只调不升；jcp 是当前推荐 provider。
+- 待审清零：`code_pass-1`（FAIL 回报）已人标 `answered`——FAIL 如实
+  交代 5 块任务只完成第 1 块，SCOPE/CHANGED/FACTS 全对准 brief，回答
+  本身对题。**21 例收口一版**（calibration.yaml，2026-12-19）：jcp
+  accuracy 0.952、conf≥0.90 桶 0.952；n<40，三阈值维持默认不动。
