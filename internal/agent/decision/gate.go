@@ -91,6 +91,11 @@ func (g *Gate) record(point, verdict string, conf float64, probs map[string]floa
 	path := fmt.Sprintf("%s/gate-%d.jsonl", g.LogDir, now.UnixMilli())
 	// Append-or-create, one line per verdict; the millisecond name keeps
 	// concurrent gates from clobbering each other (G4-2's discipline).
+	// The directory is created here, not at startup: a fresh checkout
+	// has no .idev/agent-logs until the first bash tool runs, and a
+	// gate firing before any bash call would drop its record on the
+	// floor — exactly the one the calibration lane most wants.
+	os.MkdirAll(g.LogDir, 0o755)
 	if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 		f.Write(append(line, '\n'))
 		f.Close()
