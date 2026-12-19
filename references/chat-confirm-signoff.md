@@ -246,7 +246,7 @@ agent 不得跑 `idev token init`，不得读取或改写 `~/.idev/secrets/`。`
 
 | 点 | 写法 | 谁查 |
 |----|------|------|
-| S8 `human.gate`（plan 闸） | 配方 `with.auto_tiers` 含本票档位，`accepted_plan` 闸（静态映射）；`workflow.py record <gate> AUTO`，不带 `--by` / `--quote`。它自己跑 `check-feature verify-plan`，输出写进 `verify/plan-check.log`，退出码和 sha256 记进该步 `auto:`；`--evidence` 可省，写了只能是这个文件 | `workflow.py`：它跑出的输出要有 `0 FAIL` 行、没有 `SIGNAL` 行，且 `verify.plan` 步留痕里的信号都已 `decide`。事先存好的文件不算数，会被覆盖 |
+| S8 `human.gate`（plan 闸） | 配方 `with.auto_tiers` 含本票档位，`accepted_plan` 闸（静态映射）；`workflow.py record <gate> AUTO`，不带 `--by` / `--quote`。它自己跑 `check-feature verify-plan`，输出写进 `verify/plan-check.log`，退出码和 sha256 记进该步 `auto:`；**过闸的同一笔把 `plan.yaml` 的 `accepted: true` + `auto: <检查输出>` + `cases[].accepted: true` 一并落盘**（否则 verifier 拒跑，流程卡在一个机检已给出答案的签字上）；`--evidence` 可省，写了只能是这个文件 | `workflow.py`：它跑出的输出要有 `0 FAIL` 行、没有 `SIGNAL` 行，且 `verify.plan` 步留痕里的信号都已 `decide`。事先存好的文件不算数，会被覆盖。`plan.yaml` 已有 `by` 或 `accepted: true`（人签过）时拒绝覆盖 |
 | S8 `human.gate`（stage 闸） | 配方 `with.auto_stage` 声明判据 stage（`current` = 票当前 stage）：交付阶段关（deliver-next）、实现审核（lite-change gate-review）、测试结果（test-pack gate-result）等过场闸。判据三条件同一：该 stage 的 `check-feature` 输出有 `0 FAIL` 行、没有 `SIGNAL` 行、**本闸之前所有步骤留痕的信号都已 `decide`**（stage 闸是整票到目前的检查点，信号扫全前序，不只一种 kind）。输出写进 `workflow/gate-<stage>-check.log` | `workflow.py record <gate> AUTO` 自己跑检查、覆盖式写日志，不认事先存好的文件 |
 | `plan.yaml` | `accepted: true` + `auto: <检查输出>`，`cases[].accepted: true`；`human_signoff` 保持 `PENDING`，实现审核时给人看。有 `SIGNAL` 不记 `AUTO`，并进实现审核 | `check-feature test`：文件存在、没有人名 `by`。每个档位都可以 |
 | `ops.yaml` | `resolved: true` + `auto: <路径>`，不写 `by` | `check-feature ops`：档位在 P1/P2、`hypothesis.py check` 绿、无 `open`、至少一条 `proven` |

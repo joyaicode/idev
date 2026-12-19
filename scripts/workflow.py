@@ -450,6 +450,29 @@ def _resolved_auto_check(check: AutoCheck, path: Path) -> AutoCheck:
     return AutoCheck(stage, check.log.replace("current", stage), check.source)
 
 
+def _auto_accept_plan(ticket: Path, log: str) -> None:
+    """Mark plan.yaml accepted on the check AUTO just ran, or refuse loudly.
+
+    Only the fields the AUTO table names (accepted, auto, cases[].accepted);
+    human_signoff stays PENDING and by stays empty. A hand-edited accepted or
+    a by line means the file is not the one the check cleared — refuse rather
+    than overwrite what a person may have signed.
+    """
+
+    def guarded(plan: dict) -> dict:
+        if (plan or {}).get("accepted") is True or str((plan or {}).get("by") or "").strip():
+            raise Blocked("plan.yaml already carries a signoff; AUTO does not overwrite it")
+        plan["accepted"] = True
+        plan["auto"] = log
+        for case in plan.get("cases") or []:
+            if isinstance(case, dict):
+                case["accepted"] = True
+        return plan
+
+    path = ticket / "verify" / "plan.yaml"
+    safeyaml.save_locked(path, guarded)
+
+
 def run_auto_check(run_path: Path, feature: str, check: AutoCheck, hint: Path | None) -> dict:
     """Run the gate's check and keep its output in the ticket.
 
@@ -2364,6 +2387,13 @@ def cmd_record(args: argparse.Namespace) -> int:
                 )
             step["auto"] = {key: ran[key] for key in ("stage", "log", "exit", "sha256")}
             step["evidence"] = check.log
+            # The same pass that cleared the gate stands in for the person on
+            # plan.yaml itself: the verifier refuses to run while accepted is
+            # false, so without this write the wave stalls on a signoff the
+            # machine check already made (chat-confirm-signoff.md AUTO table,
+            # `plan.yaml` row). human_signoff stays PENDING for the person.
+            if gate_type(step) == "accepted_plan":
+                _auto_accept_plan(ticket_of(path), check.log)
         elif status == "AUTO":
             raise Blocked("AUTO is only for a human.gate that declares auto_tiers")
         verifier = kind_agents.KIND_VERIFIER.get(step["kind"])

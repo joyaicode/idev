@@ -56,6 +56,7 @@
 | `maven-surefire` | `mvn test -pl <module> -am -Pex -Dtest=<selector>` |
 | `maven-failsafe` | `mvn verify -pl <module> -am -Pex -Dit.test=<selector> -DfailIfNoTests=false` |
 | `shell` | 人确认过的一条命令（curl / 对比文件） |
+| `go-test` | `go test -json -count=1 <module>/... -run '^<selector>$'`。**同包多条 case 合并成一次 `-run 'A\|B\|C'`，按 `-json` 的逐测试结果回填各 case，不准每条 case 单起一个 go test 进程**（2026-12-19 mr148：6 条 case 6 次起进程，且与全量包测试重复）；首次编译由 `fanout.py` 的 PREP 预热统一付一次 |
 | `frontend-http` | 先走当前产品 `.idev/handoff.yaml` 里的取 Cookie Skill，取该 `env`（local\|test\|prod）的会话 Cookie，再 curl/fetch。无会话则停，不准编 token。UI 对照仍要 `baseline_ref`，否则 `UNPROVEN` |
 
 新 kind（浏览器、压测）必须带 `baseline_ref`，否则该 case 只能 `UNPROVEN`。`frontend-http` 的 `runner.env` 必填。
@@ -69,7 +70,7 @@
 | `slice_id` | 端到端交付时必填，对齐 `req.yaml` 的 slices；无 `deliver.yaml` 可空 |
 | `baseline_item_id` | 有密封 `baseline.yaml` 时必填；验收尺是基线 item，不是后来发挥的句子 |
 | `dimension` | 维度表 |
-| `runner` | `{ kind, module?, selector?, command?, env? }`。`parallel: true` 只对 `maven-*`：这些 selector 不共享该模块的 `target/`，`fanout.py` 才把同一模块拆开。缺省不拆 |
+| `runner` | `{ kind, module?, selector?, command?, env? }`。`parallel: true` 只对 `maven-*`：这些 selector 不共享该模块的 `target/`，`fanout.py` 才把同一模块拆开。缺省不拆。`go-test` 的 `module` 是包路径：同包 case 恒一片（一次 `go test -json` 覆盖），跨包才拆片 |
 | `env_requires` | 可选；这条 case 跑绿需要、且只有人能提供的环境前提（真实账号、可见实例 id、导出的 storage state）。列了它，`check-feature` 在 plan 阶段就打 `SIGNAL: PENDING-ENV`，缺项没补前该 case 保持 `UNPROVEN(PENDING-ENV)`，不派执行者去把环境跑一遍才发现前提不成立。单测/mock 能覆盖的不列 |
 | `accepted` | 人改 YAML 或确认用语全签；plan 走 `auto` 时随之全部 `true`。`false` 则 `run` 跳过并 `UNPROVEN` |
 | `status` | 只许 `PASS` \| `FAIL` \| `UNPROVEN` |

@@ -124,6 +124,17 @@ class AutoGate(unittest.TestCase):
         self.assertEqual(gate["auto"]["stage"], "verify-plan")
         self.assertEqual(gate["auto"]["exit"], 0)
         self.assertEqual(gate["auto"]["sha256"], hashlib.sha256(log.read_bytes()).hexdigest())
+        # The gate pass stands in for the person on plan.yaml itself: the
+        # verifier refuses to run while accepted is false, so the same AUTO
+        # writes accepted/auto/cases[].accepted; human_signoff stays PENDING.
+        plan = safeyaml.mapping(self.ticket / "verify" / "plan.yaml") or {}
+        self.assertIs(plan.get("accepted"), True)
+        self.assertEqual(plan.get("auto"), LOG)
+        self.assertFalse(str(plan.get("by") or "").strip())
+        for case in plan.get("cases") or []:
+            self.assertIs(case.get("accepted"), True)
+        for item in plan.get("human_signoff") or []:
+            self.assertEqual(item.get("status"), "PENDING")
         checked = subprocess.run(
             [sys.executable, str(HERE / "workflow-check.py"), "--run", str(self.run_path)],
             capture_output=True, text=True,
@@ -138,6 +149,16 @@ class AutoGate(unittest.TestCase):
         self.assertIn("missing design.md", said(done))
         self.assertNotIn("status", self.gate())
         self.assertIn("missing design.md", (self.ticket / LOG).read_text(encoding="utf-8"))
+
+    def test_an_already_signed_plan_is_not_overwritten(self) -> None:
+        # A by line means a person signed this plan; AUTO must not stamp
+        # over it (and must not clear it) — refuse instead.
+        self.edit_plan(lambda d: d.__setitem__("by", "wangwei794"))
+        done = self.auto()
+        self.assertEqual(done.returncode, 2, said(done))
+        self.assertIn("already carries a signoff", said(done))
+        plan = safeyaml.mapping(self.ticket / "verify" / "plan.yaml") or {}
+        self.assertNotEqual(plan.get("accepted"), True)
 
     def test_a_signal_in_the_check_stops_it(self) -> None:
         self.edit_plan(lambda d: d["cases"][1].pop("runner"))

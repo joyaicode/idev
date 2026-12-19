@@ -82,6 +82,7 @@ is_background: false
 1. 读 plan:`accepted != true` 则**拒跑**,回报 `BLOCKED(brief)`。
 2. **不跑** `check-feature verify-plan`、不把该项 FAIL 当运行门禁、不请人再签(H4)。
 3. 只跑 `cases[].accepted == true` 且 runner 可执行的项。日志落 `{module}/target/verify/<case-id>/`。
+   **同包的 `go-test` case 不准每条单起一个 `go test` 进程**：一次 `go test -json -count=1 <pkg> -run 'A|B|C'` 跑完该包全部勾选 case，按 `-json` 逐测试结果回填各 case 的 `status`（`Pass`/`Fail` 事件按 `Test` 名对回 case 的 `selector`）；同一包已跑过全量测试时先复用其结果，不重跑。分片包里的 `go_run` 行就是这条合并后的 `-run` 参数。
    **case 带 `env_requires` 且缺项还没补时,不起环境、不跑该 case**——直接回写 `UNPROVEN(PENDING-ENV)` 并在回报 `GUIDE:` 写明缺什么(哪个账号、哪个实例 id),交导体并进决策包。2026-12-14 的 instance-change 票上,两轮 verify.run 共 3.4h 起了三件套、跑完 spec 才发现缺真实 editor 账号——`env_requires` 就是防这个的。其余 case 照跑。
 4. **每条红的 case 都记一轮签名**:
    ```bash

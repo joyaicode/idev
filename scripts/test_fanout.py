@@ -405,6 +405,35 @@ class Assess(unittest.TestCase):
         result = fanout.assess("feat", "run", self.root)
         self.assertEqual(result["decision"], "SERIAL")
 
+    def test_go_package_stays_one_shard_with_merged_run(self) -> None:
+        _plan(self.task, "selftest", [
+            _case("a", "go-test", module="openapi/manager", selector="TestX"),
+            _case("b", "go-test", module="openapi/manager", selector="TestY"),
+        ])
+        result = fanout.assess("feat", "selftest", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("shared go package", result["hint"])
+
+    def test_go_packages_fan_out_with_prep_warmup(self) -> None:
+        _plan(self.task, "test", [
+            _case("a", "go-test", module="openapi/manager", selector="TestX"),
+            _case("b", "go-test", module="common/util", selector="TestY"),
+        ])
+        result = fanout.assess("feat", "run", self.root)
+        self.assertEqual(result["decision"], "FANOUT")
+        self.assertIn(
+            "openapi/manager go test -count=1 -run xx_none_xx openapi/manager/...",
+            result["prep"],
+        )
+        self.assertIn(
+            "common/util go test -count=1 -run xx_none_xx common/util/...",
+            result["prep"],
+        )
+        self.assertTrue(all(s.get("go_test") is True for s in result["shards"]))
+        self.assertIn("split per-test results", result["shards"][0]["scope"])
+        self.assertIn("-run '^TestX$'", result["shards"][0]["go_run"])
+
+
     def test_selftest_refuses_another_mode(self) -> None:
         _plan(self.task, "test", [
             _case("a", "shell", command="echo a"),

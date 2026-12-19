@@ -383,6 +383,12 @@ def _contention(case: dict) -> tuple[str, str]:
         return ("maven", str(runner.get("module") or "."))
     if kind == "frontend-http":
         return ("http", str(runner.get("env") or ""))
+    if kind == "go-test":
+        # One go test process covers any selector list in a package, and the
+        # build cache is shared and concurrency-safe. Same-package cases run
+        # as one shard (one invocation, results split per test name); only
+        # different packages are worth splitting.
+        return ("go", str(runner.get("module") or "."))
     if not kind:
         return ("unknown", "")
     return ("case", str(case.get("id") or ""))
@@ -423,15 +429,22 @@ def assess_cases(task: Path, activity: str, cap: int) -> dict:
             order.append(key)
             groups[key] = []
         groups[key].append(case)
-    hint = ""
-    held = [key for key in order if key[0] == "maven" and len(groups[key]) > 1]
-    if held:
-        names = ", ".join(f"{key[1]} ({len(groups[key])} cases)" for key in held)
-        hint = (
-            "shared maven module "
-            + names
+    hints: list[str] = []
+    maven_held = [key for key in order if key[0] == "maven" and len(groups[key]) > 1]
+    if maven_held:
+        names = ", ".join(f"{key[1]} ({len(groups[key])} cases)" for key in maven_held)
+        hints.append(
+            "shared maven module " + names
             + "; set runner.parallel: true on each of those cases to split them"
         )
+    go_held = [key for key in order if key[0] == "go" and len(groups[key]) > 1]
+    if go_held:
+        names = ", ".join(f"{key[1]} ({len(groups[key])} cases)" for key in go_held)
+        hints.append(
+            "shared go package " + names
+            + "; one go test -json -count=1 <pkg> -run 'A|B|...' covers them, split per-test results back into each case"
+        )
+    hint = "; ".join(hints)
     shards = []
     for key in order:
         members = groups[key]
@@ -455,6 +468,18 @@ def assess_cases(task: Path, activity: str, cap: int) -> dict:
         runner = members[0].get("runner") if isinstance(members[0].get("runner"), dict) else {}
         if runner.get("parallel") is True and str(runner.get("kind") or "").startswith("maven-"):
             shard["module"] = str(runner.get("module") or "")
+        elif str(runner.get("kind") or "") == "go-test":
+            # Same-package go cases stay one shard: the shard runs one
+            # `go test -json -count=1 <pkg> -run 'A|B|...'` and splits per-test
+            # results back into each case. That single process is the win over
+            # per-case invocations, so never split a go package.
+            selectors = [str(c.get("runner", {}).get("selector") or "") for c in members]
+            selectors = [s for s in selectors if s]
+            shard["module"] = str(runner.get("module") or ".")
+            shard["go_test"] = True
+            if selectors:
+                shard["go_run"] = "-run '^" + "$|^".join(selectors) + "$'"
+            shard["scope"] += "; run one go test per package with -json and split per-test results, not one process per case"
         shards.append(shard)
     result = _finish(
         activity, shards, cap, hint,
@@ -465,8 +490,20 @@ def assess_cases(task: Path, activity: str, cap: int) -> dict:
         prep: list[str] = []
         for shard in result["shards"]:
             module = str(shard.get("module") or "")
+            if shard.get("go_test") is True:
+                # Warm the shared build cache once before the wave, so shards
+                # do not each pay first-compile or fight over the cache lock.
+                # An empty selector matches nothing: compile-only, no test run.
+                if module not in ("", "."):
+                    line = f"{module} go test -count=1 -run xx_none_xx {module}/..."
+                else:
+                    line = ". go build ./..."
+                if line not in prep:
+                    prep.append(line)
+        for shard in result["shards"]:
+            module = str(shard.get("module") or "")
             line = f"{module} mvn -pl {module} -am -Pex test-compile"
-            if module and line not in prep:
+            if module and shard.get("go_test") is not True and line not in prep:
                 prep.append(line)
         result["prep"] = prep
     return result
