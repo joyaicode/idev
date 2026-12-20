@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/idev/internal/agent/provider"
@@ -102,5 +103,67 @@ func TestGateAllowRunsTool(t *testing.T) {
 	}
 	if len(tool.invoked) != 1 {
 		t.Errorf("allowed call must execute, got %v", tool.invoked)
+	}
+}
+
+// The caution note must reach the model: a gate that annotates an
+// allowed call changes that call's tool result, so a low-confidence
+// pass is visible where it matters — in the model's own context, not
+// only the JSONL trail.
+type fakeAnnotatingGate struct {
+	fakeGate
+	note string
+}
+
+func (g *fakeAnnotatingGate) AnnotateCall(ctx context.Context, brief string, call provider.ToolCall) string {
+	return g.note
+}
+
+func TestGateCautionNoteRidesToolResult(t *testing.T) {
+	p := &fakeProvider{responses: []provider.Response{
+		{ToolCalls: []provider.ToolCall{{ID: "1", Name: "write", ArgsJSON: json.RawMessage(`{"x":"a"}`)}}},
+		{Content: "done"},
+	}}
+	tool := &fakeTool{name: "write", readOnly: false}
+	gate := &fakeAnnotatingGate{note: "[decision: 低置信放行，请复核]"}
+	l := newLoop(p, tool)
+	l.Gate = gate
+	history := []provider.Message{{Role: provider.RoleSystem, Content: "sys"}}
+	if _, err := l.Run(context.Background(), &history, "go"); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	found := false
+	for _, m := range history {
+		if m.Role == provider.RoleTool && strings.Contains(m.Content, "低置信放行") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("the caution note must appear in the tool result the model sees")
+	}
+	// And the tool still ran: annotation decorates, never blocks.
+	if len(tool.invoked) != 1 {
+		t.Errorf("allowed call must execute, got %v", tool.invoked)
+	}
+}
+
+// A gate without the annotator face behaves exactly as before — the
+// optional interface is genuinely optional.
+func TestGateWithoutAnnotatorUnchanged(t *testing.T) {
+	p := &fakeProvider{responses: []provider.Response{
+		{ToolCalls: []provider.ToolCall{{ID: "1", Name: "write", ArgsJSON: json.RawMessage(`{"x":"a"}`)}}},
+		{Content: "done"},
+	}}
+	tool := &fakeTool{name: "write", readOnly: false, responses: map[string]string{`{"x":"a"}`: "ok"}}
+	l := newLoop(p, tool)
+	l.Gate = &fakeGate{}
+	history := []provider.Message{{Role: provider.RoleSystem, Content: "sys"}}
+	if _, err := l.Run(context.Background(), &history, "go"); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, m := range history {
+		if m.Role == provider.RoleTool && m.Content != "ok:"+`{"x":"a"}` && m.Content != "ok" {
+			t.Errorf("tool result must be untouched without an annotator, got %q", m.Content)
+		}
 	}
 }

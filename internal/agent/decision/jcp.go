@@ -157,14 +157,14 @@ func (j *Jcp) Ask(ctx context.Context, state string, questions []Question) (map[
 	// of 5×). Sequential voting would spend 35s+ per gate check, which
 	// is not a sidecar anymore.
 	//
-	// A lazy-unanimity short-circuit hides under the same WaitGroup:
-	// once ceil(votes/2)+letters agree, later votes cannot change the
-	// majority — but they can still refine confidence, so the
-	// short-circuit only fires on a unanimous prefix (the only case
-	// where extra samples add literally nothing). Unanimous prefixes
-	// are the common case for clear-cut calls, which is most of what
-	// a gate sees; the ambiguous half pays full latency, which is
-	// exactly when it should.
+	// A short-circuit hides under the same WaitGroup: when the landed
+	// prefix is unanimous and majority-sized, the remaining votes can
+	// neither change the winner nor sharpen confidence (the prefix is
+	// unanimous — extra samples add literally nothing), so the call is
+	// decided early. A single disagreement breaks the prefix and every
+	// vote is counted; clear-cut calls — most of what a gate sees —
+	// settle in one vote's time, the ambiguous half pays full latency,
+	// which is exactly when it should.
 	type vote struct {
 		letter byte
 		err    error
@@ -196,10 +196,7 @@ func (j *Jcp) Ask(ctx context.Context, state string, questions []Question) (map[
 			}
 			if v == agreed && l == agreedOn {
 				agreed++
-				// The landed prefix is unanimous and majority-sized:
-				// remaining votes cannot change the winner, and since
-				// the prefix is unanimous they cannot even sharpen
-				// confidence — call it early.
+				// Majority-sized unanimous prefix: nothing left to learn.
 				if agreed == j.cfg.Votes || (agreed >= (j.cfg.Votes+1)/2 && agreed > 1) {
 					done = true
 				}
@@ -264,17 +261,11 @@ func (j *Jcp) Ask(ctx context.Context, state string, questions []Question) (map[
 	for _, c := range counts {
 		total += c
 	}
+	// Seed every option (zero where unvoted) so the confidence formula
+	// sees the true n; then the vote shares are the distribution.
 	probs := map[string]float64{}
-	for id := range ids2set(ids) {
-		probs[id] = float64(counts[id]) / float64(total)
-	}
-	// Every option starts at zero mass in the confidence formula's
-	// eyes, so seed the distribution with all options (the formula
-	// divides by n; missing keys would understate n).
 	for _, id := range ids {
-		if _, ok := probs[id]; !ok {
-			probs[id] = 0
-		}
+		probs[id] = float64(counts[id]) / float64(total)
 	}
 	a := Answer{Type: q.Type, Probabilities: probs, Confidence: confidenceFromProbabilities(probs)}
 	switch q.Type {
@@ -403,19 +394,4 @@ func lettersRange(n int) string {
 		parts[i] = string(rune('A' + i))
 	}
 	return strings.Join(parts, ", ")
-}
-
-func ids2set(ids []string) map[string]struct{} {
-	s := map[string]struct{}{}
-	for _, id := range ids {
-		s[id] = struct{}{}
-	}
-	return s
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

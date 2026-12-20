@@ -65,12 +65,25 @@ type Result struct {
 	ToolCallsMade int
 }
 
-// ToolGate vets a non-read-only tool call before execution. The error
-// is the refusal reason the model sees as the call's tool result —
-// a correction opportunity, not a loop failure. Implementations must
-// fail open: infrastructure trouble resolves to nil (allow).
+// ToolGate vets a non-read-only tool call before execution. A non-nil
+// error is the refusal reason the model sees as the call's tool
+// result — a correction opportunity, not a loop failure. The optional
+// Annotate method (implemented by the same adapters) lets a gate
+// append a caution note to an allowed call's result, so a
+// low-confidence pass is visible to the model, not just the JSONL.
+// Implementations must fail open: infrastructure trouble resolves to
+// nil (allow), no note.
 type ToolGate interface {
 	CheckCall(ctx context.Context, brief string, call provider.ToolCall) error
+}
+
+// ToolAnnotator is the optional second face of a ToolGate: given the
+// brief and the call it vetted (CheckCall returned nil just before),
+// it may return a note to prefix the call's tool result. An empty
+// string means "nothing to add". Adapters that cannot annotate simply
+// don't implement it.
+type ToolAnnotator interface {
+	AnnotateCall(ctx context.Context, brief string, call provider.ToolCall) string
 }
 
 // Run drives the conversation to its natural end: one assistant message
@@ -132,6 +145,7 @@ func (l *Loop) Run(ctx context.Context, history *[]provider.Message, input strin
 func (l *Loop) runTurn(ctx context.Context, calls []provider.ToolCall, history *[]provider.Message) error {
 	results := make([]string, len(calls))
 	errs := make([]error, len(calls))
+	notes := make([]string, len(calls)) // gate cautions, prefixed to results
 	// Phase 1: concurrent read-only batch.
 	idx := make([]int, 0, len(calls))
 	for i, c := range calls {
@@ -157,6 +171,15 @@ func (l *Loop) runTurn(ctx context.Context, calls []provider.ToolCall, history *
 					results[i] = "ERROR: " + err.Error()
 					continue
 				}
+				// Allowed, possibly with a caution: the note rides the
+				// tool result so the model sees its own uncertainty —
+				// a JSONL-only trace is for people, not for the model
+				// that is about to act on this very call.
+				if ann, ok := l.Gate.(ToolAnnotator); ok {
+					if note := ann.AnnotateCall(ctx, l.Brief, c); note != "" {
+						notes[i] = note
+					}
+				}
 			}
 		}
 		results[i], errs[i] = l.callOne(ctx, c)
@@ -164,6 +187,15 @@ func (l *Loop) runTurn(ctx context.Context, calls []provider.ToolCall, history *
 	for i, c := range calls {
 		if errs[i] != nil {
 			results[i] = "ERROR: " + errs[i].Error()
+		}
+		if notes[i] != "" {
+			// The caution rides ahead of the result, after any error —
+			// errors replace results, notes decorate them.
+			if results[i] != "" && !strings.HasPrefix(results[i], "ERROR: ") {
+				results[i] = notes[i] + "\n" + results[i]
+			} else if results[i] == "" {
+				results[i] = notes[i]
+			}
 		}
 		*history = append(*history, provider.Message{
 			Role: provider.RoleTool, Content: results[i], ToolCallID: c.ID, Name: c.Name,

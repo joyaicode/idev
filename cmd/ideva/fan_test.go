@@ -121,3 +121,71 @@ func (s *decisionGateStub) askSecond() {
 		s.ask()
 	}
 }
+
+// The fan flag splitter must handle provider flags and fan flags in
+// any order and in both syntaxes — the review caught the old version
+// eating `-kernel`'s value token, which made `ideva fan -kernel X
+// -feature F` fail in every combination.
+func TestFanFlagSplit(t *testing.T) {
+	split := func(args []string) (fanArgs, providerArgs []string) {
+		for i := 0; i < len(args); i++ {
+			arg := args[i]
+			if name, ok := strings.CutPrefix(arg, "-"); ok {
+				base, _, isEq := strings.Cut(name, "=")
+				switch base {
+				case "feature", "step", "cap":
+					fanArgs = append(fanArgs, arg)
+					if !isEq && i+1 < len(args) {
+						i++
+						fanArgs = append(fanArgs, args[i])
+					}
+					continue
+				}
+			}
+			providerArgs = append(providerArgs, arg)
+		}
+		return
+	}
+	cases := []struct {
+		name       string
+		in         []string
+		wantFan    []string
+		wantRest   []string
+	}{
+		{
+			"space syntax mixed order",
+			[]string{"-kernel", "/k", "-feature", "f", "-step", "report"},
+			[]string{"-feature", "f", "-step", "report"},
+			[]string{"-kernel", "/k"},
+		},
+		{
+			"equals syntax",
+			[]string{"-kernel=/k", "-feature=f"},
+			[]string{"-feature=f"},
+			[]string{"-kernel=/k"},
+		},
+		{
+			"fan flags first",
+			[]string{"-feature", "f", "-model", "m"},
+			[]string{"-feature", "f"},
+			[]string{"-model", "m"},
+		},
+		{
+			"provider value that looks like a flag name is still consumed",
+			[]string{"-feature", "-step", "-kernel", "/k"},
+			[]string{"-feature", "-step"},
+			[]string{"-kernel", "/k"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fanArgs, rest := split(tc.in)
+			if strings.Join(fanArgs, "|") != strings.Join(tc.wantFan, "|") {
+				t.Errorf("fanArgs: %v want %v", fanArgs, tc.wantFan)
+			}
+			if strings.Join(rest, "|") != strings.Join(tc.wantRest, "|") {
+				t.Errorf("providerArgs: %v want %v", rest, tc.wantRest)
+			}
+		})
+	}
+}

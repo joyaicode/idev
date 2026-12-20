@@ -42,13 +42,13 @@ type Entry struct {
 	Gate *GateEntry `yaml:"gate,omitempty"`
 }
 
-// GateEntry is the on-disk threshold set.
+// GateEntry is the on-disk threshold set. Every field is optional;
+// zero means "keep the default".
 type GateEntry struct {
-	ToolGateAct    float64 `yaml:"tool_gate_conf,omitempty"`
-	ToolGateBlock  float64 `yaml:"tool_gate_block_conf,omitempty"`
-	FanoutMinScore float64 `yaml:"fanout_min_score,omitempty"`
-	FanoutAct      float64 `yaml:"fanout_conf,omitempty"`
-	ReportBlock    float64 `yaml:"report_conf,omitempty"`
+	ToolGateAct   float64 `yaml:"tool_gate_conf,omitempty"`
+	ToolGateBlock float64 `yaml:"tool_gate_block_conf,omitempty"`
+	FanoutAct     float64 `yaml:"fanout_conf,omitempty"`
+	ReportBlock   float64 `yaml:"report_conf,omitempty"`
 }
 
 // Build turns an Entry into a Gate (nil Gate when off/unconfigured).
@@ -70,9 +70,6 @@ func Build(e *Entry, logDir string) (*Gate, error) {
 		}
 		if e.Gate.ToolGateBlock != 0 {
 			thr.ToolGateBlock = e.Gate.ToolGateBlock
-		}
-		if e.Gate.FanoutMinScore != 0 {
-			thr.FanoutMinScore = e.Gate.FanoutMinScore
 		}
 		if e.Gate.FanoutAct != 0 {
 			thr.FanoutAct = e.Gate.FanoutAct

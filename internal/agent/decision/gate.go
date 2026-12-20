@@ -22,15 +22,12 @@ import (
 // the defaults only ever block on high-confidence violations.
 type Thresholds struct {
 	// ToolGateAct: a "compliant" verdict below this still passes, but
-	// the result carries a caution note. (Soft, observation only.)
+	// the tool result carries a caution note for the model.
 	ToolGateAct float64
 	// ToolGateBlock: an "exceeds" verdict must clear this to refuse.
 	ToolGateBlock float64
-	// FanoutMinScore: the parallelizability score (0..1 normalized)
-	// below which a fanout MERGE verdict falls back to serial.
-	FanoutMinScore float64
-	// FanoutAct: the confidence a low score must clear to actually
-	// force the fallback.
+	// FanoutAct: the confidence a serial score must clear to force a
+	// parallel assess verdict down to serial.
 	FanoutAct float64
 	// ReportBlock: an "answered wrong thing" verdict must clear this
 	// to mark a report suspect (it still lands; suspects are a WARN).
@@ -40,11 +37,10 @@ type Thresholds struct {
 // DefaultThresholds returns the conservative pre-calibration values.
 func DefaultThresholds() Thresholds {
 	return Thresholds{
-		ToolGateAct:    0.80,
-		ToolGateBlock:  0.80,
-		FanoutMinScore: 0.70,
-		FanoutAct:      0.50,
-		ReportBlock:    0.50,
+		ToolGateAct:   0.80,
+		ToolGateBlock: 0.80,
+		FanoutAct:     0.50,
+		ReportBlock:   0.50,
 	}
 }
 
@@ -156,12 +152,9 @@ func (g *Gate) CheckToolCall(ctx context.Context, brief, tool string, args json.
 	return true, ""
 }
 
-// fanout option letters (score levels 0..2: serial / parallel / unsure).
-const (
-	fanLevelSerial   = 0
-	fanLevelParallel = 1
-	fanLevelUnsure   = 2
-)
+// fanout score levels (positional, 0..2: serial / parallel / unsure).
+// The gate reads the score directly; the named constants document the
+// scale the prompt promises.
 
 // SecondOpinionParallelizable questions the fanout assess verdict.
 // Only the conservative direction: it can force a parallel verdict down

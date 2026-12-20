@@ -1,10 +1,13 @@
 package main
 
-// gateAdapter is the bridge between loop.ToolGate and decision.Gate:
-// the loop asks "may this call run", the Gate answers "yes, and here is
-// a note for the tool result". The note rides along as a nil-error
-// annotation appended to the call's result so the model sees the
-// caution without a refusal.
+// gateAdapter is the bridge between loop.ToolGate and decision.Gate.
+// CheckCall refuses (error) or allows (nil); AnnotateCall surfaces the
+// Gate's proceed-with-caution notes so the model sees its own
+// uncertainty in the tool result — a JSONL-only trace is for people,
+// not for the model about to act on this very call. The note is
+// regenerated per AnnotateCall because the Gate's CheckToolCall is
+// one-shot: it vets and notes in one pass, so the adapter caches the
+// note from the check and hands it back on the annotate call.
 import (
 	"context"
 
@@ -14,22 +17,24 @@ import (
 
 type gateAdapter struct {
 	g *decision.Gate
+	// lastNote is the caution from the most recent CheckCall; the loop
+	// always calls CheckCall first, then AnnotateCall for the same
+	// call. Single-goroutine by construction: runTurn's phase 2 is
+	// serial.
+	lastNote string
 }
 
 func (a *gateAdapter) CheckCall(ctx context.Context, brief string, call provider.ToolCall) error {
 	proceed, note := a.g.CheckToolCall(ctx, brief, call.Name, call.ArgsJSON)
+	a.lastNote = note
 	if !proceed {
 		return errGateRefusal{reason: note}
 	}
-	if note != "" {
-		// Proceed-with-caution: nothing to refuse, but the caution must
-		// not vanish. Append it to nothing here — the loop only sees
-		// the error path; the note-wielding proceed case is surfaced by
-		// the Gate's own stderr/JSONL trail. (Refusal is the only
-		// outcome that changes the loop's behavior.)
-		_ = note
-	}
 	return nil
+}
+
+func (a *gateAdapter) AnnotateCall(ctx context.Context, brief string, call provider.ToolCall) string {
+	return a.lastNote
 }
 
 type errGateRefusal struct {

@@ -310,23 +310,36 @@ func runFanDispatch(args []string) int {
 	kernel := fs.String("kernel", "", "kernel checkout root (default: resolve like the rest of idev)")
 	dbPath := fs.String("db", "", "session database path (default: ~/.idev/agent.db)")
 	fanArgs := []string{}
-	rest := args
-	// Split the leading provider flags from the trailing fan flags
-	// (-feature/-step/-cap): flag.Parse would choke on the mixed set.
-	for i := 0; i < len(rest); i++ {
-		switch rest[i] {
-		case "-feature", "-step", "-cap":
-			fanArgs = append(fanArgs, rest[i])
-			if i+1 < len(rest) {
-				i++
-				fanArgs = append(fanArgs, rest[i])
+	providerArgs := []string{}
+	// Split the fan flags (-feature/-step/-cap, all string flags taking
+	// a value) out of the mixed command line, then let the provider
+	// flagset parse what remains — flag.Parse cannot handle an
+	// interleaved set with flags it does not define.
+	//
+	// Both `-feature X` and `-feature=X` split correctly: the space
+	// form pairs the value token, the = form carries it inside one
+	// token. The earlier version paired only the fan flags and fed
+	// every other token to fs.Parse one at a time — which consumed
+	// `-kernel` without its value token and left the value to be
+	// rejected as an unknown flag (the review caught it: `ideva fan
+	// -kernel X -feature F` failed in both syntaxes).
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if name, ok := strings.CutPrefix(arg, "-"); ok {
+			base, _, isEq := strings.Cut(name, "=")
+			switch base {
+			case "feature", "step", "cap":
+				fanArgs = append(fanArgs, arg)
+				if !isEq && i+1 < len(args) {
+					i++
+					fanArgs = append(fanArgs, args[i])
+				}
+				continue
 			}
-		default:
-			_ = fs.Parse(rest[i : i+1])
 		}
+		providerArgs = append(providerArgs, arg)
 	}
-	_ = fanArgs
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(providerArgs); err != nil {
 		return 2
 	}
 	root := *kernel
