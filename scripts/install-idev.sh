@@ -17,8 +17,11 @@
 # 精读缺口 are repo content — clone gets them); the FTS5 index is built at
 # install time because a distributed index cannot be hash-verified against
 # a moving source (过期即失效 is the design). External dependencies are
-# DETECTED and REPORTED, never auto-installed: installing software on
-# someone's machine is not this script's authority.
+# handled by install-deps.sh (一数一主): detect + auto-install what has a
+# safe channel (pip user site / brew userland / official self-contained
+# installers / companion upstream clones), report-only what has none.
+# Rails that survive from the old report-only policy: never sudo, never
+# overwrite, every MISS degrades instead of blocking (python lane runs).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -107,29 +110,11 @@ if missing:
     sys.exit(1)
 print("hooks: OK")
 PY
-  # 外部依赖：检测并报告，不自动安装（装软件不是本脚本的权限）。
-  # 缺任何一项都会让某些能力降级，但 install 仍 PASS——降级路径各能力
-  # 自带（codegraph 没图不建、python lane 无二进制跑、FTS5 由 stdlib 提供）。
-  echo
-  echo "## external dependencies (detect + report, never auto-install)"
-  dep_missing=0
-  check_dep() {
-    local label="$1"; shift
-    if "$@" >/dev/null 2>&1; then
-      echo "OK   ${label}"
-    else
-      echo "MISS ${label} — $2"
-      dep_missing=1
-    fi
-  }
-  check_dep "python3"        command -v python3            "scripts need python3 (>=3.9)"
-  check_dep "PyYAML"         python3 -c "import yaml"      "pip install --user pyyaml (or -r requirements.txt)"
-  check_dep "go toolchain"   sh -c 'command -v go'         "only needed to rebuild bin/idev; python lane runs without"
-  check_dep "sqlite3 FTS5"   python3 -c "import sqlite3; c=sqlite3.connect(':memory:'); c.execute(\"CREATE VIRTUAL TABLE t USING fts5(x)\")"  "knowledge search needs stdlib sqlite3 with FTS5"
-  check_dep "codegraph CLI"  command -v codegraph          "optional; idev skips graph features when absent"
-  if [ "${dep_missing}" -ne 0 ]; then
-    echo "(missing deps degrade features; install them yourself, then re-run)"
-  fi
+  # 外部依赖：同 install 模式，检测 + 自动装（有安全通道的才装；无通道的
+  # 报 MISS+指引）。依赖检测+报告已拆到 install-deps.sh 一处（一数一主），
+  # 这里只跑 --check 报告，装的动作发生在 install 模式开头。
+  step "external dependencies (report; install mode auto-installs)" \
+    bash "${ROOT}/scripts/install-deps.sh" --check
   echo
   bash "${ROOT}/scripts/healthcheck.sh" >/dev/null && echo "healthcheck PASS" || {
     echo "healthcheck FAIL (run bash scripts/healthcheck.sh for detail)" >&2
@@ -147,6 +132,9 @@ PY
 fi
 
 # install mode ---------------------------------------------------------------
+
+step "external dependencies (detect + auto-install; --check for report-only)" \
+  bash "${ROOT}/scripts/install-deps.sh"
 
 step "idev skill aliases (~/.claude, ~/.agents, ~/.joycode)" \
   bash "${ROOT}/scripts/link-idev-aliases.sh"

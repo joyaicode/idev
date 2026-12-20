@@ -5,10 +5,10 @@
 #   bash scripts/idev-init.sh --repo <URL> --dest DIR  # clone first, then install
 #
 # init is the guided front door install-idev.sh never had: clone guidance,
-# dependency REPORTING (never installation — installing software on
-# someone's machine is not this script's authority), a binary build when a
-# Go toolchain exists, companion-skill provenance HINTS when the true
-# sources are missing, then the existing one-shot installer untouched.
+# dependency AUTO-INSTALL (install-deps.sh owns the one copy of that logic),
+# a binary build when a Go toolchain exists, companion-skill provenance
+# hints when the true sources are missing, then the existing one-shot
+# installer untouched.
 # Re-running is safe: every step below is idempotent or delegates to one
 # that is.
 #
@@ -60,23 +60,16 @@ else
   echo "OK   checkout $ROOT"
 fi
 
-# --- dependency REPORTING (never installation) ------------------------------
-# Same list and same rule as install-idev.sh --verify: detect, report, let
-# the person install. A missing dependency degrades, it does not block.
-dep_missing=0
-note_dep() {
-  if "$@" >/dev/null 2>&1; then echo "OK   $dep_label"; else
-    echo "MISS $dep_label — $dep_hint"; dep_missing=1
-  fi
-}
-dep_label="python3"        note_dep command -v python3
-dep_label="PyYAML"         note_dep python3 -c "import yaml"
-dep_label="go toolchain"   note_dep sh -c 'command -v go'
-dep_label="sqlite3 FTS5"   note_dep python3 -c "import sqlite3; c=sqlite3.connect(':memory:'); c.execute(\"CREATE VIRTUAL TABLE t USING fts5(x)\")"
-dep_label="codegraph CLI"  note_dep command -v codegraph
-if [ "$dep_missing" -ne 0 ]; then
-  echo "     (missing deps degrade features; install them yourself, then re-run)"
-fi
+# --- dependencies: report, then AUTO-INSTALL via install-deps.sh ------------
+# 2026-12-20 人定案「提供一键安装能力（自动下载装配所有依赖）」推翻了
+# 「只报不装」的旧职权。install-deps.sh 是唯一一处依赖安装逻辑（一数一主）：
+# 有安全通道的自动装（pip user site / brew userland / codegraph 官方
+# self-contained 装配器 / 有上游的 companion clone+symlink），无通道的
+# （python3 本体、FTS5、本地手工产物 grilling）只报 MISS+指引，不伪造。
+# 先 --check 给人看全貌，再真装——init 是引导，人该看到将要装什么。
+bash "${ROOT}/scripts/install-deps.sh" --check
+echo "## auto-install dependencies"
+bash "${ROOT}/scripts/install-deps.sh"
 
 # --- binaries ----------------------------------------------------------------
 # bin/ is gitignored by design; a fresh checkout has none. Build when a Go
@@ -100,17 +93,16 @@ else
   echo "MISS go toolchain — run with IDEV_ENGINE=python, or install Go and re-run" >&2
 fi
 
-# --- companion-skill provenance (HINT, never clone) ------------------------
-# link-companion-skills.sh links what already exists at ~/.cursor/skills/<name>
-# and FAILs on a missing true source. init's job is to say WHERE the true
-# sources come from, not to fetch them: cloning a remote repo the person has
-# no standing in is not this script's call.
+# --- companion-skill provenance --------------------------------------------
+# install-deps.sh 已处理有上游的 companion（clone+symlink）与本地手工产物
+# （grilling，报 HINT 不伪造）。这里只补它不管的：可选同伴的上游提示。
+# 真源已到位的由 install-deps.sh 报 OK，不重复。
 for name in grilling setup-agents-docs; do
   if [ -e "${HOME}/.cursor/skills/${name}/SKILL.md" ] || { [ -L "${HOME}/.cursor/skills/${name}" ] && [ -e "${HOME}/.cursor/skills/${name}" ]; }; then
     echo "OK   companion skill ${name}"
   else
     echo "MISS companion skill ${name} — true source must live at ~/.cursor/skills/${name}" >&2
-    echo "HINT git clone <its upstream repo> somewhere, then: ln -s <clone-path> ~/.cursor/skills/${name}" >&2
+    echo "HINT 内网仓：git clone <上游> 后 ln -s 到 ~/.cursor/skills/${name}；无上游的（grilling）为本地手工产物，从既有机器拷真源" >&2
   fi
 done
 

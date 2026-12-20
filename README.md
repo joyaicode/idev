@@ -123,20 +123,30 @@ decision:                   # 可选：判断模型边车（不写 = 不启用�
 ## 一键安装
 
 ```bash
-bash scripts/idev-init.sh              # 全新机器引导：clone 指引（--repo/--dest）+ 依赖报告 + 构建 bin/idev + 同伴技能来源提示 + 一键安装
-bash scripts/install-idev.sh            # skill 别名 + agents + companion skills + 客户端 hooks + codegraph git hooks + knowledge 索引重建，尾部自动 verify
+bash scripts/idev-init.sh              # 全新机器引导：clone 指引（--repo/--dest）+ 依赖自动装配 + 构建 bin/idev + 同伴技能装配 + 一键安装
+bash scripts/install-idev.sh            # 依赖自动装配 + skill 别名 + agents + companion skills + 客户端 hooks + codegraph git hooks + knowledge 索引重建，尾部自动 verify
 bash scripts/install-idev.sh --verify   # 只核对（含外部依赖检测报告、五 agent 双宿主挂载、内核落伍提示），不改动
 bash scripts/idev-update.sh            # 升级：fetch + ff-only pull + 重建 bin/idev + 幂等重装 + LaunchAgent heal + 更新摘要
 bash scripts/install-idev.sh --unlink     # 各 installer 自己的卸载路径
 ```
 
 编排层只调用既有的 installer，不含第二份安装逻辑；每步幂等，失败即停。
-init 对外部依赖**只检测报告、不自动安装**；同伴技能（grilling / setup-agents-docs）真源须自行放到 `~/.cursor/skills/`，缺失时 init 打印来源指引不挡安装。升级只动 git 内容：`state/` 本机运行数据（traces / lessons / proposals / 知识索引）不随 update 变更，知识索引对着新真源自动重建。会话开场与 `--verify` 都会在 fetch 缓存显示落后时提示 `KERNEL behind=N`。
+外部依赖由 `scripts/install-deps.sh` 一处负责（一数一主）：**有安全通道的自动装配**——
+python 包进 user site（`pip install --user -r requirements.txt`，PEP 668 加
+`--break-system-packages`）、Go 走 brew（userland）、codegraph CLI 用官方
+self-contained 装配器（自带 node，只写 `~/.codegraph` + `~/.local/bin`）、
+有上游仓的同伴技能（setup-agents-docs / show-me）clone 到
+`~/.local/share/idev/deps/` 再 symlink 真源到 `~/.cursor/skills/<name>`。
+**无通道的只报 MISS+指引**：python3 本体、sqlite3 FTS5（随 python 构建）、
+本地手工产物 grilling（从既有机器拷真源）——不 sudo、不覆盖已存在文件、
+缺依赖一律降级不拦截（python lane 照跑）。升级只动 git 内容：`state/`
+本机运行数据（traces / lessons / proposals / 知识索引）不随 update 变更，
+知识索引对着新真源自动重建。会话开场与 `--verify` 都会在 fetch 缓存显示
+落后时提示 `KERNEL behind=N`。
 知识资产（canon / coding-tables / 精读缺口）随 clone 即得；FTS5 索引
-在安装时对着真源重建（过期即失效，索引不可分发）。外部依赖
-（python3 / PyYAML / Go / codegraph CLI）只检测并报告缺什么，**不自动
-安装**——装软件不是脚本的权限。同机多客户端（Claude Code / Cursor /
-joycode）由同一真源 symlink 协同。单独装某一层仍用对应脚本（见下）。
+在安装时对着真源重建（过期即失效，索引不可分发）。同机多客户端
+（Claude Code / Cursor / joycode）由同一真源 symlink 协同。
+单独装某一层仍用对应脚本（见下）。
 
 ## 装 agent
 
