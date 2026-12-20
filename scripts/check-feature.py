@@ -1490,6 +1490,32 @@ def check_plan_stage(
     cases = entries(plan, "cases")
     if args.stage == "test":
         check_unproven_surfaces(root, plan, cases, errors)
+        # Bidirectional case law (plan-schema「双向用例」): when the plan
+        # claims to fix a behavior, cases must carry both polarities — the
+        # situation that should now fail (correctness) and the situation
+        # that must stay green (compat). A one-way plan only proves the
+        # new error path fires; it cannot see the fix breaking a neighbor
+        # (ch07 L659: same net gain, different regressions). Machine-
+        # checkable half: a plan whose cases are ALL correctness and zero
+        # compat, when the goal mentions fixing/changing, is
+        # one-directional. A SIGNAL, not a FAIL: a genuinely additive
+        # feature has no behavior that must stay green, and only a person
+        # reading the intent can tell fixing from adding. Emitted on the
+        # plan_signals channel so record AUTO keeps refusing it.
+        dims_present = {(c.get("dimension") or "").strip().lower() for c in cases}
+        dims_present.discard("")
+        if "correctness" in dims_present and "compat" not in dims_present:
+            goal_text = " ".join(
+                x for x in (scalar(baseline, "goal"), scalar(plan, "goal")) if x
+            )
+            if re.search(r"修复|改为|不再|替换|禁止|避免|fix|change|replace|remove",
+                         goal_text, re.IGNORECASE):
+                print(
+                    "SIGNAL one-way risk: all cases are correctness with no "
+                    "compat case and the goal reads as fixing/changing — add a "
+                    "case for what must stay green, or record 单向风险 in the "
+                    "report%s" % _drive_signal_suffix()
+                )
         # Anti-fabrication identity (joy-dev build Completion): a report
         # that claims more or fewer executed runs than pass+fail left the
         # file, or a number was invented. not-applicable is not part of the

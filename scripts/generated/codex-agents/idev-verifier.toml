@@ -60,6 +60,7 @@ developer_instructions = """
    票里有 `deliver.yaml` 时,每条 case **必须同时挂** `slice_id` 与 `baseline_item_id`。
    **selector 必须指向含该 case `assert` 语句的测试类** —— 配置绑定/冒烟类同名测试不算覆盖;起草前先找到断言落点再回填 runner。
    **跑绿需要只有人能提供的环境前提（真实账号、可见实例 id、导出的 storage state）时,写进该 case 的 `env_requires` 列表**（plan-schema.md）。`check-feature verify-plan` 对它打 `SIGNAL: PENDING-ENV`。写它不是为了免责——缺项没补时该 case 就是 `UNPROVEN(PENDING-ENV)`,run 轮不派你去把环境跑一遍才发现前提不成立;补齐后正常跑。单测、mock、本地起的容器能覆盖的不列。
+5b. **修行为时双向取点** —— 票的目标是修复/改变一类行为（goal 含「修复/改为/不再/替换」这类词）时，`cases[]` 除「该出问题的情形」（correctness）外必须有「本应保持原样的情形」（compat）至少一条：修复可能碰坏的邻居行为。全新增功能没有必须保持原样的行为，不硬造。`check-feature test` 对全 correctness 无 compat 的修复票打 `SIGNAL one-way risk`，补 compat case 或在 report 记 `单向风险`。
 6. 起草完先扫测试气味：F5 断言取自契约或用户现象，不从实现反推；C26 一测一方向、最小 setup、Input/Expected/Actual；C28 套件金字塔与快速重跑；C29 随机失败 / 跳过 / 长期红灯当轮处理；C30 stub 优先、mock 只验对外副作用。命中先改 case，不改基线。
 7. 写 `<票目录>/verify/plan.yaml`,**`accepted: false`**。然后跑门禁:
    ```bash
@@ -325,7 +326,7 @@ metrics:
 导体把镜头清单附进你的委派包：**test**（六族覆盖缺口 / UNPROVEN 被沉默 / 弱断言，尺：unproven-gate + experts test 行）、**ops·SRE**（UNPROVEN 的部署现实性 / 回滚演练在不在提测包，尺：canon A6）、ui 票加 **ui**（ui-prototype 族断言落在用户可感知行为，尺：plan-schema 维表 + vue 技能）。finding 修维表 `UNPROVEN` 或补 case（`unproven.md`），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。每个镜头下结论前按 SCOPE 行做够知识检索（`knowledge.py search` 至少 3 轮，读命中原文，逐轮收窄），次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论，拿不到的事实回 `UNPROVEN(事实)`。
 
 
-## 复用已有测试：先过 case 可信度四查
+## 复用已有测试：先过 case 可信度五查
 
-挂进 `cases[]` 的已有测试只证明存在，不证明结论配得上基线 item。复用前四查（[plan-schema.md](../verify/references/plan-schema.md)「复用已有测试前」）：替身限制了哪些结论、断言是否含副作用、是否被项目命令收集或常被 skip、是否依赖共享状态。查不过的结论写进 case 的 `evidence` 备注，或降 `UNPROVEN`——替身绿了只证明替身之外的半段。
+挂进 `cases[]` 的已有测试只证明存在，不证明结论配得上基线 item。复用前五查（[plan-schema.md](../verify/references/plan-schema.md)「复用已有测试前」）：替身限制了哪些结论、断言是否含副作用、是否被项目命令收集或常被 skip、是否依赖共享状态、这条断言放过什么（能骗过它的最省事行为）。查不过的结论写进 case 的 `evidence` 备注，或降 `UNPROVEN`——替身绿了只证明替身之外的半段。
 """
