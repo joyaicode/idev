@@ -162,7 +162,7 @@ codegraph 的 MCP 说明里原话就是:`codegraph_context` 是 PRIMARY,一次�
 原则来自 [joyaicode/ai-agent-book 第四章](https://github.com/joyaicode/ai-agent-book/blob/main/book/chapter4.md)。只约束现有命令的参数、说明和重试。不新做工具发现。
 
 - 参数原样交给实现。要做规范化，返回里写明改了什么。
-- 截断写明省略了多少、怎么读剩下的。`context-stage.py load` 的 `TRUNCATED`、浏览器回执拒绝超长字符串，已经如此。
+- 截断写明省略了多少、怎么读剩下的。`context-stage.py load` 的 `TRUNCATED`、浏览器回执拒绝超长字符串，已经如此。**读图同类**：截图以兆字节计、文本以千字节计，同一信息量差约三个数量级；截图进上下文前先量单张字节数，一批截图总规模逼近上下文窗口 1/3 时改 `scripts/ocr.sh` 本地识别、只把识别文本进上下文（图是证据本体时除外——那种场景控张数与分辨率，不换 OCR；2026-12-20 实测：ego-browser 三张截图 Read 后 1077235 tokens > 1048576 窗口，400）。
 - 选错命令时，先改说明：何时不用、不接受什么。不要先加一条新命令。登记表里每条都有 `limit`。缺了 `workflow-check` 不过。`next` 和 `react_loop` 把这句原样打成 `LIMIT`。`TOOL` 仍是登记的 `command`。
 - 查看和搜索用现成的通用命令。删除、发布、签字、推送保持专用入口。
 - 超时或取消之后，先核对副作用是否已经发生，再决定要不要再做一次。浏览器程序里同一个请求号不会再跑会改页面的那一段。
