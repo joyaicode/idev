@@ -82,6 +82,7 @@
 | `review.fix` | conventions/coding | with.accept_all_findings 时改全部 I*（lite-change 与 code-review 都带这个字段）。没有该字段时才只改已签收 I*。此步恢复当轮必改 |
 | `verify.plan` | verify | 起草/调整 plan。无 SIGNAL 则 AUTO，不请人（已 accepted 且未改用例 → 跳过，H4） |
 | `verify.run` | verify | 跑已 accepted 且勾选的 cases |
+| `verify.prove` | verify | 证明驱动验证：对纯函数/核心规则的合约跑 pdd-kit 后端（Go→gobra）check/report/trust，三态 PASS/FAIL/UNPROVEN；合约落盘在源码树，走码仓库写租约，本步只跑证明与判定 |
 | `ops.classify` | ops | 现象分类 |
 | `ops.instrument` | conventions/docs + evidence | 有界插桩通道：idev-coder 加带 IDEV-DBG 标记的临时日志并登记 instruments.yaml；with.phase=instrument|cleanup；收尾须 instrument.py check 全 removed |
 | `localdev.start` | — | 执行扩展根 `.idev/workflow-defaults.yaml` 的 `commands.start`。`{target}` 换服务名，缺省 `all`。工作目录用 `coding_root` 与 `products.<product>.dir`。没有这些键 → 预检 BLOCKED，不猜命令 |

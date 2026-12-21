@@ -14,3 +14,4 @@
 - patrol-replay
 - dev-logic
 - dev-selftest
+- dev-prove

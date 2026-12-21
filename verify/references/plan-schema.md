@@ -21,7 +21,7 @@
 | `human_signoff` | 不可执行项 |
 | `revisions` | 追加，不覆盖。每次 plan/run/promote 一条 |
 
-`entry` 按 mode：`logic`/`selftest` → `diff`；`debug` → `phenomenon`；`test` → 前两者之一；`patrol` → `patrol-pack`（无包拒跑）。
+`entry` 按 mode：`logic`/`selftest`/`prove` → `diff`；`debug` → `phenomenon`；`test` → 前两者之一；`patrol` → `patrol-pack`（无包拒跑）。
 
 ## 模式（加行，不新开 Skill）
 
@@ -32,6 +32,7 @@
 | `debug` | phenomenon | `repro` + `root-cause-toggle` |
 | `test` | diff 或 phenomenon | 维度表全列 |
 | `patrol` | patrol-pack | 包内原样重放，不提名新影响面 |
+| `prove` | diff | `correctness`（合约覆盖）+ `boundary`（SPOT 边界案例）；结果按证明型四标签（conventions/evidence.md）落 `report.md` |
 
 新 mode：补一行 + 入口 + 维度子集。不要复制 SKILL.md。
 
@@ -58,6 +59,7 @@
 | `shell` | 人确认过的一条命令（curl / 对比文件） |
 | `go-test` | `go test -json -count=1 <module>/... -run '^<selector>$'`。**同包多条 case 合并成一次 `-run 'A\|B\|C'`，按 `-json` 的逐测试结果回填各 case，不准每条 case 单起一个 go test 进程**（2026-12-19 mr148：6 条 case 6 次起进程，且与全量包测试重复）；首次编译由 `fanout.py` 的 PREP 预热统一付一次 |
 | `frontend-http` | 先走当前产品 `.idev/handoff.yaml` 里的取 Cookie Skill，取该 `env`（local\|test\|prod）的会话 Cookie，再 curl/fetch。无会话则停，不准编 token。UI 对照仍要 `baseline_ref`，否则 `UNPROVEN` |
+| `pdd-kit` | `pdd-kit tool <backend> check\|report\|trust`（Go→gobra）。runner 的 `command` 写全命令，`selector` 写 `<file>::<函数>`。pdd-kit 缺席时整条 case 降级为 `UNPROVEN(后端缺失)`，不 BLOCKED；「尚未证明」（超时/缺引理/不支持）也落 `UNPROVEN`，不写 `FAIL` |
 
 新 kind（浏览器、压测）必须带 `baseline_ref`，否则该 case 只能 `UNPROVEN`。`frontend-http` 的 `runner.env` 必填。
 

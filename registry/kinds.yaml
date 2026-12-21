@@ -210,6 +210,14 @@ kinds:
     lease: verify
     verify: none
     requires_with: [mode]
+  verify.prove:
+    page: verify/SKILL.md
+    lands: "verify"
+    note: "证明驱动验证：对纯函数/核心规则的合约跑 pdd-kit 后端（Go→gobra）check/report/trust，三态 PASS/FAIL/UNPROVEN；合约落盘在源码树，走码仓库写租约，本步只跑证明与判定"
+    agent: idev-verifier
+    lease: verify
+    verify: none
+    requires_with: [mode]
 
   # --- ops ----------------------------------------------------------------
   ops.classify:

@@ -2,7 +2,7 @@
 name: idev
 description: >-
   人机共驾的端到端交付生命周期导体（评审密封、拆解、架构、编码自测、提测、巡检、投产后排障）与共享规约；
-  内核 S8 配方：lite-change、dev-selftest、dev-logic、test-pack、deliver-next、debug-repro、patrol-replay、code-review、docs-feature、docs-contract、repo-commit-push、path-view、weekly-trace-audit、self-evolve-review。
+  内核 S8 配方：lite-change、dev-selftest、dev-logic、dev-prove、test-pack、deliver-next、debug-repro、patrol-replay、code-review、docs-feature、docs-contract、repo-commit-push、path-view、weekly-trace-audit、self-evolve-review。
   产线自己的流水线在当前产品仓 .idev/workflows/。产线可在那里定义 UI、启停、多角色等快捷配方，别名写在该配方里；这类指令必须点明恰好一个产品名。适用所有端到端交付产品。产线特性在 .idev/，不在导体里。
   触发词：端到端交付、需求评审、密封基线、拆解、架构方案、提测、verify plan、自测、巡检包、promote、投产后排障、排查闭环、分析论证、导体评审、代码审查、快捷工作流、流程评估、低效环节、idev。
   不用：产品专属脚手架/接入排障/集群事故正文（交出口）、仓内 CI/MR 门禁、把「综合评审 skill/导体」当成 code-review。

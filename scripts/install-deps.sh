@@ -126,6 +126,42 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# Node.js LTS — pdd-kit 的前置（它自带 node 除外；codegraph 自捆 node 不用）。
+# 走 brew（userland，无 sudo），照 go toolchain 那段。Optional：只影响 pdd-kit。
+if command -v node >/dev/null 2>&1; then
+  ok "node ($(node --version 2>/dev/null))"
+elif report_only; then
+  miss_line "node" "optional; pdd-kit（prove mode）需要 LTS"
+elif command -v brew >/dev/null 2>&1; then
+  echo "## brew install node"
+  if brew install node >/dev/null 2>&1; then
+    ok "node installed (brew)"
+  else
+    miss_line "node" "brew install node 失败；pdd-kit 的 prove mode 需要它（可选，缺了不挡）"
+  fi
+else
+  hint_line "node: 无 brew 通道；pdd-kit（可选）自带说明见其 install 文档"
+  miss_line "node" "optional; prove mode 需要时手装 LTS"
+fi
+
+# ---------------------------------------------------------------------------
+# pdd-kit CLI (githubnext/pdd-kit, MIT) — proof-driven development, verify
+# prove mode 的证明后端调度器（Go→gobra）。研究原型，不锁版本；缺了 prove mode
+# 整体降级为普通红绿用例（UNPROVEN(后端缺失)），不挡其它 lane。
+if command -v pdd-kit >/dev/null 2>&1; then
+  ok "pdd-kit ($(pdd-kit --version 2>/dev/null | head -1))"
+elif report_only; then
+  miss_line "pdd-kit" "optional; prove mode 降级为普通红绿用例"
+else
+  echo "## curl -fsSL pdd-kit install.sh | bash"
+  if curl -fsSL https://raw.githubusercontent.com/githubnext/pdd-kit/main/scripts/install.sh | bash >/dev/null 2>&1; then
+    ok "pdd-kit installed (official installer)"
+  else
+    miss_line "pdd-kit" "curl https://raw.githubusercontent.com/githubnext/pdd-kit/main/scripts/install.sh | bash 手跑（可选依赖，缺了不挡；prove mode 需要）"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # companion skills. grilling is a locally-authored artifact (not a git repo,
 # no upstream) — reported, never fabricated. setup-agents-docs and show-me
 # have known upstreams; the clone IS the true source, the skill dir symlinks

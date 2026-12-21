@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import datetime as dt
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,15 +34,18 @@ class OutcomeMetrics(unittest.TestCase):
             )
             rec_dir = ticket / "workflow" / "delegations" / "01TEST"
             rec_dir.mkdir(parents=True)
+            # Fresh timestamps: report_for windows rework by --days, and the
+            # fixture must stay inside it however far the calendar moves.
+            day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
             (rec_dir / "S1-code_pass-a1.yaml").write_text(
-                "agent: idev-coder\nattempt: 2\nat: 2026-10-20T12:00:00Z\n"
+                f"agent: idev-coder\nattempt: 2\nat: {day}T12:00:00Z\n"
                 "outcome: recorded\nchecks:\n  scope-held: FAIL:x\n",
                 encoding="utf-8",
             )
             # A retried record whose only FAILs are declaration lines counts
             # as format rework — the trend line for the brief skeleton.
             (rec_dir / "S2-report-a2.yaml").write_text(
-                "agent: idev-reviewer\nattempt: 2\nat: 2026-10-20T13:00:00Z\n"
+                f"agent: idev-reviewer\nattempt: 2\nat: {day}T13:00:00Z\n"
                 "outcome: recorded\nchecks:\n  drift-declared: FAIL:x\n"
                 "  facts-first: FAIL:y\n",
                 encoding="utf-8",

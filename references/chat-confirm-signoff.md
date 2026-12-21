@@ -58,7 +58,7 @@ python3 scripts/drive-mode.py clear …                             # 去掉会�
 
 编制 `solo` 且 `drive_mode=auto` 时（`drive_mode.solo_e2e()`，两轴都是既有件，不新增第三档模式）：一个人执行端到端交付，**中间不停**。
 
-- **P0 阶段闸机检过闸**：`auto_tiers` 不含 P0 的 human.gate（deliver-next 阶段关、test-pack gate-result、dev-selftest / dev-logic / patrol-replay / code-review 的 gate-plan），档位白名单视同含 P0——机检三条件（0 FAIL / 无 SIGNAL / 无未答信号）一条不少，过则 `record AUTO`。两轨分离不动：票字段层 `by` 仍是真人名。
+- **P0 阶段闸机检过闸**：`auto_tiers` 不含 P0 的 human.gate（deliver-next 阶段关、test-pack gate-result、dev-selftest / dev-logic / dev-prove / patrol-replay / code-review 的 gate-plan），档位白名单视同含 P0——机检三条件（0 FAIL / 无 SIGNAL / 无未答信号）一条不少，过则 `record AUTO`。两轨分离不动：票字段层 `by` 仍是真人名。
 - **解封可代决**：`SOLO_RELAXABLE_HOLDS`（解封/解除密封/启封/开封/unseal/打开基线/reopen 的中英文词组）在 solo_e2e 下不再是硬停——有推荐就 `decide --source auto`。回退 origin / promote / 生产写 / `git push` / 经验入库**永不放宽**。
 - **推荐缺失不空手停问**：PASS 且仅 `[承重]` 默认档 `1`；证据冲突写不出唯一推荐时并进一次 grilling 问全，不单独停。
 - **终审是唯一停点**：`deliver.yaml` `stage: done` 且 `aligned: true` 后，`session-context` 打 `FINAL_REVIEW` 行（终审包：各阶段 gate 检查日志、decisions.yaml 的 auto 代决、review.md 审查处置、红绿计数、未做不可逆清单）。人整体审或点名阶段深审；推翻用 `record FAIL` / `reopen` / `decide` overturned，推翻计数照常回灌收紧。

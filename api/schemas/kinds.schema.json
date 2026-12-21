@@ -24,6 +24,7 @@
         "review.fix",
         "verify.plan",
         "verify.run",
+        "verify.prove",
         "ops.classify",
         "ops.instrument",
         "localdev.start",

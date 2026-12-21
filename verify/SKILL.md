@@ -7,7 +7,7 @@ parent: idev
 
 由 `idev` 按内容调起。本目录不是独立 Skill。只跑红绿，不加 mode 就不开新 Skill。
 
-同一循环，五个 **mode**。AI 提名并跑可执行用例。范围有未决分叉才问人。需求、设计、架构在检查通过后由导体写入；本模块不写这些字段。  
+同一循环，六个 **mode**。AI 提名并跑可执行用例。范围有未决分叉才问人。需求、设计、架构在检查通过后由导体写入；本模块不写这些字段。  
 **不是**验收权威，不准把无基线写成达标。  
 plan / report 所在的票目录由 `scripts/lib/doc_home.py --key task` 解析，不把路径写死成 `docs/task`。
 
@@ -43,6 +43,7 @@ plan / report 所在的票目录由 `scripts/lib/doc_home.py --key task` 解析�
 | 查问题：现象 → 用例 → 复现 → 根因红绿 | `debug` |
 | 测试验收（全维度；缺基线必须 `UNPROVEN`） | `test` |
 | 重放已登记回归包 | `patrol` |
+| 核心纯函数/计价/额度规则的合约证明（pdd-kit，Go→gobra） | `prove` |
 
 不要用本模块去实现测试框架、浏览器引擎、或独立 CLI。  
 登录态走当前产品 `.idev/handoff.yaml` 里的取 Cookie Skill，本模块只跑带 Cookie 的 `frontend-http`。
@@ -89,6 +90,16 @@ plan / report 所在的票目录由 `scripts/lib/doc_home.py --key task` 解析�
 `mode=test`：维度表每一维至少一条 case 或显式 `UNPROVEN`（写清缺基线/缺原型）。
 
 `mode=debug`：原现象至少红过一次；根因须能红/绿切换。复现**默认自驱**：用例所需的本地环境自己起（`localdev.start` / `commands.lifecycle`），环境不可达才 `BLOCKED(env)` 请人。有插桩在桩时（`ops.instrument` 通道），复现采集的运行时日志落 `verify/evidence/<case-id>/`，作为对应假设的 `evidence`。对不上环境/产物则停，不写结论。修复循环的终止红线（失败签名连续 3 次 / 无有效变化）见 [conventions/evidence.md](../conventions/evidence.md) 第 5 步；命中强制升级人工，不叠补丁。
+
+`mode=prove`（`kind=verify.prove`，runner `pdd-kit`）：**本模块只跑证明与判定，不落合约**——`gobra_specs.gobra`、源码 `//@` 注释、`*_spots_test.go` 是产品仓源码树文件，起草与落盘由导体转派 `idev-coder`，verifier 的写租约只盖票工件。
+
+1. 后端判定：`pdd-kit tool backend <file>::<函数>`（Go → gobra；`backend: null` = trusted boundary with tests，该 unit 记 `UNPROVEN(trusted-boundary)`，不硬证明）。
+2. 起草 plan：合约前提/保证（`Requires`/`Ensures` 语义）+ SPOT 边界案例（对特定答案的证明测试）进 `cases[]`，runner kind `pdd-kit`。
+3. 红绿：`pdd-kit tool gobra check <file>` / `report <file>`；输出落 `verify/evidence/<case-id>/`。
+4. 信任门禁：`pdd-kit tool gobra trust` 出 trust account；每条假设必须逐条 `// TRUSTED:` 注释，缺注释 = `FAIL`，不是 `UNPROVEN`。
+5. 三态：PASS（proven）/ FAIL（找到反例，或假设未注释）/ UNPROVEN（超时、缺引理、后端不支持——**「尚未证明」≠「已找到反例」，不写 FAIL**）。pdd-kit 缺席：整条 case `UNPROVEN(后端缺失)`，不 BLOCKED。
+6. report.md 按证明型四标签（Proven/Tested/Trusted/Not applicable，见 [conventions/evidence.md](../conventions/evidence.md)）写分布。
+7. ship 由导体跑：`pdd-kit tool gobra trust-gate` 写 `.github/pdd-kit/trust-gate.mjs`（产品仓提交），CI 步骤照 `pdd-kit tool gobra knowledge` 输出。
 
 ### 3. promote
 

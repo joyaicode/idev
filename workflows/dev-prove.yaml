@@ -1,0 +1,42 @@
+schema_version: 1
+id: dev-prove
+aliases: ["证明驱动", "形式化验证", "prove 一键", "合约证明", "pdd"]
+summary: 核心纯函数/计价/额度规则的合约证明：plan（合约+SPOT）→ 签字 → coder 落合约 → 证明与信任门禁 → 人看标签分布 → trust-gate 入 CI。
+risk_tier: P1
+params:
+  - name: feature
+    required: true
+    from: user
+policy:
+  on_fail: stop
+  on_gate: stop
+steps:
+  - id: plan
+    kind: verify.plan
+    with: { mode: prove }
+    label: 起草 prove plan（后端判定 + 合约前提/保证 + SPOT 边界案例）
+  - id: gate-plan
+    kind: human.gate
+    label: 人 accepted plan
+    with:
+      will_write: ["verify/plan.yaml accepted"]
+      proof: "verify-plan 门禁结果 / case 数 / 后端判定"
+      auto_tiers: [P1, P2]
+  - id: contracts
+    kind: deliver.code_pass
+    label: 合约落盘（gobra_specs.gobra + //@ 注释 + spots_test，按 plan）
+  - id: prove
+    kind: verify.prove
+    with: { mode: prove }
+    label: 跑证明与信任门禁（check/report/trust）
+  - id: gate-result
+    kind: human.gate
+    label: 人看证明结果（Proven/Tested/Trusted 分布 + 合约变更）后过
+    with:
+      will_write: ["verify/report.md"]
+      proof: "proven/tested/trusted 计数 / trust account / 合约变更点名"
+  - id: ship
+    kind: shell.confirmed
+    with:
+      cmd: pdd-kit tool gobra trust-gate && pdd-kit tool gobra knowledge
+    label: trust-gate.mjs 写入 + CI 步骤输出（产品仓提交）
