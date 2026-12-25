@@ -55,6 +55,10 @@ tools:
     limit: 只提名不阻断（恒 exit 0）；外接工具缺席 UNPROVEN 不 FAIL；命中写 review.md I*（C1/P5/P17/R5）。
     command: python3 scripts/ub_quality.py
     inputs: [feature]
+  - id: obs-probe
+    summary: 观测通道前置探测：实例列表 + 窗口统计两发定有无采集，403 识别授权缺口。调用时自己补 --app。
+    limit: 只探测不取证不立论；GAP 是产出不是失败；不跑观测查询以外的动作。
+    command: python3 scripts/obs-probe.py
 groups:
   - id: evidence
     summary: 论证用的工具。配方写 tool_group 就会按这个顺序展开成步骤。

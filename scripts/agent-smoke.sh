@@ -2476,6 +2476,22 @@ contains "alert-declared" "names alert-declared"
 contains "零告警也要交代" "says a zero-alert triage is still a declaration"
 rm -rf "$RC_REPO2"
 
+say "23b obs-probe: probe the observability channel before the first hypothesis"
+
+# The probe itself must be checkable offline. The real MCP call is run by
+# hand only (smoke does not depend on the network); what smoke pins down is
+# the parsing/verdict logic (--selftest, pure functions, no network) and
+# the usage guard.
+expect 0 "obs-probe selftest is green offline" -- \
+  python3 "${S}/obs-probe.py" --selftest
+contains "selftest PASS" "selftest reports PASS"
+expect 0 "--app alongside --selftest is still offline" -- \
+  python3 "${S}/obs-probe.py" --app x --selftest
+contains "selftest PASS" "--selftest short-circuits before any network call"
+expect 2 "no --app and no --selftest is a usage error" -- \
+  python3 "${S}/obs-probe.py"
+contains "missing --app" "names the missing --app"
+
 say "24 lessons: experience must pass a gate before it is authority"
 
 LS_REPO="$(mktemp -d)"
