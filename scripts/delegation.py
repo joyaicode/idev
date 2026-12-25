@@ -235,6 +235,10 @@ ARTIFACT_LINE = delegation_return.line_field("ARTIFACT", r"(MATCH|AHEAD|UNKNOWN)
 # it registered or removed. `无` counts — an instrument phase that instrumented
 # nothing is a valid answer, an unreported one is not.
 INSTRUMENT_LINE = delegation_return.line_field("INSTRUMENT", r"(.+?)[^\S\n]*$")
+# ops: the alert (name, content, window) is where every later observation
+# query gets its parameters from. `无` counts — a no-alert triage is a valid
+# answer, an unreported one is not. All idev-ops kinds report it.
+ALERT_LINE = delegation_return.line_field("ALERT", r"(.+?)[^\S\n]*$")
 # 服务名必须有来源: from the topology, a tool result, or the user — never
 # from recall. A name produced from memory is the first link in a chain of
 # reasoning about a service that may not exist.
@@ -389,6 +393,17 @@ def check_accuracy(record: dict) -> dict[str, str]:
                 "没有检索就写「无」。零检索也要交代,它和漏写是两件事")
         else:
             out["knowledge-declared"] = "PASS"
+
+    if agent == "idev-ops":
+        # alert-declared: the alert (name, content, window) is where every
+        # later observation query gets its parameters from. Same contract as
+        # KNOWLEDGE: silence and a declared "no alert" are different facts.
+        if ALERT_LINE.search(raw) is None:
+            out["alert-declared"] = (
+                "FAIL:ALERT 行缺失 —— 写告警名与内容原文、时间窗;"
+                "没告警就写「无」。零告警也要交代,它和漏写是两件事")
+        else:
+            out["alert-declared"] = "PASS"
 
     if agent == "idev-ops" and kind == "ops.classify":
         # Only for kind=feature: onboard/runtime are handed off, and patrol
@@ -1152,6 +1167,8 @@ def report_lines(kind: str, agent: str, brief: dict | None = None) -> list[str]:
             "GATE: check-feature <stage> = PASS|FAIL(<几处>)|不适用",
             "GATE: stage-gate <stage> = PASS|FAIL(<几处>)|不适用",
         ]
+    if agent == "idev-ops":
+        lines.append("ALERT: <告警名与内容原文、时间窗；没告警写「无」>")
     if agent == "idev-ops" and kind == "ops.classify":
         lines.append("ARTIFACT: MATCH|AHEAD|UNKNOWN (artifact-match.py；KIND: feature 时必填)")
     return lines

@@ -223,7 +223,7 @@ brief:
   must_read: ops/SKILL.md
   artifact: /tmp/app.jar
   idev_root: ${REPO}
-report: {raw: "STATUS: PASS\nCONCLUSION: no path given\n"}
+report: {raw: "STATUS: PASS\nCONCLUSION: no path given\nALERT: 无\n"}
 YAML
 expect 1 "flag PASS without evidence" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/noev.yaml"
@@ -433,6 +433,7 @@ report:
     DOC_DRIFT: 无
     KNOWLEDGE: 无
     ASSUMED: 无
+    ALERT: 无
 YAML
 expect 1 "reject 文档-only as a fact source" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/nofacts.yaml"
@@ -456,6 +457,7 @@ report:
     STATUS: PASS
     EVIDENCE: ${TICKET}/review.md
     FACTS: codegraph_impact --depth 1 + 源码 scripts/trace.py:45
+    ALERT: 无
 YAML
 expect 1 "require a DOC_DRIFT declaration" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/nodrift.yaml"
@@ -1659,6 +1661,7 @@ report:
     DOC_DRIFT: 无
     KNOWLEDGE: 无
     ASSUMED: 无
+    ALERT: 无
 YAML
 expect 1 "a feature defect must confirm the artifact" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/ops-noart.yaml"
@@ -1684,9 +1687,42 @@ report:
     DOC_DRIFT: 无
     KNOWLEDGE: 无
     ASSUMED: 无
+    ALERT: order-api ERROR 突增 300% 2026-12-25T09:00..09:30
 YAML
 expect 0 "a handoff kind does not need the artifact check" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/ops-handoff.yaml"
+
+cat > "${TMP}/ops-alert.yaml" <<YAML
+step: classify-alert
+kind: ops.classify
+agent: idev-ops
+brief:
+  ticket_home: ${TICKET}
+  repo: ${TMP}
+  stage: ops
+  must_read: ops/SKILL.md
+  artifact: /tmp/app.jar
+  idev_root: ${REPO}
+report:
+  raw: |
+    STATUS: PASS
+    EVIDENCE: ${TICKET}/review.md
+    KIND: onboard
+    FACTS: 源码 scripts/trace.py:45
+    DOC_DRIFT: 无
+    KNOWLEDGE: 无
+    ASSUMED: 无
+    ALERT: order-api ERROR 突增 300% 2026-12-25T09:00..09:30
+YAML
+expect 0 "a named alert passes every ops check" -- \
+  python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/ops-alert.yaml"
+# The written record carries the checks map: name the one this case is for.
+ALERT_REC="$(find "${TICKET}" -type f -name 'classify-alert-1.yaml' 2>/dev/null | head -1)"
+if [ -n "${ALERT_REC}" ] && grep -q "alert-declared: PASS" "${ALERT_REC}"; then
+  ok "records alert-declared: PASS with a real alert in the report"
+else
+  bad "alert-declared missing or not PASS in ${ALERT_REC:-<no record>}"
+fi
 
 say "17 root-cause rigour: evidence tier, candidates, blast radius"
 
@@ -2406,11 +2442,38 @@ report:
     DOC_DRIFT: 无
     KNOWLEDGE: 无
     ASSUMED: 无
+    ALERT: 无
 YAML
 expect 1 "a service name from recall is refused" -- \
   python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/ops-recall.yaml"
 contains "facts-sourced" "names the unsourced facts line"
 contains "禁止凭经验编造" "says what is forbidden"
+
+# ALERT must be declared: no alert and an unreported one are different facts.
+cat > "${TMP}/ops-noalert.yaml" <<YAML
+step: classify-noalert
+kind: ops.classify
+agent: idev-ops
+brief:
+  ticket_home: ${TICKET}
+  repo: ${TMP}
+  stage: ops
+  must_read: ops/SKILL.md
+  artifact: /tmp/app.jar
+  idev_root: ${REPO}
+report:
+  raw: |
+    STATUS: PASS
+    EVIDENCE: ${TICKET}/review.md
+    FACTS: codegraph 查到 src/app.py:main 的调用方
+    DOC_DRIFT: 无
+    KNOWLEDGE: 无
+    ASSUMED: 无
+YAML
+expect 1 "an idev-ops report without an ALERT line is refused" -- \
+  python3 "${S}/delegation.py" --repo "$TMP" write --feature "$FEATURE" --file "${TMP}/ops-noalert.yaml"
+contains "alert-declared" "names alert-declared"
+contains "零告警也要交代" "says a zero-alert triage is still a declaration"
 rm -rf "$RC_REPO2"
 
 say "24 lessons: experience must pass a gate before it is authority"

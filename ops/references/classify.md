@@ -19,6 +19,8 @@
 
 **可观察物的质量线**（出处见 canon §9 与 [evidence.md](../../conventions/evidence.md) 闭环 1）：日志要能定位到层（哪个服务、哪个动作，不能定位的日志列进假设台账当线索不当证据）；告警要带行动项（人会做什么——没有行动项的告警写进 ops.yaml 备注，提醒加监控的人补）；指标要对得上时间窗（`window-source` 三选一，来源写进假设）。
 
+现象由告警带入时，可观察物就是告警原文：`observable` 要有告警名、内容原文、时间窗，并抄进 `ops.yaml` 的 `alert` 字段；回报写 `ALERT:` 行（没告警写「无」，机检 `alert-declared`）。 appName、时间窗从告警原文解析出来，是后续日志 / 调用链 / 监控查询的参数来源——来源可追溯（`FACTS:` 点名「用户输入」），不凭经验补全。
+
 ## 和基线的关系
 
 - 有密封 `baseline.yaml`：怀疑的 item 写入 `suspect_item_ids`。没有对应 item → 先问是不是 `baseline-conflict`，不要发明 item。

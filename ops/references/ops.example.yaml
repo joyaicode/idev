@@ -11,5 +11,10 @@ suspect_item_ids:
   - B1
 defect_origin: ""
 handoff: ""
+# 现象由告警带入时必填；否则省略整块
+alert:
+  name: order-api-error-spike
+  content: "order-api ERROR 5分钟突增 300%"
+  notified_at: "2026-12-25T09:05:00+08:00"
 resolved: false
 by: ""

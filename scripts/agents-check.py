@@ -204,6 +204,12 @@ def check_files(agent_dir: Path, strict_roster: bool, errors: list[str], warns: 
                         "delegation.py checks scope-held / read-before-change / "
                         "revert-anchor / red-first"
                     )
+        if name == "idev-ops":
+            if "ALERT:" not in body:
+                errors.append(
+                    f"{path.name}: report format has no ALERT: line; "
+                    "delegation.py checks alert-declared"
+                )
         if name in kind_agents.BOOST_AGENTS and "$IDEV" not in body:
             errors.append(f"{path.name}: runs the boost scripts but never names $IDEV (the idev root)")
 

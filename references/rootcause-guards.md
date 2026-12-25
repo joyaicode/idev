@@ -68,6 +68,8 @@ python3 scripts/hypothesis.py set --feature <f> --id H1 \
 识别的证据类型:`code`(file:line)· `log` · `metric` · `trace` · `config` ·
 `change`(发布/变更/回滚)· `repro`(用例)。
 
+双证据应来自**不同维度**（告警 / 日志 / 调用链 / 监控 / 中间件 / 变更 / 代码——工具矩阵见 idev-ops 定义与 external-tools.md）；观测工具只做取证，工具返回不当根因。
+
 ### 快照不等于根因
 
 一条日志证明**现象发生过**,不证明**为什么**。`proven` 必须有 `code` 级证据

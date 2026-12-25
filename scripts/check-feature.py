@@ -1408,7 +1408,12 @@ def check_req_stage(
 
 
 def check_arch_stage(
-    args: argparse.Namespace, arch, b_rev: str, items: list[str], errors: list[str]
+    args: argparse.Namespace,
+    arch,
+    b_rev: str,
+    items: list[str],
+    errors: list[str],
+    repo: Path,
 ) -> None:
     if args.stage not in ("arch", "code", "test"):
         return
@@ -1440,7 +1445,7 @@ def check_arch_stage(
         if isinstance(row, dict)
     ]
     if args.stage == "arch" and outside:
-        dismissed = collect_outside_dismissed(root, args.feature)
+        dismissed = collect_outside_dismissed(repo, args.feature)
         open_rows = [p for p in outside if p not in dismissed]
         if open_rows:
             print("SIGNAL arch outside_impact not addressed: %s" % ",".join(open_rows[:6])
@@ -1770,7 +1775,7 @@ def main() -> int:
                 deliver, args.stage, errors, root=root,
                 deferred=("req-review",) if sealing else (),
             )
-        check_arch_stage(args, arch, b_rev, items, errors)
+        check_arch_stage(args, arch, b_rev, items, errors, repo)
         if args.stage in ("arch", "code", "test"):
             check_design(root, baseline, arch, errors)
             check_arch_grill(root, errors)

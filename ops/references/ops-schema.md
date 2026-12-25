@@ -24,6 +24,7 @@
 | `suspect_item_ids` | 基线 `items[].id` 子集；无对应 item 则空并考虑 `baseline-conflict` |
 | `defect_origin` | 空，或人确认后的 `req` \| `arch` \| `code` |
 | `handoff` | `kind=onboard` / `runtime` 填当前产品 `.idev/handoff.yaml` 里的 Skill 名；`feature` / `patrol` / `unknown` 空 |
+| `alert` | 可选；现象由告警带入时必填：`name` / `content` / `notified_at`（告警名、内容原文、通知时间）。是后续观测查询的参数来源 |
 | `resolved` | 人改 `true` |
 | `by` | 签字人；AI 不得填 |
 
