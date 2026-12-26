@@ -190,6 +190,38 @@ JS/Electron、.NET、Android、固件与录制的网络活动，经本地 MCP �
 
 ---
 
+## 八、karpathy/autoresearch —— 只借实验账模式，不接自主循环
+
+[autoresearch](https://github.com/karpathy/autoresearch)：agent 在隔离分支上整夜自主改 `train.py` 做训练实验（固定 5 分钟预算、单指标 val_bpb、keep/discard/crash 三态账、NEVER STOP 循环到被打断），人在 `program.md` 指令书上编程。
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| 固定预算可比实验 + keep/discard 三态账 | **接（模式）** | 已落 self-evolution.md「规约变更实验账」：涉及行为/效率的提案附实验行，指标只认机器可测的数，LLM 打分不认 |
+| 基线先行（第一跑永远是不改的现状） | **接（并入上条）** | 改动前先测现状，后续全部与基线比 |
+| run.log 输出防洪（重定向、只取关键行） | **接（一句规约）** | agent-common.md「发工具的方式」姊妹条，解长命令刷屏 |
+| agent 过夜自主改代码（NEVER STOP 循环） | **不** | 与内核「不是无人值守」正面冲突；autoresearch 的爆炸半径是一个分支一行账，idev 的是交付路径与签字——对象不同，形态不可移植 |
+| 实跑训练任务（本机或远端） | **不** | 与交付无关；本机无 CUDA |
+
+---
+
+## 九、code-review-graph（CRG）—— churn 副证据通道，不替换自研 codegraph
+
+[code-review-graph](https://github.com/tirth8205/code-review-graph)（本机 CLI v2.3.7）：Tree-sitter 全仓 → SQLite 符号图，`impact`/`query`/`search`/`detect-changes`（churn × 风险分）/`large-functions`。与自研 codegraph **能力高度重叠**（符号图/影响面/增量），定位是**副通道**：自研图是主图（sync reason 分类、trace 记账、`one-hop-only` 规约是流程耦合），CRG 补自研图没有的两个维度。
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| CLI 只读查询（`detect-changes`/`impact`/`query`/`large-functions`） | **接**，reviewer/ops 副证据通道 | churn（文件历史变更频率）是 suspect-changes「时间窗」之外的第二提名维度；`large-functions` 补 reviewer 深读提名 |
+| `detect-changes` 的 risk_score | **只当信号** | 三问第 2 条：分数不当门禁；high risk 函数进深读清单（FINDING 带事实：调用方数/变更次数），不引用分值当结论 |
+| churn 排序（`CRG_CHURN_WINDOW_DAYS` 默认 90 天） | **接** | suspect-changes 提名 + churn 排序 = 时间窗 × 历史频率双维提名 |
+| MCP server | **暂不装** | 自研 codegraph MCP 已占生态位；两个符号图 MCP 并存会让执行者在两图间摇摆（`one-hop-only` 只约束自研图） |
+| `code-review-graph install`（改平台 MCP 配置/hooks/注入规则） | **不** | 同 fast-anything：插件假设自己主控流程；只 `build --repo`，不入任何平台配置 |
+| CRG 的 2-hop 影响面 | **不采纳其口径** | 实测 idev 仓 1 文件 2-hop 500+ 节点；idev 规约 `one-hop-only` 是有意的（多 hop 提名淹没审查者），副通道不改变主图的 hop 口径 |
+| 测试覆盖（TESTED_BY 边） | **不依赖** | 实测对 idev 测试形态（行为式断言，非命名约定）识别为 0——此维度对本仓打折，risk_score 里的 untested 加成当噪音看待 |
+
+**装机**：`cd <产品仓> && code-review-graph build --repo .`（只建图）。无图时相关能力照常回落（同 REA 形态，不挡交付）。
+
+---
+
 ## 共同的判据
 
 接一个外部工具之前问三件事:

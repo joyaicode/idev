@@ -17,6 +17,9 @@ The ledger is <ticket home>/hypotheses.yaml. check exits 1 on a finding.
     hypothesis.py candidates --feature F            # 候选原因与排除状态
     hypothesis.py blast --feature F --id H1 \
         --baseline CASE --guard CASE                # 修复前后的影响范围用例
+    hypothesis.py alert-ingest --feature F --alert-text "<告警原文>" \
+                        [--alert-file <path>] [--kind runtime]
+                                                        # 告警结构化入账（只认原文不猜）
 
 Disproven hypotheses are kept, never deleted: a ruled-out path is part of
 the evidence chain and keeps the next round from walking it again.
@@ -47,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import importlib.util
 import os
 import re
 import sys
@@ -648,6 +652,275 @@ def cmd_check(args: argparse.Namespace) -> int:
     return check(load(ledger_path(args.feature, args.repo), args.feature))
 
 
+# ---------------------------------------------------------------------------
+# alert-ingest: parse the alert text, drop an ops.yaml skeleton, pre-probe.
+
+
+# The four facts an alert ticket needs before any reasoning: app, time
+# window, level, object/metric. parse_alert only recognises what the alert
+# text itself spells out — an unparseable field is None and becomes
+# <待补> with a WARN at write time. Never guess a value the text did not
+# carry: a guessed app name sends every later query at the wrong target
+# (the exact 403-misjudged shape the postmortem recorded).
+_ALERT_TS = re.compile(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
+_ALERT_APP = re.compile(
+    r"(?:应用[】\]:]?\s*|app_name=)([\w.-]+)"
+)
+_ALERT_LEVEL = re.compile(r"(P[012]|警告|报警)")
+_ALERT_METRIC = re.compile(r"(?:监控项|关键词)[】\]:]?\s*(\S+)")
+_ALERT_OWNER = re.compile(r"负责人[】\]:]?\s*([\w一-鿿]+)(?:[（(](\w+)[）)])?")
+_ALERT_IP = re.compile(r"(\d+\.\d+\.\d+\.\d+)")
+# 相对窗（「60秒内出现9次」）记 duration 备注：窗口是相对的，绝对时刻要人补。
+_ALERT_DURATION = re.compile(r"(\d+\s*[秒分时内]*(?:内出现|内发生|内累计)\s*\d+\s*次)")
+_ALERT_FIRST_TS = re.compile(r"首次触发时间[】\]:]?\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
+_ALERT_THIS_TS = re.compile(r"本次触发时间[】\]:]?\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
+_ALERT_CLUSTER = re.compile(r"(?:【集群】\s*(\S+)|cluster=(\S+))")
+
+
+def parse_alert(text: str) -> dict:
+    """Four facts from the alert原文. Pure; every field is the parsed value
+    or None — the caller turns None into <待补> + WARN, never a guess."""
+    first = _ALERT_FIRST_TS.search(text)
+    this = _ALERT_THIS_TS.search(text)
+    any_ts = _ALERT_TS.search(text)
+    m_app = _ALERT_APP.search(text)
+    m_level = _ALERT_LEVEL.search(text)
+    m_metric = _ALERT_METRIC.search(text)
+    m_owner = _ALERT_OWNER.search(text)
+    m_cluster = _ALERT_CLUSTER.search(text)
+    m_dur = _ALERT_DURATION.search(text)
+    # 集群/通道线索：显式【集群】/cluster=，或原文里的通道标识本身。
+    channel = None
+    if m_cluster:
+        channel = m_cluster.group(1) or m_cluster.group(2)
+    elif re.search(r"tpaas\S*", text):
+        channel = "tpaas"
+    elif re.search(r"\bstdout\b", text):
+        channel = "stdout"
+    return {
+        "app": m_app.group(1) if m_app else None,
+        # 首次触发时间 > 本次触发时间 > 任意行首时间戳——都不在则 None。
+        "notified_at": (first or this or any_ts).group(1) if (first or this or any_ts) else None,
+        "level": m_level.group(1) if m_level else None,
+        "metric": m_metric.group(1) if m_metric else None,
+        "owner": m_owner.group(1) if m_owner else None,
+        "owner_pin": m_owner.group(2) if m_owner else None,
+        "ips": sorted(set(_ALERT_IP.findall(text))),
+        "cluster": channel,
+        "duration_note": m_dur.group(1) if m_dur else None,
+        "content": text,
+    }
+
+
+def _alert_name(parsed: dict) -> str:
+    """告警名：监控项/关键词优先，退回 级别+应用，再退回 待补。"""
+    if parsed.get("metric"):
+        return parsed["metric"]
+    if parsed.get("level") and parsed.get("app"):
+        return "%s/%s" % (parsed["level"], parsed["app"])
+    return "<待补>"
+
+
+def _placeholder(value: str | None, field: str, warns: list[str]) -> str:
+    """None -> <待补> + WARN；有值原样返回。"""
+    if value is None or str(value).strip() == "":
+        warns.append("alert 解析不出 %s，已写 <待补>（只认原文不猜）" % field)
+        return "<待补>"
+    return str(value)
+
+
+def _probe_lines(app: str) -> list[str]:
+    """obs-probe 的结论行，直接引用探测输出（import 纯函数通道，不 shell out）。
+
+    无 token / MCP 不可达时探测本身就是 BLOCKED——那也是 observable 的事实
+    （「探测未成」），照样写进 observable，不猜结论。
+    """
+    try:
+        # obs-probe.py 带连字符，按路径加载（与 lean-review 同款手法），
+        # 不依赖它被 import 化改名。
+        spec = importlib.util.spec_from_file_location(
+            "obs_probe", Path(__file__).resolve().parent / "obs-probe.py")
+        obs_probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(obs_probe)
+    except (ImportError, AttributeError, OSError):
+        return ["obs-probe 脚本不可 import，探测未做（不猜结论）"]
+    end = dt.datetime.now().replace(second=0, microsecond=0)
+    start = end - dt.timedelta(hours=1)
+    token, _source = obs_probe.load_token()
+    if not token:
+        return ["obs-probe BLOCKED 无 token（DIGGER_TOKEN 或 ~/.claude.json），探测未做"]
+    rows: list[dict] = []
+    ms_lo, ms_hi = obs_probe.to_epoch_ms(start), obs_probe.to_epoch_ms(end)
+
+    def record(probe_name: str, verdict: str, detail: str) -> None:
+        rows.append("%s %s %s" % (verdict, probe_name, detail))
+
+    payload, status, raw = obs_probe.mcp_call(
+        "AIQueryAppIpListTool", {"appName": app}, token, req_id=1)
+    if payload is None and status is None:
+        return ["obs-probe BLOCKED MCP 不可达（%s）" % raw[:120]]
+    if obs_probe.is_authz_denied(status, raw):
+        record("instance-list", "GAP",
+               "授权缺口（custom auth check failed，找平台方给账号开该域权限）")
+    else:
+        is_err, text, parsed = obs_probe.parse_tool_result(payload or {})
+        count = obs_probe.instance_count(parsed) if parsed is not None else None
+        if count == 0:
+            record("instance-list", "GAP", "无采集（实例列表空）")
+        elif count is None:
+            record("instance-list", "FACT", "实例列表非标准结构: %s" % text[:120])
+        else:
+            record("instance-list", "PASS", "%d 实例" % count)
+    for i, channel in enumerate(("app", "jdoscn")):
+        payload, status, raw = obs_probe.mcp_call(
+            "AIErrorLogStatTool",
+            {"appName": app, "productName": channel,
+             "startTime": ms_lo, "endTime": ms_hi},
+            token, req_id=2 + i)
+        if payload is None and status is None:
+            return rows + ["obs-probe BLOCKED MCP 不可达（%s）" % raw[:120]]
+        if obs_probe.is_authz_denied(status, raw):
+            record("window-stat(%s)" % channel, "GAP",
+                   "授权缺口（custom auth check failed，找平台方给账号开该域权限）")
+            continue
+        is_err, text, parsed = obs_probe.parse_tool_result(payload or {})
+        total = obs_probe.window_total(parsed)
+        if total is None:
+            record("window-stat(%s)" % channel, "FACT",
+                   "窗口统计非标准结构: %s" % text[:120])
+        elif total > 0:
+            record("window-stat(%s)" % channel, "PASS", "有日志数据（total=%d）" % total)
+        else:
+            record("window-stat(%s)" % channel, "FACT", "total=0（配合实例列表判断）")
+    return rows
+
+
+def cmd_alert_ingest(args: argparse.Namespace) -> int:
+    """Parse the alert text, drop/merge an ops.yaml skeleton, pre-probe.
+
+    只认原文不猜：解析不出的四要素写 <待补> 并 WARN，退出码仍是 0——
+    骨架落盘本身就是这一步的产出。2 只留给缺参数/文件不可读。
+    """
+    if args.alert_file:
+        try:
+            alert_text = Path(args.alert_file).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"BLOCKED --alert-file 不可读: {exc}", file=sys.stderr)
+            return 2
+    elif args.alert_text:
+        alert_text = args.alert_text
+    else:
+        print("BLOCKED 需要 --alert-text 或 --alert-file", file=sys.stderr)
+        return 2
+
+    parsed = parse_alert(alert_text)
+    warns: list[str] = []
+    app = _placeholder(parsed["app"], "应用名", warns)
+    notified = _placeholder(parsed["notified_at"], "时间窗", warns)
+    level = _placeholder(parsed["level"], "级别", warns)
+    metric = _placeholder(parsed["metric"], "对象/指标", warns)
+    owner = _placeholder(parsed["owner"], "负责人", warns)
+    cluster = parsed["cluster"] or ""
+
+    # -- 可观察物：告警原文 + 探测结论。探测只在应用名解析出来时跑。
+    if parsed["app"]:
+        probe_rows = _probe_lines(parsed["app"])
+    else:
+        probe_rows = ["<待补应用名>（解析不出应用名，探测未做，不猜）"]
+        warns.append("应用名解析不出，obs-probe 探测跳过")
+    observable = "告警原文: %s" % _alert_name(parsed)
+    if parsed.get("duration_note"):
+        observable += "；相对窗: %s（绝对时刻待补）" % parsed["duration_note"]
+    if parsed["ips"]:
+        observable += "；IP: %s" % ",".join(parsed["ips"])
+    if cluster:
+        observable += "；集群/通道: %s" % cluster
+    observable += "\nobs-probe 探测:\n" + "\n".join("  " + r for r in probe_rows)
+
+    phenomenon = "应用 %s %s %s（%s 通知）" % (app, level, metric, notified)
+
+    # -- 落 ops.yaml 骨架（幂等：已存在只合并 alert 块与 observable 探测结论）。
+    repo = (args.repo or Path.cwd()).resolve()
+    ops_path = doc_home.intermediate(repo, args.feature, "ops.yaml")
+    existed = ops_path.is_file()
+    old = safeyaml.mapping(ops_path) or {} if existed else {}
+
+    def build_ops(data: dict) -> dict:
+        if not existed:
+            data = {
+                "schema_version": 1,
+                "feature": args.feature,
+                "kind": args.kind,
+                "status": "classified",
+                "phenomenon": phenomenon,
+                "env": "<待补>",
+                "artifact": "<待补>",
+                "alert": {
+                    "name": _alert_name(parsed),
+                    "content": alert_text.strip(),
+                    "notified_at": notified,
+                },
+                # handoff 按产品惯例留空引号（kind=runtime 交产品 Skill 时人补）
+                "handoff": "",
+                "resolved": False,
+                "by": "",
+                "pending_eyes": [],
+            }
+        else:
+            # 幂等：不覆盖人写的 phenomenon/env；只合并 alert 块与 observable。
+            if not isinstance(data.get("alert"), dict):
+                data["alert"] = {}
+            data["alert"]["name"] = _alert_name(parsed)
+            data["alert"]["content"] = alert_text.strip()
+            data["alert"]["notified_at"] = notified
+            if "pending_eyes" not in data:
+                data["pending_eyes"] = []
+        data["observable"] = observable
+        return data
+
+    safeyaml.save_locked(ops_path, build_ops)
+    written = [str(ops_path)]
+
+    # -- 降级三件骨架：探测 GAP -> 自动 add 一条 open 假设（只 add 一条）。
+    if any(row.startswith("GAP") for row in probe_rows):
+        summary = "应用 %s %s %s——待论证(降级骨架:观测域零数据)" % (app, level, metric)
+        path = ledger_path(args.feature, args.repo)
+
+        def build_hyp(data: dict) -> dict:
+            # 幂等：本轮已立过降级骨架就不再 add 第二条。
+            if any(isinstance(i, dict) and "降级骨架:观测域零数据" in str(i.get("claim", ""))
+                   for i in safeyaml.as_list(data.get("items"))):
+                return data
+            data.setdefault("schema_version", 1)
+            data.setdefault("feature", args.feature)
+            data.setdefault("items", [])
+            data["items"].append({
+                "id": next_id(safeyaml.as_list(data["items"])),
+                "claim": summary,
+                "case": "<待补判定眼>",
+                "evidence": [],
+                "repro": "pending",
+                "status": "open",
+                "blast": {"baseline": [], "guard": []},
+                "window": {"from": "", "to": "", "source": ""},
+                "impact": "",
+                "remedy": "",
+                "at": now(),
+            })
+            return data
+
+        safeyaml.save_locked(path, build_hyp)
+        written.append(str(path))
+
+    for w in warns:
+        print("WARN " + w, file=sys.stderr)
+    print("OK   ops.yaml skeleton%s -> %s" % (" merged" if existed else "", ops_path))
+    if len(written) > 1:
+        print("OK   degraded-round hypothesis -> %s" % written[1])
+    print("NEXT: 判定眼写进 ops.yaml pending_eyes; 深查委派 idev-ops")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", type=Path, help="product checkout (default: cwd)")
@@ -693,6 +966,17 @@ def main() -> int:
     p = sub.add_parser("check", help="exit 1 on a finding")
     p.add_argument("--feature", required=True)
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser(
+        "alert-ingest",
+        help="parse alert text, drop an ops.yaml skeleton, pre-probe (只认原文不猜)")
+    p.add_argument("--feature", required=True)
+    p.add_argument("--alert-text", help="告警原文（与 --alert-file 二选一）")
+    p.add_argument("--alert-file", help="告警原文文件路径（与 --alert-text 二选一）")
+    p.add_argument("--kind", default="runtime",
+                   choices=["onboard", "runtime", "feature", "patrol", "unknown"],
+                   help="ops.yaml kind（默认 runtime）")
+    p.set_defaults(fn=cmd_alert_ingest)
 
     args = parser.parse_args()
     if args.repo is None and os.environ.get("IDEV_PRODUCT_REPO"):

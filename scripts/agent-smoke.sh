@@ -2492,6 +2492,233 @@ expect 2 "no --app and no --selftest is a usage error" -- \
   python3 "${S}/obs-probe.py"
 contains "missing --app" "names the missing --app"
 
+say "23c alert-ingest: 告警结构化入账（只认原文不猜）"
+
+# 四例告警实战暴露的形态：ops.yaml/alert 块靠会话手拼、降级票停在
+# reproducing 无人收口。alert-ingest 把四要素解析、骨架落盘、obs-probe
+# 探测、降级假设全部脚本化。解析不出的字段是 <待补>，不是空猜。
+AI_REPO="$(mktemp -d)"
+git init -q "$AI_REPO" >/dev/null 2>&1 || true
+AI() { python3 "${S}/hypothesis.py" --repo "$AI_REPO" "$@"; }
+
+# 三种真实告警格式。① 京东云日志（SIGTERM）：应用:xxx/关键词/60秒N次/IP
+cat > "${TMP}/alert-jd-log.txt" <<'ALT'
+告警名称: 核心日志关键词告警
+应用: kafka-phb22lm9pc
+关键词: SIGTERM
+触发条件: 60秒内出现9次
+日志原文: 2026-12-24 02:31:47,912 INFO [main] o.a.k.u.ShutdownSigTerm ... received SIGTERM
+IP信息: 10.0.0.1,10.0.0.2
+ALT
+expect 0 "京东云日志格式落盘" -- \
+  AI alert-ingest --feature jd-log --alert-file "${TMP}/alert-jd-log.txt"
+contains "NEXT" "prints the next-step hint line"
+JD_OPS="$(python3 "${IDEV_LIB}/doc_home.py" --repo "$AI_REPO" --feature jd-log --key work)/ops.yaml"
+if grep -q "kafka-phb22lm9pc" "$JD_OPS" && grep -q "SIGTERM" "$JD_OPS" \
+   && grep -q "notified_at" "$JD_OPS" && grep -q "pending_eyes" "$JD_OPS"; then
+  ok "jd-log: 应用名/alert.content/notified_at/pending_eyes 都在"
+else
+  bad "jd-log: ops.yaml 骨架缺字段（$JD_OPS）"
+fi
+if grep -q "60秒内出现9次" "$JD_OPS"; then
+  ok "jd-log: 相对窗记 duration 备注"
+else
+  bad "jd-log: 相对窗（60秒内出现9次）没进 ops.yaml"
+fi
+
+# ② 京东云监控（磁盘P2）：报警等级P2/【应用】/【集群】/监控项/首次触发时间
+cat > "${TMP}/alert-jd-mon.txt" <<'ALT'
+报警等级: P2
+【应用】kafka-02ywgh8zcq
+【集群】zw-prod-ark
+监控项: kafka_pod_pv_usage
+规则: 磁盘使用率大于85%
+【首次触发时间】2026-12-23 14:10:00
+【本次触发时间】2026-12-23 14:40:00
+ALT
+expect 0 "京东云监控格式落盘" -- \
+  AI alert-ingest --feature jd-mon --alert-file "${TMP}/alert-jd-mon.txt"
+contains "NEXT" "prints the next-step hint line"
+MON_OPS="$(python3 "${IDEV_LIB}/doc_home.py" --repo "$AI_REPO" --feature jd-mon --key work)/ops.yaml"
+if grep -q "kafka-02ywgh8zcq" "$MON_OPS" && grep -q "kafka_pod_pv_usage" "$MON_OPS" \
+   && grep -q "zw-prod-ark" "$MON_OPS" && grep -q "2026-12-23 14:10:00" "$MON_OPS"; then
+  ok "jd-mon: 应用/监控项/集群/首次触发时间(优先于本次) 都解析正确"
+else
+  bad "jd-mon: 四要素有缺（$MON_OPS）"
+fi
+
+# ③ FMQ 格式：应用: kfqc/监控项: 消费积压延迟时间/主题
+cat > "${TMP}/alert-fmq.txt" <<'ALT'
+应用: kfqc
+监控项: 消费积压延迟时间
+主题: jtalk_dialog_close_event_topic_pre
+消费组: cg-dialog-close
+当前积压: 183万条
+首次触发时间: 2026-12-22 03:00:15
+ALT
+expect 0 "FMQ 格式落盘" -- \
+  AI alert-ingest --feature fmq --alert-file "${TMP}/alert-fmq.txt"
+contains "NEXT" "prints the next-step hint line"
+FMQ_OPS="$(python3 "${IDEV_LIB}/doc_home.py" --repo "$AI_REPO" --feature fmq --key work)/ops.yaml"
+if grep -q "kfqc" "$FMQ_OPS" && grep -q "消费积压延迟时间" "$FMQ_OPS" \
+   && grep -q "jtalk_dialog_close_event_topic_pre" "$FMQ_OPS"; then
+  ok "fmq: 应用/监控项/主题原文都在"
+else
+  bad "fmq: 骨架缺字段（$FMQ_OPS）"
+fi
+
+# 缺参数 / 文件不可读 -> 2，不是 0
+expect 2 "没有 --alert-text/--alert-file 是用法错误" -- \
+  AI alert-ingest --feature fmq
+expect 2 "不可读的 --alert-file 退出 2" -- \
+  AI alert-ingest --feature fmq --alert-file "${TMP}/no-such-alert.txt"
+
+# 解析不出四要素 → <待补> 占位 + WARN，退出码仍是 0（骨架落盘即产出）
+expect 0 "无四要素的空告警也落骨架" -- \
+  AI alert-ingest --feature bare --alert-text "一条没有任何格式的告警文本"
+contains "WARN" "解析不出时打 WARN"
+contains "<待补>" "占位符是 <待补> 不是空猜"
+BARE_OPS="$(python3 "${IDEV_LIB}/doc_home.py" --repo "$AI_REPO" --feature bare --key work)/ops.yaml"
+if grep -q "<待补>" "$BARE_OPS"; then
+  ok "bare: 解析不出的字段是 <待补>"
+else
+  bad "bare: <待补> 占位没落盘（$BARE_OPS）"
+fi
+
+# 幂等：同 feature 重复 ingest 不覆盖人写的 phenomenon——改一个字后重跑，
+# 断言改动保留（只合并 alert 块与 observable）。
+python3 - "$MON_OPS" <<'PYX'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+t = p.read_text(encoding="utf-8")
+if "人写的现象描述" not in t:
+    p.write_text(t.replace("phenomenon:", "phenomenon: 人写的现象描述 #", 1), encoding="utf-8")
+PYX
+expect 0 "重复 ingest 同一告警" -- \
+  AI alert-ingest --feature jd-mon --alert-file "${TMP}/alert-jd-mon.txt"
+if grep -q "人写的现象描述" "$MON_OPS"; then
+  ok "幂等: 人写的 phenomenon 在第二次 ingest 后保留"
+else
+  bad "幂等失败: 第二次 ingest 覆盖了人写的 phenomenon（$MON_OPS）"
+fi
+
+say "23d pending_eyes: 判定眼未清不可收口，悬票要 WARN"
+
+# check-feature ops 段的三态机检。三态各自独立票面：
+# ① resolved + pending_eyes 非空 → FAIL
+# ② reproducing + 无 pending_eyes + 无 handoff → 悬票 WARN
+# ③ 齐备（pending_eyes 清空 + 非收口状态）→ 无 FAIL 无该 WARN
+PE_REPO="$(mktemp -d)"
+git init -q "$PE_REPO" >/dev/null 2>&1 || true
+mk_pe_ticket() {  # mk_pe_ticket <feature> <status> <pending_eyes...>|NONE <handoff>
+  local feature="$1" status="$2"; shift 2
+  local handoff="$1"; shift
+  local home; home="$(python3 "${IDEV_LIB}/doc_home.py" --repo "$PE_REPO" --feature "$feature" --key work)"
+  mkdir -p "$home"
+  {
+    cat <<YML
+schema_version: 1
+feature: ${feature}
+kind: runtime
+status: ${status}
+phenomenon: 告警带入的现象
+env: shared-test
+artifact: published jar
+observable: 网关日志
+handoff: ${handoff}
+resolved: false
+by: ""
+YML
+    # pending_eyes 逐条追加成真 YAML 列表；NONE 表示空列表。
+    if [ "$1" = "NONE" ]; then
+      echo "pending_eyes: []"
+    else
+      echo "pending_eyes:"
+      local eye
+      for eye in "$@"; do
+        echo "  - ${eye}"
+      done
+    fi
+  } > "$home/ops.yaml"
+}
+mk_pe_ticket pe-resolved resolved '""' "判定眼A: 张三看磁盘水位,回报到票"
+expect 1 "resolved 但判定眼未清 → FAIL" -- \
+  python3 "${S}/check-feature.py" --repo "$PE_REPO" --feature pe-resolved --stage ops
+contains "pending_eyes 未清" "names the unclean pending_eyes"
+
+mk_pe_ticket pe-stuck reproducing '""' NONE
+PE_OUT="$(python3 "${S}/check-feature.py" --repo "$PE_REPO" --feature pe-stuck --stage ops 2>&1)"
+if printf '%s' "$PE_OUT" | grep -q "悬票"; then
+  ok "reproducing 且无判定眼清单 → 悬票 WARN"
+else
+  bad "悬票 WARN 没打（pe-stuck）"
+fi
+# 齐备态：pending_eyes 清空 + status 前进 → 既无 FAIL 也无悬票 WARN
+mk_pe_ticket pe-ok root-caused '""' NONE
+PE_OK_OUT="$(python3 "${S}/check-feature.py" --repo "$PE_REPO" --feature pe-ok --stage ops 2>&1)"
+if printf '%s' "$PE_OK_OUT" | grep -q "悬票"; then
+  bad "齐备票仍被悬票 WARN 误报（pe-ok）"
+else
+  ok "齐备票不误报悬票"
+fi
+rm -rf "$PE_REPO" "$AI_REPO"
+
+say "23e healthcheck MCP token 同源（抽取式实测，不造假 HOME）"
+
+# healthcheck.sh 读的是真实 ~/.claude.json，smoke 不造假 HOME（脚本里
+# HOME 还承担别名/LaunchAgent 检查，假 HOME 会牵连无关检查）。改为抽取
+# healthcheck.sh 里 BEGIN/END 标记之间的 python3 heredoc 块（PYTS），
+# 喂三份假输入实测三态：双 token → WARN+脱敏、单 token → OK、无 token → OK。
+awk '/<<'\''PYTS'\''/{flag=1;next}/^PYTS$/{flag=0}flag' "${S}/healthcheck.sh" > "${TMP}/token-sync.py"
+if [ -s "${TMP}/token-sync.py" ]; then
+  ok "token-sync 块可从 healthcheck.sh 抽取"
+else
+  bad "healthcheck.sh 里抽不出 token-sync 块（标记丢了？）"
+fi
+TS_HOME="${TMP}/ts-home"
+run_ts() {  # run_ts <json-file>; writes fake .claude.json into a HOME and runs the block
+  rm -rf "$TS_HOME"; mkdir -p "$TS_HOME"
+  cp "$1" "${TS_HOME}/.claude.json"
+  HOME="$TS_HOME" python3 "${TMP}/token-sync.py" 2>&1
+}
+cat > "${TMP}/ts-two.json" <<'JSON'
+{"mcpServers": {
+  "digger-mcp": {"headers": {"Authorization": "Bearer token-aaaaaaaaaa"}},
+  "sgm-server": {"headers": {"Authorization": "Bearer token-aaaaaaaaaa"}},
+  "joywatch": {"headers": {"Authorization": "Bearer stale-bbbbbbbbbb"}}
+}}
+JSON
+TS_OUT="$(run_ts "${TMP}/ts-two.json")"
+if printf '%s' "$TS_OUT" | grep -q "WARN mcp token sync: 2 个不同" \
+   && printf '%s' "$TS_OUT" | grep -q "token-a" \
+   && ! printf '%s' "$TS_OUT" | grep -q "token-aaaaaaaaaa"; then
+  ok "双 token → WARN 列名 + 只显前 8 位脱敏"
+else
+  bad "双 token 的 WARN/脱敏不对：$TS_OUT"
+fi
+cat > "${TMP}/ts-one.json" <<'JSON'
+{"mcpServers": {
+  "digger-mcp": {"headers": {"Authorization": "Bearer token-aaaaaaaaaa"}},
+  "sgm-server": {"headers": {"Authorization": "Bearer token-aaaaaaaaaa"}}
+}}
+JSON
+TS_OUT="$(run_ts "${TMP}/ts-one.json")"
+if printf '%s' "$TS_OUT" | grep -q "^OK  mcp token sync: 单一 token"; then
+  ok "单 token → OK"
+else
+  bad "单 token 应 OK：$TS_OUT"
+fi
+cat > "${TMP}/ts-none.json" <<'JSON'
+{"mcpServers": {"codegraph": {}}}
+JSON
+TS_OUT="$(run_ts "${TMP}/ts-none.json")"
+if printf '%s' "$TS_OUT" | grep -q "^OK  mcp token sync"; then
+  ok "无 Authorization 的 server → OK（无 token 可比对）"
+else
+  bad "无 token 应 OK：$TS_OUT"
+fi
+rm -rf "$TS_HOME"
+
 say "24 lessons: experience must pass a gate before it is authority"
 
 LS_REPO="$(mktemp -d)"

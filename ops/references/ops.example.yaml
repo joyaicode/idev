@@ -16,5 +16,8 @@ alert:
   name: order-api-error-spike
   content: "order-api ERROR 5分钟突增 300%"
   notified_at: "2026-12-25T09:05:00+08:00"
+# 降级票判定眼清单：谁+看什么+回报到哪；收口（resolved/handed-off）前必须清空
+pending_eyes:
+  - "宋楠(songnan7): 控制台查实例 kafka-xxx 当前状态(已删除/停机?) -> 回报本票"
 resolved: false
 by: ""

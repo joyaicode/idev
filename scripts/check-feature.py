@@ -463,6 +463,31 @@ def check_instruments_settled(repo: Path, feature: str, errors: list[str]) -> No
         ok("instrument ledger settled (nothing active)")
 
 
+def check_pending_eyes(ops: dict, errors: list[str]) -> None:
+    """pending_eyes 三态（ops-schema.md）：
+
+    - 非空且 status ∈ {resolved, handed-off} → FAIL（判定眼未清不可收口：
+      降级票的判定眼清单还有未回复项，说明深查没做完就关了票）；
+    - 空/缺且 status == reproducing 且无 handoff → 悬票 WARN（降级票没有
+      判定眼清单，不知道在等谁看什么）；
+    - 其余 PASS 不打印。pending_eyes 是可选新字段，老票没有它时只在
+      reproducing+无 handoff 时 WARN（未知字段忽略原则不变）。
+    """
+    eyes = yaml_str_list(ops, "pending_eyes")
+    status = scalar(ops, "status")
+    handoff = scalar(ops, "handoff")
+    if eyes and status in ("resolved", "handed-off"):
+        fail("ops.pending_eyes 未清（%d 条判定眼未回复）但 status=%s —— "
+             "判定眼清单还有未回复项，不准收口；先等眼回来或人工核销"
+             % (len(eyes), status), errors)
+    elif not eyes and status == "reproducing" and not handoff:
+        print(termview.paint("WARN  ", "WARN")
+              + termview.paint(
+                  "ops.pending_eyes 为空且 status=reproducing 且无 handoff —— "
+                  "悬票：降级票没有判定眼清单（谁、看什么、回报到哪），"
+                  "写进 pending_eyes 再继续", "WARN"))
+
+
 def check_ledger_settled(repo: Path, feature: str, errors: list[str]) -> None:
     """resolved passes without a person only on a proven root cause and no open guess."""
     import hypothesis
@@ -1658,6 +1683,7 @@ def check_ops_stage(
     # the resolved path: an active IDEV-DBG log is a fail no matter who
     # would sign the close.
     check_instruments_settled(repo, args.feature, errors)
+    check_pending_eyes(ops, errors)
     if scalar(ops, "resolved") == "true" and scalar(ops, "auto"):
         check_auto_record("ops", ops, tier, root, errors)
         check_ledger_settled(repo, args.feature, errors)

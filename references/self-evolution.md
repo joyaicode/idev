@@ -29,10 +29,16 @@
      ↓
 nudge（有信号才提醒，不刷屏）
      ↓
+[涉及行为/效率的规约变更？先跑实验账，见下节] 
+     ↓
 propose 草稿（脚本或人手）→ grill → 人确认 → land 真源
      ↓
 curator：过期未落地提案 → archived（不硬删）
 ```
+
+### 规约变更实验账（autoresearch 式 keep/discard）
+
+涉及**行为或效率**的规约/定义变更，提案须附实验行：改动前后各跑一次**可比测量**（效率类用 `efficiency-review.py --days N`；断言类用 promptfoo eval；产出质量类用真票 A/B outcome），结果记进 `state/experiments/<date>-<slug>.tsv`（列：`attempt 规约sha 指标值 status 描述`，status 取 `keep`/`discard`/`crash`；该目录**不进 git**——它是实验流水不是权威状态）。指标改进 → keep；持平或变差 → discard 并在提案里说明为何仍要改。**指标只认机器可测的数**（耗时/token/断言通过率/真票 outcome），LLM 打分不认。纯文案/指针/错别字类提案免实验行；「涉及行为」拿不准就跑。模式来自 [karpathy/autoresearch](https://github.com/karpathy/autoresearch) 的固定预算可比实验 + 三态实验账，全形态（agent 过夜自主改代码）见 external-tools.md 的边界记录。
 
 ReAct 关节用尽（`react-exhausted`）或工具失败（`react-tool-fail`）各写一条 inbox，note 带 step、工具名和观察摘要。热标签规则与上面相同：同类非 ok ≥ 2 才问要不要写提案。不改权重，不改配方。
 

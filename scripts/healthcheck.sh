@@ -285,6 +285,50 @@ if [[ -x "$ROOT/scripts/outbound-skills-check.sh" ]]; then
 fi
 
 
+# MCP token consistency: all mcpServers in ~/.claude.json should share one
+# Bearer token. Five servers once carried a stale token while the others had
+# the fresh one, and every probe they answered was misread as a 403 authz
+# gap. Different servers MAY legally hold different credentials, so this is
+# a WARN, never a FAIL — it only says: before diagnosing 403, check that the
+# tokens share a source. Tokens are masked to the first 8 characters.
+# BEGIN_idev_mcp_token_sync (agent-smoke extracts this block by marker)
+mcp_token_out="$(python3 - <<'PYTS'
+import json, pathlib
+try:
+    data = json.loads((pathlib.Path.home() / ".claude.json").read_text(encoding="utf-8"))
+except (OSError, ValueError) as exc:
+    print("WARN mcp token sync: ~/.claude.json 不可读 (%s)" % exc)
+    raise SystemExit(0)
+servers = data.get("mcpServers", {})
+if not isinstance(servers, dict):
+    print("WARN mcp token sync: mcpServers 不是 mapping")
+    raise SystemExit(0)
+by_token = {}
+for name, cfg in (servers.items() if isinstance(servers, dict) else []):
+    if not isinstance(cfg, dict):
+        continue
+    auth = str(cfg.get("headers", {}).get("Authorization", "")).strip()
+    if auth:
+        by_token.setdefault(auth, []).append(name)
+if len(by_token) >= 2:
+    print("WARN mcp token sync: %d 个不同 Bearer token —— 排查 403 前先核对 token 同源性" % len(by_token))
+    for tok, names in sorted(by_token.items()):
+        masked = tok.replace("Bearer ", "")[:8]
+        print("     %s…  -> %s" % (masked, ",".join(sorted(names))))
+elif len(by_token) == 1:
+    tok = next(iter(by_token))
+    names = by_token[tok]
+    print("OK  mcp token sync: 单一 token 覆盖 %d 台 (%s)" % (len(names), ",".join(sorted(names))))
+else:
+    print("OK  mcp token sync: 没有 Authorization header 的 mcpServers（无 token 可比对）")
+PYTS
+)" || true
+printf '%s\n' "$mcp_token_out"
+if printf '%s' "$mcp_token_out" | grep -q '^WARN mcp token sync'; then
+  warn=$((warn + 1))
+fi
+# END_idev_mcp_token_sync
+
 # Weekly LaunchAgents (soft): audit + evolve-review
 check_weekly_agent() {
   local plist="$1" hint="$2" default_label="$3"

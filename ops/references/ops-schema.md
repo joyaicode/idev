@@ -25,6 +25,7 @@
 | `defect_origin` | 空，或人确认后的 `req` \| `arch` \| `code` |
 | `handoff` | `kind=onboard` / `runtime` 填当前产品 `.idev/handoff.yaml` 里的 Skill 名；`feature` / `patrol` / `unknown` 空 |
 | `alert` | 可选；现象由告警带入时必填：`name` / `content` / `notified_at`（告警名、内容原文、通知时间）。是后续观测查询的参数来源 |
+| `pending_eyes` | 可选；降级票的判定眼清单，每条「谁 + 看什么 + 回报到哪」。非空时 status 不许 resolved/handed-off（机检 FAIL）；空且 status=reproducing 且无 handoff → 悬票 WARN |
 | `resolved` | 人改 `true` |
 | `by` | 签字人；AI 不得填 |
 

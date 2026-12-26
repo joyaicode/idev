@@ -45,6 +45,11 @@ python3 scripts/hypothesis.py set --feature <f> --id H1 \
 再与产物差异取交集），每条附可照抄的 `hypothesis.py add` 建议行。**它只提名，不立案**：
 嫌疑文件仍要假设台账与红绿闭环，「动过」不证明「为什么」。
 
+产品仓建过 code-review-graph 图时（见 external-tools.md 第九节），提名清单可用
+`code-review-graph detect-changes` 按 **churn（历史变更频率）** 补一个排序信号——时间窗
+提名「谁动过」，churn 排序「谁老在动」：长期热点文件优先论证。churn 与 risk_score 只当
+排序信号，不改变提名与立案规则；无图时照常只用 suspect-changes。
+
 ### 插桩必须登记、收尾必须清零
 
 运行时取证走有界通道：`instrument.py add` 先挂到一条 H# 上（没有假设拒登），日志里带
