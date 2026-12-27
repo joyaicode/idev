@@ -68,6 +68,13 @@ def opened_per_trace(folders: list[Path], kernel: Path) -> list[set[str]]:
     for folder in folders:
         for path in sorted(folder.glob("*.yaml")):
             trace = safeyaml.mapping(path)
+            if trace is None:
+                # Point the coverage loss at the file (20261227-trace-silent-
+                # drop.md): a broken trace silently lowered the opened sample
+                # before, and the zero-opened verdict was built on that.
+                print(f"SKIP {path.name}: unparseable — opened coverage excludes this trace",
+                      file=sys.stderr)
+                continue
             if trace and isinstance(trace.get("opened"), list):
                 rounds.append({kernel_page(entry, kernel) for entry in trace["opened"]})
     return rounds
