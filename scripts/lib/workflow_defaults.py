@@ -14,11 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from product_marker import resolve_extension_repo  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    yaml = None
+import safeyaml  # noqa: E402
 
 # Step kinds that read a command from workflow-defaults.yaml.
 try:
@@ -79,15 +75,10 @@ def check_recipe(repo: str | Path, recipe_path: str | Path) -> tuple[int, list[s
 
     2 when a required file or key is missing, or extension_root is invalid.
     """
-    if yaml is None:
-        return 2, ["BLOCKED workflow-defaults: PyYAML is required"]
     path = Path(recipe_path)
-    try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        return 2, ["BLOCKED workflow-defaults: cannot read %s: %s" % (path, exc)]
-    if not isinstance(loaded, dict):
-        return 2, ["BLOCKED workflow-defaults: %s is not a mapping" % path]
+    loaded = safeyaml.mapping(path)
+    if loaded is None:
+        return 2, ["BLOCKED workflow-defaults: %s is unreadable or not a mapping" % path]
     keys = required_keys(loaded)
     if not keys:
         return 0, []
@@ -101,12 +92,9 @@ def check_recipe(repo: str | Path, recipe_path: str | Path) -> tuple[int, list[s
             "BLOCKED workflow-defaults: missing %s (read the extension root, not a second copy)"
             % dest
         ]
-    try:
-        data = yaml.safe_load(dest.read_text(encoding="utf-8"))
-    except OSError as exc:
-        return 2, ["BLOCKED workflow-defaults: cannot read %s: %s" % (dest, exc)]
-    if not isinstance(data, dict):
-        return 2, ["BLOCKED workflow-defaults: %s is not a mapping" % dest]
+    data = safeyaml.mapping(dest)
+    if data is None:
+        return 2, ["BLOCKED workflow-defaults: %s is unreadable or not a mapping" % dest]
     missing = []
     for key in keys:
         value = _lookup(data, key)

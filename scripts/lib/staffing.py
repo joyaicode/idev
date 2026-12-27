@@ -433,8 +433,9 @@ def _people_file(path: Path):
 
 
 def _yaml(path: Path):
+    """People/staffing files are list-or-mapping; safeyaml answers mappings only."""
     try:
-        import yaml
+        import yaml  # noqa: PLC0415 - local so a staffing-only import stays cheap
     except ImportError:
         return "broken"
     try:

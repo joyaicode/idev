@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import json
 import os
 import re
@@ -54,6 +53,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import delegation_return  # noqa: E402
+import fingerprint  # noqa: E402
 import idev_bin  # noqa: E402
 import java_hygiene  # noqa: E402
 import kind_agents  # noqa: E402
@@ -161,11 +161,8 @@ def checker_version() -> str:
     files = [Path(__file__).resolve()]
     files += [lib / name for name in ("kind_agents.py", "_generated_kinds.py", "delegation_return.py", "java_hygiene.py", "java_rewrite.py")]
     files += sorted(delegation_return.SCHEMA_DIR.glob("*.schema.json"))
-    digest = hashlib.sha256()
-    for path in files:
-        if path.is_file():
-            digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes())
-    return digest.hexdigest()[:12]
+    # [:12] is the stored form (records' `checker`); keep it exactly.
+    return fingerprint.digest_short(fingerprint.multi_file_digest(files), 12)
 
 
 def report_status(record: dict) -> str:
@@ -203,9 +200,12 @@ def duration_of(record: dict) -> int | None:
         return None
 
 
-def human_secs(seconds: int | None) -> str:
+def human_secs(seconds: int | float | None) -> str:
     if seconds is None:
         return "-"
+    # duration_s may carry sub-second precision (round(ms/1000, 3)); the
+    # minute branch's :02d cannot format a float, so floor once up front.
+    seconds = int(seconds)
     if seconds < 60:
         return f"{seconds}s"
     return f"{seconds // 60}m{seconds % 60:02d}s"
@@ -1986,7 +1986,17 @@ def main() -> int:
     args = parser.parse_args()
     if args.repo is None and os.environ.get("IDEV_PRODUCT_REPO"):
         args.repo = Path(os.environ["IDEV_PRODUCT_REPO"])
-    return args.fn(args)
+    # Same top-level exit as workflow.py main: a Blocked-shaped refusal is
+    # a normal outcome, and a bare traceback here is stderr the Go channel
+    # cannot parse. Everything else keeps raising — swallowed exceptions
+    # are how a broken write starts looking like a successful one.
+    try:
+        return args.fn(args)
+    except SystemExit:
+        raise
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        print(f"BLOCKED {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

@@ -15,10 +15,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+# No marker, no yaml: load_marker degrades to {} when PyYAML is absent —
+# same "not opted in" answer as no marker file, which every caller of this
+# module already handles. (safeyaml hard-exits by design; this module's
+# contract is "unmarked repo is a normal state".)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import yaml
-except ImportError:
-    yaml = None
+    import safeyaml  # noqa: E402
+except SystemExit:
+    safeyaml = None  # type: ignore[assignment]
 
 SKIP_DIRS = {
     ".git",
@@ -42,16 +47,13 @@ from roots import kernel_root  # noqa: E402
 
 def load_marker(repo: str | Path) -> dict[str, Any]:
     """Return a normalized marker, or {} when the repo has not opted in."""
-    if yaml is None or not repo:
+    if not repo or safeyaml is None:
         return {}
     path = Path(repo) / ".idev" / "marker.yaml"
     if not path.is_file():
         return {}
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError:
-        return {}
-    if not isinstance(data, dict):
+    data = safeyaml.mapping(path)
+    if data is None:
         return {}
     if str(data.get("marker") or "").strip() != "idev":
         return {}

@@ -19,7 +19,6 @@ can refuse a plan.yaml or hypotheses.yaml that an agent touched.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import re
 import subprocess
@@ -27,6 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import fingerprint  # noqa: E402
 import kind_agents  # noqa: E402
 import safeyaml  # noqa: E402
 
@@ -109,7 +109,8 @@ def _load(path: Path) -> dict:
 def _fingerprint(path: Path) -> str:
     if not path.is_file():
         return ""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # Full 64 chars: fanout gate cards diff these against each other.
+    return fingerprint.file_sha256(path)
 
 
 def _accepted(case: dict) -> bool:

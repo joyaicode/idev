@@ -42,7 +42,15 @@ import argparse
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import safeyaml  # noqa: E402
+
+# Recomputing gate.go's exact state text needs raw safe_dump with
+# sort_keys=True — the literal brief block the Go gate hashes. safeyaml.dump
+# is the ledger dialect (sort_keys=False); using it here would calibrate a
+# different gate. The records themselves are mappings and go through
+# safeyaml; only this byte-parity dump stays on safe_dump.
+import yaml  # noqa: E402
 
 HARVEST_TAG = "harvested"  # case files carry provenance, never lose it
 
@@ -73,13 +81,13 @@ def harvest(root: Path) -> list[dict]:
     for taskdir in sorted(root.rglob(".idev/task")):
         repo = taskdir.relative_to(root).parts[0]
         for rec_path in sorted(taskdir.glob("*/workflow/delegations/*.yaml")):
-            try:
-                rec = yaml.safe_load(rec_path.read_text())
-            except Exception as exc:  # noqa: BLE001 — a broken record is a skip
-                print(f"SKIP (parse) {rec_path}: {exc}", file=sys.stderr)
+            data = safeyaml.mapping(rec_path)
+            if data is None:
+                # A delegation record that will not parse is a skip; one
+                # broken record must not lose the other nineteen.
+                print(f"SKIP (parse) {rec_path}", file=sys.stderr)
                 continue
-            if not isinstance(rec, dict):
-                continue
+            rec = data
             brief = rec.get("brief") or {}
             report = rec.get("report") or {}
             raw = report.get("raw") or ""

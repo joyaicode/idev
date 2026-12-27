@@ -15,11 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from product_marker import load_marker, resolve_extension_repo  # noqa: E402
 from product_sink import product_repo  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    yaml = None
+import safeyaml  # noqa: E402
 
 STAGES = (
     "req-review",
@@ -63,19 +59,14 @@ def load_stage_map(repo: Path) -> dict[str, list[tuple[str, list[str] | None]]] 
     A string entry applies to every product id. `{path, products}` applies
     only when the session marker id is in that list.
     """
-    if yaml is None:
-        _fail("stage-extensions requires PyYAML")
     if not repo or not load_marker(repo):
         return None
     path = repo / ".idev" / "extensions.yaml"
     if not path.is_file():
         return {}
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        _fail("cannot read %s: %s" % (path, exc))
-    if not isinstance(data, dict):
-        _fail("%s: not a mapping" % path)
+    data = safeyaml.mapping(path)
+    if data is None:
+        _fail("%s: unreadable or not a mapping" % path)
     if data.get("schema_version") != 1:
         _fail("%s: schema_version must be 1" % path)
     stages = data.get("stages") or {}

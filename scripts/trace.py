@@ -13,6 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from kind_agents import AGENTS  # noqa: E402
 from product_sink import product_repo, sink_dir  # noqa: E402
+import fingerprint  # noqa: E402
+import safeyaml  # noqa: E402
 import session_transcript  # noqa: E402
 import workflow_spec  # noqa: E402
 
@@ -933,7 +935,6 @@ def previous_until(folder: Path) -> dt.datetime | None:
 
 def round_facts(repo: Path, since: dt.datetime | None, until: dt.datetime) -> tuple[list[dict], list[dict]]:
     """The delegation records and step records that landed in (since, until]."""
-    import yaml  # noqa: PLC0415 - only append reads records
     import record_paths  # noqa: PLC0415
     from workflow_spec import gate_type  # noqa: PLC0415
 
@@ -941,12 +942,11 @@ def round_facts(repo: Path, since: dt.datetime | None, until: dt.datetime) -> tu
         return when is not None and (since is None or when > since) and when <= until
 
     def load(path: Path) -> dict | None:
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
-            return None
+        # safeyaml: one broken record must not take down the whole view —
+        # a timeline that raises on the third record of twenty is useless
+        # exactly when you need it most.
+        data = safeyaml.mapping(path)
         return data if isinstance(data, dict) else None
-
     pairs = []
     for pattern in record_paths.REPO_GLOBS:
         for path in repo.glob(pattern):
@@ -1093,7 +1093,6 @@ def resume_pack(text: str, rounds: int, ctx: int) -> Path | None:
     try:
         import doc_home
         import read_ledger
-        import yaml as yaml_mod
 
         feature = field(text, "feature") or ""
         if not feature or feature == "-":
@@ -1105,8 +1104,12 @@ def resume_pack(text: str, rounds: int, ctx: int) -> Path | None:
         run_path = ticket / "workflow" / "run.yaml"
         if not run_path.is_file():
             return None
-        run = yaml_mod.safe_load(run_path.read_text(encoding="utf-8")) or {}
-        if not isinstance(run, dict):
+        # run.yaml is conductor-written, but resume is best-effort by
+        # contract: a broken run reads as "no bundle", never a failed trace.
+        # mapping() also answers "is it a mapping" — the unparsable test
+        # file ("steps: [") must land here too, not produce a bundle from {}.
+        run = safeyaml.mapping(run_path)
+        if run is None:
             return None
         steps = run.get("steps") or []
         open_ids = [
@@ -1138,10 +1141,9 @@ def resume_pack(text: str, rounds: int, ctx: int) -> Path | None:
             bundle["timeline_events"] = events
         dest = ticket / "workflow" / "resume.yaml"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        body = yaml_mod.safe_dump(
-            bundle, allow_unicode=True, sort_keys=False, default_flow_style=False,
-        )
-        dest.write_text(body, encoding="utf-8")
+        # safeyaml.dump renders this bundle byte-identically to the old
+        # yaml_mod.safe_dump(..., sort_keys=False, default_flow_style=False).
+        dest.write_text(safeyaml.dump(bundle), encoding="utf-8")
         return dest
     except Exception:
         return None
@@ -1170,8 +1172,6 @@ def _resume_events(repo: Path, feature: str) -> list[dict]:
     replays the bodies, and the bundle only says where they are.
     """
     try:
-        import safeyaml
-
         base = (repo / ".idev" / "timeline") if repo is not None else None
         if base is None:
             return []
@@ -1511,8 +1511,6 @@ def merge_reads(folder: Path, text: str) -> list[str]:
     to say so.
     """
     try:
-        import hashlib
-
         import doc_home
         import read_ledger
 
@@ -1558,7 +1556,7 @@ def merge_reads(folder: Path, text: str) -> list[str]:
             span = f"{rel_posix}:1:{total}"
             if (step, span) in known:
                 continue
-            digest = hashlib.sha256(full.read_bytes()).hexdigest()
+            digest = fingerprint.file_sha256(full)
             read_ledger.note(ticket, step, span, digest)
             known.add((step, span))
             noted.append(span)

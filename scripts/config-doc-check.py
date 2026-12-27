@@ -10,10 +10,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import safeyaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "references" / "extension-config.md"
@@ -53,17 +51,19 @@ def main() -> int:
         _need(text, key, errors)
     if text.count("```yaml") < 3:
         errors.append("extension-config.md needs one yaml example per file")
-    if yaml is not None:
-        for path in sorted((ROOT / "workflows").glob("*.yaml")):
-            loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-            if not isinstance(loaded, dict):
+    for path in sorted((ROOT / "workflows").glob("*.yaml")):
+        # A recipe that does not parse is a check-shaped FAIL, not a crash
+        # of the whole doc check.
+        loaded = safeyaml.mapping(path)
+        if loaded is None:
+            errors.append("%s: unreadable or not a mapping" % path)
+            continue
+        for param in loaded.get("params") or []:
+            if not isinstance(param, dict) or param.get("from") != "product":
                 continue
-            for param in loaded.get("params") or []:
-                if not isinstance(param, dict) or param.get("from") != "product":
-                    continue
-                key = str(param.get("product_key") or param.get("name") or "").strip()
-                if key:
-                    _need(text, key, errors)
+            key = str(param.get("product_key") or param.get("name") or "").strip()
+            if key:
+                _need(text, key, errors)
     if errors:
         for item in errors:
             print("FAIL " + item, file=sys.stderr)

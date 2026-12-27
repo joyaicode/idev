@@ -21,12 +21,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import fingerprint  # noqa: E402
 import kind_agents  # noqa: E402
 import safeyaml  # noqa: E402
 import workflow_spec  # noqa: E402
@@ -205,11 +205,8 @@ def _norm(text: str) -> str:
 
 
 def file_hash(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    # Full 64 chars: `bound` pins these and every stored record must match.
+    return fingerprint.file_sha256(path)
 
 
 def _hex64(text: str) -> bool:

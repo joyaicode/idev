@@ -94,6 +94,39 @@ DRAFT="${OUT}/efficiency-draft.md"
   cat "$TMP/report.md"
 } > "$TMP/draft.md"
 
+# Inbox echo: each HIT shape lands as a tag-stamped inbox entry so a shape
+# recurring across days accumulates toward verify/SKILL.md §5's
+# "same tag >= 2 -> propose". The draft stays the human-facing report; the
+# inbox entry is the part the self-evolution loop can count. Not a
+# gate, not a decision — a tally. Dry-run writes nothing here either.
+if [ -n "${HITS}" ] && [ "$DRY" != "1" ]; then
+  INBOX_DIR="$(python3 - "$ROOT" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1] + "/scripts/lib")
+import product_sink
+print(product_sink.sink_dir("inbox"))
+PY
+)"
+  mkdir -p "$INBOX_DIR"
+  STAMP="$(date +%Y%m%dT%H%M%S%3N)"
+  printf '%s\n' "$HITS" | sed 's/^HIT //' | cut -d: -f1 | while read -r TAG; do
+    [ -n "$TAG" ] || continue
+    F="$INBOX_DIR/efficiency-$TAG--$STAMP.yaml"
+    # One file per shape per run; a rerun the same second does not clobber.
+    [ -e "$F" ] && F="$INBOX_DIR/efficiency-$TAG--$STAMP-$RANDOM.yaml"
+    {
+      echo "schema_version: 1"
+      echo "feature: '-'"
+      echo "status: pending"
+      echo "tags:"
+      echo "- efficiency"
+      echo "- $TAG"
+      echo "note: 'efficiency-cycle HIT; report: state/reviews/efficiency-latest.md; draft: state/reviews/efficiency-draft.md'"
+    } > "$F"
+    echo "inbox $F"
+  done
+fi
+
 if [ "$DRY" = "1" ]; then
   echo "DRY-RUN: would write $OUT/efficiency-latest.md, $OUT/efficiency-status.env, $DRAFT, $PREVIOUS"
   printf 'signal=%s\n%s\n' "${SIGNAL_LINE:-no}" "$HITS"

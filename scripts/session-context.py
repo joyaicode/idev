@@ -21,17 +21,26 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from doc_home import homes  # noqa: E402
-from product_marker import load_marker, resolve_extension_repo  # noqa: E402
+# The PyYAML-absent degradation contract: product_marker and safeyaml both
+# hard-exit when PyYAML is missing (right for the kernel's own entry points),
+# but this view historically degraded to "no marker, no recipe doc, no
+# defaults" instead, and coding-scan's sandboxed-HOME lane relies on that
+# (/usr/bin/python3 without a user site-packages loses pyyaml there).
+# Catch the exit, read nothing, print everything else.
+try:
+    import product_marker  # noqa: E402
+    from product_marker import load_marker, resolve_extension_repo  # noqa: E402
+except SystemExit:
+    load_marker = resolve_extension_repo = None  # type: ignore[assignment]
 from product_sink import product_repo  # noqa: E402
 from roots import kernel_root as roots_kernel_root  # noqa: E402
 import prior_art  # noqa: E402
+try:
+    import safeyaml  # noqa: E402
+except SystemExit:
+    safeyaml = None  # type: ignore[assignment]
 import show_me  # noqa: E402
 import vue_skills  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    yaml = None
 
 SCENARIO_STAGES = {
     "S1": ("req-review",),
@@ -119,7 +128,10 @@ def lookup(data: object, dotted: str) -> str | None:
 
 
 def resolve_recipe(repo: Path, workflow: str) -> Path | None:
-    pages, err = resolve_extension_repo(repo)
+    if resolve_extension_repo is None:
+        pages, err = None, ""
+    else:
+        pages, err = resolve_extension_repo(repo)
     if err:
         print("FAIL " + err, file=sys.stderr)
         raise SystemExit(2)
@@ -135,13 +147,12 @@ def resolve_recipe(repo: Path, workflow: str) -> Path | None:
 
 def recipe_doc(recipe: Path) -> tuple[Path | None, str]:
     """The recipe's ``doc:`` page, relative to the directory holding ``workflows/``."""
-    if yaml is None:
+    if safeyaml is None:
         return None, ""
-    try:
-        data = yaml.safe_load(recipe.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        return None, "%s: %s" % (recipe, exc)
-    doc = data.get("doc") if isinstance(data, dict) else None
+    data = safeyaml.mapping(recipe)
+    if data is None:
+        return None, "%s: unreadable or not a mapping" % recipe
+    doc = data.get("doc")
     if not doc:
         return None, ""
     page = recipe.parent.parent / str(doc)
@@ -265,16 +276,13 @@ def emit_pages(repo: Path, stages: list[str], product: str) -> int:
 
 
 def load_defaults(pages: Path | None) -> tuple[Path | None, dict]:
-    if pages is None or yaml is None:
+    if pages is None or safeyaml is None:
         return None, {}
     path = pages / ".idev" / "workflow-defaults.yaml"
     if not path.is_file():
         return None, {}
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError:
-        return path, {}
-    if not isinstance(data, dict):
+    data = safeyaml.mapping(path)
+    if data is None:
         return path, {}
     return path, data
 
@@ -361,7 +369,10 @@ def main(argv: list[str] | None = None) -> int:
         print(found)
         return 0
     if args.print_key == "lint":
-        pages, err = resolve_extension_repo(repo)
+        if resolve_extension_repo is None:
+            pages, err = None, ""
+        else:
+            pages, err = resolve_extension_repo(repo)
         if err:
             print("FAIL " + err, file=sys.stderr)
             return 2
@@ -382,12 +393,17 @@ def main(argv: list[str] | None = None) -> int:
         print("" if found_homes is None else found_homes["deliver"])
         return 0
 
-    marker = load_marker(repo) or {}
-    product = args.product.strip() or str(marker.get("id") or "")
-    pages, err = resolve_extension_repo(repo)
+    if resolve_extension_repo is None:
+        # PyYAML-absent degraded mode (see the import block): no marker can
+        # be read, so the marker-derived lines say nothing instead of dying.
+        marker, pages, err = {}, None, ""
+    else:
+        marker = load_marker(repo) or {}
+        pages, err = resolve_extension_repo(repo)
     if err:
         print("FAIL " + err, file=sys.stderr)
         return 2
+    product = args.product.strip() or str(marker.get("id") or "")
     layout = found_homes["layout"] if found_homes else ""
     print("LAYOUT %s" % (layout or "unknown"))
     print("TICKET %s" % (found_homes["task"] if found_homes else "NONE"))

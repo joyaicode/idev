@@ -15,13 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safeyaml  # noqa: E402
 from doc_home import homes  # noqa: E402
 from ticket_yaml import TicketYamlError, load_ticket_yaml  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    yaml = None
 
 CLAIM_LINE = re.compile(
     r"(?m)^(?:-\s*)?主张:\s*(.+?)\s*\|\s*来源:\s*(\S+)(?:\s*\|\s*主题:\s*(\S+))?\s*$"
@@ -71,22 +67,19 @@ def contains(path: Path, sentence: str) -> bool:
 
 def load_index(ticket: Path) -> list[dict]:
     path = ticket / "claims.yaml"
-    if not path.is_file() or yaml is None:
+    if not path.is_file():
         return []
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    # Bad yaml is a normal event here: an unparseable index reads as
+    # empty rather than killing calibrate/guard for the whole ticket.
+    data = safeyaml.mapping(path) or {}
     records = data.get("records") or []
     return [r for r in records if isinstance(r, dict)]
 
 
 def dump_index(ticket: Path, feature: str, records: list[dict]) -> None:
-    if yaml is None:
-        raise SystemExit("claims: PyYAML is required to write claims.yaml")
     path = ticket / "claims.yaml"
     payload = {"feature": feature, "records": records}
-    path.write_text(
-        yaml.safe_dump(payload, allow_unicode=True, sort_keys=False),
-        encoding="utf-8",
-    )
+    path.write_text(safeyaml.dump(payload), encoding="utf-8")
 
 
 def slice_records(repo: Path, ticket: Path) -> tuple[list[dict], str]:

@@ -803,7 +803,7 @@ def check_human_spec(
         if legacy_body and legacy_body not in modern.read_text(encoding="utf-8"):
             fail(
                 "both spec spellings exist and the legacy one has body; "
-                "run: python3 scripts/check-feature.py repair --feature %s --spec" % feature,
+                "run: python3 scripts/check-feature.py --feature %s --stage req --repair-spec" % feature,
                 errors,
             )
     spec = modern if modern.is_file() else legacy

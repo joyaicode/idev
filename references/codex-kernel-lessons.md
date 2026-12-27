@@ -1,5 +1,7 @@
 # 从 Codex 内核借来的四件事（以及不借的部分）
 
+> Go/Python 成对双实现（signoff、run.yaml、delegation 留痕等）的现状与退场条件一览，见 [go-python-pairs.md](go-python-pairs.md)。
+
 来源：`openai/codex` 源码（`codex-rs/core`，HEAD `4c7187e`）+ 本机
 `codex-cli 0.177.4`。只提炼能变成 idev 既有账本上一条可机检规则的部分；
 不做第二套 agent 运行时。

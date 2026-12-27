@@ -1809,8 +1809,13 @@ printf 'legacy only line\n' > "$BOTH/docs/specs/both-demo.md"
 mkdir -p "$BOTH/.idev/task/both-demo/review/lens/req-review"
 printf '%s\n' 'LENS: product  FINDINGS: 0' '' '零 finding' '' 'KNOWLEDGE: 3 轮' 'UNPROVEN: 无' 'READ: baseline.yaml' \
   > "$BOTH/.idev/task/both-demo/review/lens/req-review/product.md"
+# Dual spec spellings are reported, not merged in place (2026-12-27: the
+# checker stopped being a second spec writer). The explicit repair does the
+# collapse; the check then passes on the single conforming file.
 (cd "$BOTH" && python3 "${ROOT}/check-feature.py" --repo "$BOTH" --feature both-demo --stage req-review) \
-  || { rm -rf "$BOTH"; fail "both spec copies should pass after collapse"; }
+  && { rm -rf "$BOTH"; fail "dual spec spellings should be reported, not silently pass"; }
+(cd "$BOTH" && python3 "${ROOT}/check-feature.py" --repo "$BOTH" --feature both-demo --stage req-review --repair-spec) \
+  || { rm -rf "$BOTH"; fail "both spec copies should pass after repair"; }
 test ! -e "$BOTH/docs/specs/both-demo.md" || { rm -rf "$BOTH"; fail "legacy spec file should be removed"; }
 grep -q 'canonical line' "$BOTH/docs/spec/both-demo.md" \
   || { rm -rf "$BOTH"; fail "conforming spec lost its own text"; }

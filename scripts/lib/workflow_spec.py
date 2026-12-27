@@ -1199,7 +1199,7 @@ def _people_files() -> list:
 def _read_people(path: Path):
     """The names in one file, or None when the file cannot be read."""
     try:
-        import yaml  # noqa: PLC0415
+        import yaml  # noqa: PLC0415 - people.yaml is a list-or-mapping, safeyaml is mappings-only
 
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except Exception:

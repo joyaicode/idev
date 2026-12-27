@@ -453,11 +453,6 @@ def cmd_questions(args: argparse.Namespace) -> int:
     allowlist 对上即命中（相等 / endswith 任一方向）。输出计数与逐条
     PASS/MISS，退出码 0/1 —— 与 doctor 同级，不进任何门禁。
     """
-    try:
-        import yaml
-    except ImportError:
-        print("PyYAML not available", file=sys.stderr)
-        return 2
     questions_path = Path(args.questions) if args.questions else QUESTIONS_PATH
     if not questions_path.is_file():
         print(f"questions: {questions_path} not found", file=sys.stderr)
@@ -467,7 +462,21 @@ def cmd_questions(args: argparse.Namespace) -> int:
     if _sync_repo(repo) is None:
         print(f"no whitelist for repo '{name}'", file=sys.stderr)
         return 1
-    questions = yaml.safe_load(questions_path.read_text(encoding="utf-8")) or []
+    try:
+        text = questions_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"questions: cannot read {questions_path}: {exc}", file=sys.stderr)
+        return 2
+    import yaml  # noqa: PLC0415 - questions is a list, safeyaml is mappings-only
+
+    try:
+        loaded = yaml.safe_load(text)
+    except yaml.YAMLError:
+        loaded = None
+    if not isinstance(loaded, list):
+        print(f"questions: {questions_path} unreadable or not a list", file=sys.stderr)
+        return 2
+    questions = loaded
     if not questions:
         print("questions: empty question set", file=sys.stderr)
         return 2

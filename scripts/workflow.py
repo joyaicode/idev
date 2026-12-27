@@ -52,6 +52,7 @@ import idev_bin as idev_exe  # noqa: E402
 import kind_agents  # noqa: E402
 import read_ledger  # noqa: E402
 import record_paths  # noqa: E402
+import fingerprint  # noqa: E402
 import safeyaml  # noqa: E402
 import drive_mode  # noqa: E402
 import step_packet  # noqa: E402
@@ -82,7 +83,7 @@ from workflow_spec import (  # noqa: E402
 import workflow_spec  # noqa: E402  (module constants: AUTO_STAGE_CURRENT, CHECK_STAGES)
 
 try:
-    import yaml
+    import yaml  # noqa: E402 - load_yaml parses person/agent-authored run files
 except ImportError:
     yaml = None
 
@@ -111,7 +112,15 @@ def now() -> str:
 def load_yaml(path: Path) -> Any:
     if yaml is None:
         raise SystemExit("workflow.py requires PyYAML")
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        # A run.yaml a person or agent broke must surface as a Blocked
+        # ("unreadable"), not as a traceback the Go channel cannot parse.
+        # (Not safeyaml.mapping: run.yaml can legitimately hold any shape,
+        # and mapping() would flatten a broken file and a list to the
+        # same None, losing the distinction the callers above rely on.)
+        raise Blocked(f"{path} is unreadable ({exc})") from exc
 
 
 def dump_yaml(path: Path, data: Any) -> None:
@@ -200,7 +209,8 @@ def bind_params(recipe: dict, given: dict[str, str], repo: Path | None, deliver:
 
 
 def recipe_digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    # [:16] is the stored form (run.yaml recipe_digest); keep it exactly.
+    return fingerprint.digest_short(fingerprint.file_sha256(path), 16)
 
 
 def run_path_for(recipe: dict, feature: str, repo: Path | None) -> Path:

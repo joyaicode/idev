@@ -14,11 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from product_marker import is_marked, resolve_extension_repo  # noqa: E402
 from roots import kernel_root  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    yaml = None
+import safeyaml  # noqa: E402
 
 
 def install_product() -> Path | None:
@@ -56,20 +52,16 @@ def warn_repo(repo: Path) -> int:
     if pages is None:
         print("OK  no idev marker")
         return 0
-    if yaml is None:
-        print("FAIL product-layout requires PyYAML", file=sys.stderr)
-        return 1
+    if pages is None:
+        print("OK  no idev marker")
+        return 0
     defaults = pages / ".idev" / "workflow-defaults.yaml"
     if not defaults.is_file():
         print("OK  no workflow-defaults")
         return 0
-    try:
-        data = yaml.safe_load(defaults.read_text(encoding="utf-8"))
-    except OSError as exc:
-        print("FAIL cannot read %s: %s" % (defaults, exc), file=sys.stderr)
-        return 1
-    if not isinstance(data, dict):
-        print("FAIL %s: not a mapping" % defaults, file=sys.stderr)
+    data = safeyaml.mapping(defaults)
+    if data is None:
+        print("FAIL %s: unreadable or not a mapping" % defaults, file=sys.stderr)
         return 1
     coding = str(data.get("coding_root") or "").strip()
     products = data.get("products") or {}

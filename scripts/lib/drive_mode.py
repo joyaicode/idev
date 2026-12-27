@@ -7,9 +7,21 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
+
+# This module is imported both as lib.drive_mode (scripts/ on the path) and
+# directly (lib/ on the path); make its sibling safeyaml importable either way.
+# PyYAML-absent machines are a supported state here (see _load_yaml): safeyaml
+# hard-exits on import in that world, so degrade to the local fallback instead
+# of taking down every importer — session-context and coding-scan rely on it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import safeyaml  # noqa: E402
+except SystemExit:
+    safeyaml = None  # type: ignore[assignment]
 
 MODES = ("assisted", "auto")
 DEFAULT_MODE = "assisted"
@@ -73,13 +85,14 @@ SOLO_RELAXABLE_HOLDS = (
     "reopen",
 )
 
-try:
-    import yaml
-except ImportError:  # pragma: no cover
-    yaml = None
-
-
 def _load_yaml(path: Path) -> dict:
+    # safeyaml with a PyYAML-absent fallback retained: this module's
+    # contract is "a machine without PyYAML still gets drive decisions",
+    # which safe_load cannot honor on its own.
+    try:
+        import yaml  # noqa: PLC0415 - deliberate fallback, see comment
+    except ImportError:
+        yaml = None
     if yaml is None or not path.is_file():
         return {}
     try:
@@ -100,7 +113,9 @@ def _dump_yaml(path: Path, data: dict) -> None:
     import fcntl
 
     def _render() -> str:
-        if yaml is None:
+        try:
+            import yaml  # noqa: PLC0415 - same deliberate fallback as _load_yaml
+        except ImportError:
             return "".join(f"{k}: {data[k]}\n" for k in data)
         return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
@@ -732,7 +747,9 @@ def settle_verify_feedback(repo: Path, feature: str) -> Path | None:
         import safeyaml  # noqa: WPS433
 
         safeyaml.save_locked(path, mutate)
-    except ImportError:
+    except (ImportError, SystemExit):
+        # ImportError: no safeyaml beside this module. SystemExit: safeyaml
+        # is present but PyYAML is not — same degraded lane, same fallback.
         _dump_yaml(path, payload)
         wrote["ok"] = True
     return path if wrote["ok"] else None
@@ -787,8 +804,9 @@ def settle_scope_debt(repo: Path, feature: str) -> Path | None:
         import safeyaml  # noqa: WPS433
 
         safeyaml.save_locked(path, mutate)
-    except ImportError:
-        # Only a missing safeyaml degrades to the locked _dump_yaml above;
+    except (ImportError, SystemExit):
+        # Only a missing safeyaml (ImportError) or a safeyaml whose PyYAML
+        # is absent (SystemExit) degrades to the locked _dump_yaml above;
         # a real write error must surface, not silently lose the lock.
         data = _load_yaml(path)
         data = mutate(data if isinstance(data, dict) else {})

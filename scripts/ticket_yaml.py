@@ -2,13 +2,16 @@
 """Load deliver / verify / ops ticket YAML. Not a semantic / falsifiability judge."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import safeyaml  # noqa: E402
+
+# Only for re-raising a parse failure with the parser's own words — see
+# load_ticket_yaml. safeyaml still answers the mapping question.
+import yaml  # noqa: E402
 
 
 class TicketYamlError(Exception):
@@ -24,16 +27,20 @@ def as_str(value: Any) -> str:
 
 
 def load_ticket_yaml(path: Path) -> dict:
-    if yaml is None:
-        raise SystemExit("check-feature requires PyYAML (python3 -c 'import yaml')")
-    text = path.read_text(encoding="utf-8")
     try:
-        data = yaml.safe_load(text)
-    except yaml.YAMLError as exc:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
         raise TicketYamlError("%s: %s" % (path, exc)) from exc
+    data = safeyaml.mapping_from_text(text)
     if data is None:
-        return {}
-    if not isinstance(data, dict):
+        # Not a mapping (scalar, list) or unparseable: both are ticket
+        # shapes a gate must refuse loudly, not read as something else.
+        # Keep the parser's own words for the unparseable case — selfcheck's
+        # "while parsing" lock reads them.
+        try:
+            yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise TicketYamlError("%s: %s" % (path, exc)) from exc
         raise TicketYamlError("%s: ticket YAML must be a mapping" % path)
     return data
 

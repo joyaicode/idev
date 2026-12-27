@@ -125,12 +125,16 @@ def book_reports(kernel: Path) -> list[Path]:
     Programming landed without a separate report. Neither is a gap report, so
     --all-books does not guess their meaning from similarly-shaped numbers.
 
-    The notes moved off-repo to ~/idev-books (2026-12-27); the in-repo
-    spelling stays as the fallback so an old checkout still works.
+    Resolution order: a notes dir inside this kernel tree (test fixtures and
+    old checkouts), then the off-repo home ~/idev-books (2026-12-27).
     """
+    in_repo = kernel / "scripts" / "docs" / "notes"
+    if in_repo.is_dir() and any(in_repo.glob("*.md")):
+        return sorted(in_repo.glob("*-精读缺口.md"))
     external = Path.home() / "idev-books" / "notes"
-    base = external if external.is_dir() else kernel / "scripts" / "docs" / "notes"
-    return sorted(base.glob("*-精读缺口.md"))
+    if external.is_dir():
+        return sorted(external.glob("*-精读缺口.md"))
+    return sorted(in_repo.glob("*-精读缺口.md"))
 
 
 # A "真缺口" entry is landed when its body carries one of these markers —

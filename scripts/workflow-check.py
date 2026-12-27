@@ -13,22 +13,29 @@ import re
 import sys
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
-
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import safeyaml  # noqa: E402
 import workflow_compose  # noqa: E402
 from workflow_spec import check_catalog, check_recipe, check_run, check_tool_refs  # noqa: E402
 
 
 def load(path: Path):
-    text = path.read_text(encoding="utf-8")
-    if yaml is None:
-        # minimal fallback: refuse without pyyaml
-        raise SystemExit("workflow-check requires PyYAML (python3 -c 'import yaml')")
-    return yaml.safe_load(text)
+    """Parse one recipe/run file, or raise SystemExit with the parse error.
+
+    This is the checker: a file that does not parse is a FAIL with the
+    parser's own words, never a traceback — the same refusal shape the
+    kernel's other entry points print.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit(f"workflow-check cannot read {path}: {exc}") from exc
+    data = safeyaml.mapping_from_text(text)
+    if data is None:
+        # Not a mapping: a scalar/list recipe is a contract violation; a
+        # broken one is a parse error. Both fail here with one message.
+        raise SystemExit(f"workflow-check: {path} is unparseable or its top level is not a mapping")
+    return data
 
 
 # Latin words in an utterance that are not product names.

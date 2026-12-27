@@ -11,11 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import doc_home  # noqa: E402
 from product_sink import product_repo  # noqa: E402
-
-try:
-    import yaml
-except ImportError:
-    raise SystemExit("ticket-metrics requires PyYAML")
+import safeyaml  # noqa: E402
 
 REOPEN_RE = re.compile(r"(解除密封|reopen)", re.I)
 OVERTURN_RE = re.compile(r"(作废|推翻|回退|rewind|overturn|invalidate)", re.I)
@@ -29,11 +25,9 @@ def parse_at(s):
 
 
 def load(p: Path):
-    try:
-        d = yaml.safe_load(p.read_text(encoding="utf-8", errors="replace"))
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    # Facts only: a broken trace or deliver.yaml reads as "unknown", never
+    # as a crash of the whole metrics table.
+    return safeyaml.mapping(p) or {}
 
 
 def find_repo(arg: str | None) -> Path | None:

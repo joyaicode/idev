@@ -23,11 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import roots  # noqa: E402
-
-try:
-    import yaml
-except ImportError:  # pragma: no cover
-    raise SystemExit("BLOCKED pyyaml is required (the idev contracts are all yaml)")
+import safeyaml  # noqa: E402
 
 ROOT = roots.kernel_root()
 REGISTRY = ROOT / "registry" / "kinds.yaml"
@@ -37,8 +33,10 @@ BANNER = "# Generated from registry/kinds.yaml by scripts/gen-kinds.py. Do not e
 
 
 def load() -> dict:
-    data = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "kinds" not in data:
+    # The registry is kernel-maintained: a registry that will not parse must
+    # stop the generator, not emit stale tables as if they were current.
+    data = safeyaml.mapping(REGISTRY)
+    if data is None or "kinds" not in data:
         raise SystemExit(f"BLOCKED {REGISTRY} is not a kind registry")
     return data
 

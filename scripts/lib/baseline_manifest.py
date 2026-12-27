@@ -13,7 +13,8 @@ import json
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safeyaml  # noqa: E402
 
 SEALED_FIELDS = ("goal", "non_goal", "items", "boundaries", "details")
 
@@ -86,7 +87,10 @@ def _resolve(ticket: Path, repo: Path | None, rel: str) -> Path | None:
 def manifest_root(ticket: Path, repo: Path | None = None) -> str:
     path = ticket / "baseline.yaml"
     raw = path.read_bytes()
-    doc = yaml.safe_load(raw) or {}
+    # baseline.yaml top level is a mapping; a non-mapping/unparseable one
+    # hashes as {} — the same value the Go parity test would compute for
+    # an empty sealed subset, never a crash of the digest tool.
+    doc = safeyaml.mapping_from_text(raw.decode("utf-8", errors="replace")) or {}
     files: list[tuple[str, str]] = [("baseline.yaml", _semantic_yaml(doc))]
     for rel in _detail_paths(doc.get("details")):
         found = _resolve(ticket, repo, rel)
@@ -94,7 +98,7 @@ def manifest_root(ticket: Path, repo: Path | None = None) -> str:
             continue
         body = found.read_bytes()
         if found.suffix.lower() in (".yaml", ".yml"):
-            nested = yaml.safe_load(body) or {}
+            nested = safeyaml.mapping_from_text(body.decode("utf-8", errors="replace")) or {}
             if isinstance(nested, dict):
                 dig = _semantic_yaml(nested)
             else:

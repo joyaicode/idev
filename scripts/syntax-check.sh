@@ -65,6 +65,69 @@ PY
   fail=$((fail + 1))
 fi
 
+echo "== raw yaml import guard"
+# safeyaml is the reader contract for the kernel's yaml ledgers (bad file →
+# skip+warn, never a dead view) and the one serializer (one dialect on
+# disk). A script importing yaml directly re-opens the door the library
+# closed: five readers, five failure behaviours, three output dialects.
+# Guard: scripts/ and scripts/lib/ non-test .py may import yaml directly
+# only with a reason, i.e. only from this list.
+if ! python3 - <<'PY'; then
+import pathlib
+import re
+import sys
+
+# Allowlist — each entry keeps raw yaml with its reason, and the reason is
+# part of the contract: remove the reason, remove the entry.
+ALLOWLIST = {
+    # safeyaml itself and its representer twin ARE the yaml layer.
+    "scripts/lib/safeyaml.py",
+    "scripts/lib/yaml_representers.py",
+    # load_yaml parses person/agent-authored run.yaml of any shape; mapping()
+    # would flatten "broken" and "not a mapping" into one None.
+    "scripts/workflow.py",
+    # ticket_yaml re-raises parse failures with the parser's own words —
+    # selfcheck's "while parsing" lock reads them; mapping still via safeyaml.
+    "scripts/ticket_yaml.py",
+    # State text must be byte-identical to gate.go's safe_dump(sort_keys=True)
+    # — the ledger dialect (sort_keys=False) would calibrate a different gate.
+    "scripts/harvest_decision_cases.py",
+    # Question set / people list are list-topped yaml; safeyaml is mappings-only.
+    "scripts/knowledge.py",
+    "scripts/lib/workflow_spec.py",
+    # people/staffing files are list-or-mapping; safeyaml is mappings-only.
+    "scripts/lib/staffing.py",
+    # drive_mode keeps a PyYAML-absent fallback so drive decisions survive
+    # on machines without the library (its documented contract).
+    "scripts/lib/drive_mode.py",
+}
+PATTERN = re.compile(r"^\s*(?:import yaml\b|from yaml\b)", re.MULTILINE)
+bad = 0
+paths = sorted(
+    p for p in pathlib.Path("scripts").rglob("*.py")
+    if "test" not in p.name and "__pycache__" not in p.parts
+)
+for path in paths:
+    rel = path.as_posix()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"  FAIL {rel}: {exc.strerror}")
+        bad += 1
+        continue
+    if rel in ALLOWLIST:
+        print(f"  allow {rel}")
+        continue
+    if PATTERN.search(text):
+        print(f"  FAIL {rel}: raw `import yaml`/`from yaml` — use scripts/lib/safeyaml.py, or add an allowlist entry with a reason")
+        bad += 1
+    else:
+        print(f"  ok   {rel}")
+sys.exit(1 if bad else 0)
+PY
+  fail=$((fail + 1))
+fi
+
 echo
 if [ "$fail" -ne 0 ]; then
   echo "syntax-check FAIL"

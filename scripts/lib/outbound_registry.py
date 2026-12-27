@@ -11,10 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safeyaml  # noqa: E402
 
 
 def idev_root_from_here() -> Path:
@@ -22,13 +20,17 @@ def idev_root_from_here() -> Path:
 
 
 def load_registry(root: Path | None = None) -> dict[str, Any]:
-    if yaml is None:
-        raise SystemExit("outbound registry requires PyYAML (python3 -c 'import yaml')")
     root = root or idev_root_from_here()
     path = root / "handoffs" / "registry.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise SystemExit("%s: registry must be a mapping" % path)
+    # The registry is kernel-maintained, so a file that will not parse is
+    # a setup error worth refusing with the parser's own words.
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit("outbound registry: cannot read %s: %s" % (path, exc)) from exc
+    data = safeyaml.mapping_from_text(text)
+    if data is None:
+        raise SystemExit("%s: registry is unparseable or not a mapping" % path)
     packs = data.get("packs")
     if packs is None:
         data["packs"] = {}
@@ -119,7 +121,7 @@ def load_handoff(repo: str) -> dict[str, Any]:
     Empty unless <repo>/.idev/marker.yaml says marker: idev. A handoff file
     alone does not turn the repo into specialized control.
     """
-    if yaml is None or not repo:
+    if not repo:
         return {}
     from product_marker import is_marked, resolve_extension_repo
 
@@ -131,11 +133,7 @@ def load_handoff(repo: str) -> dict[str, Any]:
     path = dest / ".idev" / "handoff.yaml"
     if not path.is_file():
         return {}
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError:
-        return {}
-    return data if isinstance(data, dict) else {}
+    return safeyaml.mapping(path) or {}
 
 
 def matches_detect(repo: str, detect: dict[str, Any]) -> bool:
