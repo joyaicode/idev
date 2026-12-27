@@ -619,7 +619,20 @@ def stop_for(record: dict, repo: Path, taken: set[str]) -> dict | None:
 
 
 def _recent_modified_files() -> set[str] | None:
-    """Union of modified_files from the newest subagent-stops.jsonl rows, or None."""
+    """Union of modified_files from the newest subagent-stops.jsonl rows, or None.
+
+    None (not an empty set) whenever the rows carry no data at all: rows
+    exist but every modified_files is empty means the source is not
+    supplying data — no ground truth to compare CHANGED against, so the
+    check must fail open and skip (the contract at the call site: "No log
+    → skip (fail open)"). An empty set here would make every CHANGED path
+    an "extra" and turn that fail-open into fail-closed — which is what
+    happened from the hook's first day: Claude Code's SubagentStop payload
+    has no modified_files field, 11411/11411 rows were empty, and
+    changed-within-actual failed 23 checks in 30 days (9 of them on
+    retries that could not fix it) on joypaas alone. See
+    state/proposals/20261227-changed-within-actual-failopen.md.
+    """
     path = _subagent_stops_path()
     if not path.is_file():
         return None
@@ -637,7 +650,7 @@ def _recent_modified_files() -> set[str] | None:
         except json.JSONDecodeError:
             continue
         files = row.get("modified_files") or []
-        if isinstance(files, list):
+        if isinstance(files, list) and files:
             saw = True
             for f in files:
                 if str(f).strip():

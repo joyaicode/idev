@@ -29,6 +29,43 @@ def as_list(value) -> list:
     return []
 
 
+def _files_from_transcript(path_text: str) -> list:
+    """Claude Code's SubagentStop payload carries no modified_files (0 of
+    11411 rows had one, 2026-12-27), but it does carry the subagent's own
+    transcript path. Walk that transcript's Write/Edit tool calls and
+    collect the file paths — the same facts the missing field would have
+    carried. Unparseable or missing transcript: [] (the fail-open at the
+    reader stays in charge; this is best-effort, same as the hook)."""
+    raw = str(path_text or "").strip()
+    if not raw:
+        return []
+    try:
+        text = Path(raw).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    files = []
+    for line in text.splitlines():
+        if '"name"' not in line or ("Write" not in line and "Edit" not in line):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        msg = obj.get("message") or {}
+        content = msg.get("content") or []
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            if str(block.get("name")) not in ("Write", "Edit"):
+                continue
+            fp = str((block.get("input") or {}).get("file_path") or "")
+            if fp and fp not in files:
+                files.append(fp)
+    return files
+
+
 def _parse_time(value) -> dt.datetime | None:
     text = str(value or "").strip()
     if not text:
@@ -97,6 +134,15 @@ def main(argv: list[str] | None = None) -> int:
         or payload.get("modifiedFiles")
         or payload.get("files_modified")
     )
+    if not modified:
+        # Payload had no modified_files (Claude Code never sends one);
+        # recover the same facts from the subagent's own transcript.
+        modified = _files_from_transcript(
+            str(payload.get("agent_transcript_path")
+                or payload.get("transcript_path")
+                or payload.get("agentTranscriptPath")
+                or "")
+        )
     row = {
         "id": uuid.uuid4().hex,
         "at": lib.now_iso(),
