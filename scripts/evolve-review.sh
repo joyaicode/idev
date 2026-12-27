@@ -136,14 +136,33 @@ print(f"review_hits={len(rows)} review_days={days}")
 PY
 
 # 4) open proposals (+ stale/draft age as hard signal)
+# Auto-empty drafts (source=evolve-review.sh, 要改什么 still （待填）) are
+# receipts, not work items — excluded from stale_n so the signal doesn't
+# feed on its own residue (20261227-proactive-evolution-loop.md). The
+# curator archives them on sight.
 STALE_DAYS="${IDEV_PROPOSAL_STALE_DAYS:-14}"
 python3 - "$PROPOSALS" "$TMP/open.txt" "$TMP/stale_n.txt" "$STALE_DAYS" <<'PY'
 import os, sys, re, time
 prop, out, stale_out, stale_days = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 rows = []
 stale_n = 0
+auto_empty_n = 0
 cutoff = time.time() - stale_days * 86400
 closed = {"landed", "archived", "rejected", "ga"}
+
+
+def is_auto_empty_draft(text):
+    if not re.search(r"(?m)^source:\s*evolve-review\.sh\b", text):
+        return False
+    body = re.search(r"(?ms)^## 要改什么.*?(?=^## |\Z)", text)
+    if not body:
+        return False
+    section = body.group(0)
+    if "候选" in section:  # evidence lines were assembled — not empty
+        return False
+    return "（待填）" in section or "(待填)" in section
+
+
 for name in sorted(os.listdir(prop)) if os.path.isdir(prop) else []:
     if not name.endswith(".md"):
         continue
@@ -159,17 +178,39 @@ for name in sorted(os.listdir(prop)) if os.path.isdir(prop) else []:
         continue
     age = int((time.time() - mtime) / 86400)
     mark = ""
-    if status == "stale" or (mtime < cutoff and status in ("draft", "unknown", "open", "partial")):
+    if is_auto_empty_draft(text):
+        auto_empty_n += 1
+        mark = " AUTO_EMPTY"
+    elif status == "stale" or (mtime < cutoff and status in ("draft", "unknown", "open", "partial")):
         stale_n += 1
         mark = " STALE_SIGNAL"
     rows.append(f"- `{name}` status={status} age={age}d{mark}")
 open(out, "w", encoding="utf-8").write("\n".join(rows) if rows else "(none)")
 open(stale_out, "w", encoding="utf-8").write(str(stale_n))
-print(f"open_proposals={len(rows)} stale_proposals={stale_n} stale_days={stale_days}")
+print(f"open_proposals={len(rows)} stale_proposals={stale_n} auto_empty={auto_empty_n} stale_days={stale_days}")
 PY
 
 HOT="$(python3 -c "import json; d=json.load(open('$TMP/inbox.json')); print(','.join(d.get('hot') or []) or '(none)')")"
 INBOX_N="$(python3 -c "import json; d=json.load(open('$TMP/inbox.json')); print(sum((d.get('counts') or {}).values()))")"
+# Hot-tag inbox items, 3 lines max per tag — evidence lines for the draft's
+# 要改什么 section so a signal draft is never born empty (20261227-
+# proactive-evolution-loop.md). Counts only beyond the cap.
+HOT_ITEMS="$(python3 - "$TMP/inbox.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+hot = d.get("hot") or []
+items = d.get("items") or []
+if not hot:
+    print("(none)")
+else:
+    for tag in hot:
+        matched = [i for i in items if tag in (i.get("tags") or [])]
+        for i in matched[:3]:
+            print(f"- [{tag}] {i.get('path','?')}: {i.get('note','')[:120]}")
+        if len(matched) > 3:
+            print(f"- [{tag}] …共 {len(matched)} 条，只列前 3")
+PY
+)"
 REVIEW_BODY="$(cat "$TMP/reviews.txt")"
 OPEN_BODY="$(cat "$TMP/open.txt")"
 STALE_N="$(cat "$TMP/stale_n.txt")"
@@ -202,6 +243,69 @@ else
   fi
   KNOW_SIGNAL="no"
 fi
+# Hit-vs-effect side-by-side: delegation records whose report carries a
+# TABLE_HIT line vs the window mean (duration, sent-back). Reads the same
+# records efficiency-review reads (record_paths), nothing recomputed.
+# Sample < 10 hit records prints 样本不足, no conclusion
+# (20261227-evolution-evidence-chain.md).
+KNOW_EFFECT_OUT="$TMP/know-effect.txt"
+if [[ -n "${IDEV_PRODUCT_REPO:-}" ]]; then
+  python3 - "$IDEV_PRODUCT_REPO" "$KNOW_EFFECT_OUT" <<'PY'
+import sys
+from datetime import datetime, timedelta
+repo, out = sys.argv[1], sys.argv[2]
+sys.path.insert(0, "scripts")
+sys.path.insert(0, "scripts/lib")
+import record_paths  # noqa: E402
+import safeyaml  # noqa: E402
+import delegation  # noqa: E402
+
+cutoff = datetime.now().astimezone() - timedelta(days=14)
+hit = []
+plain = []
+repo_path = None
+try:
+    from pathlib import Path
+    repo_path = Path(repo)
+except Exception:
+    pass
+if repo_path and repo_path.is_dir():
+    loaded = []
+    for pattern in record_paths.REPO_GLOBS:
+        for path in sorted(repo_path.glob(pattern)):
+            record = safeyaml.mapping(path)
+            if record is not None:
+                loaded.append((path, record))
+    pairs = record_paths.distinct(loaded)
+    kinds = record_paths.attempt_kinds(pairs)
+    for path, record in pairs:
+        started = str(record.get("started_at") or "")
+        if not started or not started[:10] >= cutoff.date().isoformat():
+            continue
+        raw = str((record.get("report") or {}).get("raw") or "")
+        table_hit = bool(delegation.S0_TABLE_HIT.search(raw))
+        retried = kinds[path] == "retry"
+        row = (table_hit, retried)
+        (hit if table_hit else plain).append(row)
+    n = len(hit) + len(plain)
+    if not hit:
+        text = f"窗口内无 TABLE_HIT 命中轮次（总委派 {n}）"
+    elif len(hit) < 10:
+        text = f"命中轮次 {len(hit)} 个，总委派 {n} —— 样本不足，只计数不下结论"
+    else:
+        h_retry = sum(1 for _, r in hit if r)
+        p_retry = sum(1 for _, r in plain if r)
+        hr = h_retry / len(hit)
+        pr = (p_retry / len(plain)) if plain else float("nan")
+        text = (f"命中轮次 n={len(hit)} 重派率 {hr:.0%}  vs 未命中 n={len(plain)} "
+                f"重派率 {pr:.0%}（并排事实，不是因果结论）")
+else:
+    text = "(产品仓不可读，本节略)"
+open(out, "w", encoding="utf-8").write(text)
+PY
+else
+  echo "(无产品仓，本节略)" >"$KNOW_EFFECT_OUT"
+fi
 
 SIGNAL=0
 [[ "$HARD" != "0" ]] && SIGNAL=1
@@ -214,6 +318,54 @@ SIGNAL=0
 [[ "$KNOW_SIGNAL" == "yes" ]] && SIGNAL=1
 
 TITLE_DATE="$(date +%Y%m%d)"
+
+# 认知老化（20261227-stale-cognition-purge.md）：lessons check 的 WARN 行 +
+# 各状态条目的 id/at/uses 并排。只列事实，不设天数阈值（没有 last_used 字段，
+# 算不出「未用」），不抬 signal，处置仍由人 promote/retire（retire 要 --why）。
+# 跑在两份 BODY 定义之前——heredoc 里的 ${LESSONS_AGE_BODY} 在展开时求值。
+LESSONS_AGE_OUT="$TMP/lessons-age.txt"
+if python3 "$ROOT/scripts/lessons.py" check >"$TMP/lessons-check.txt" 2>"$TMP/lessons-check.err"; then
+  # check 的 WARN 打在 stderr；合并进采集（否则 WARN 不可见）
+  cat "$TMP/lessons-check.err" >>"$TMP/lessons-check.txt" 2>/dev/null || true
+  python3 - "$ROOT" "$LESSONS_AGE_OUT" <<'PY'
+import sys
+from datetime import datetime
+from pathlib import Path
+sys.path.insert(0, "scripts/lib")
+import safeyaml
+
+kernel, out = Path(sys.argv[1]), Path(sys.argv[2])
+data = safeyaml.mapping(kernel / "state/lessons.yaml")
+lines = []
+if data and data.get("lessons"):
+    for x in data["lessons"]:
+        status = str(x.get("status", ""))
+        at = str(x.get("at") or "")[:10]
+        age = ""
+        try:
+            age = f"{(datetime.now().astimezone() - datetime.fromisoformat(str(x.get('at')))).days}d"
+        except Exception:
+            pass
+        flag = ""
+        if status == "candidate" and safeyaml.as_int(x.get("uses"), 0) >= 3:
+            flag = "  ← 久留候选（uses≥3 未确认）"
+        lines.append(f"- {x.get('id')} {status} at={at} age={age} uses={x.get('uses', 0)}{flag}")
+open(out, "w", encoding="utf-8").write("\n".join(lines) if lines else "(none)")
+PY
+else
+  echo "(lessons check 未能运行，本节略)" >"$LESSONS_AGE_OUT"
+fi
+LESSONS_AGE_BODY="$(cat "$LESSONS_AGE_OUT")"
+if [[ "$LESSONS_AGE_BODY" != "(none)" && "$LESSONS_AGE_BODY" != "(lessons check 未能运行，本节略)" ]]; then
+  # WARN lines from check output go first; the roster follows.
+  WARNS="$(grep '^WARN ' "$TMP/lessons-check.txt" 2>/dev/null || true)"
+  if [[ -n "$WARNS" ]]; then
+    LESSONS_AGE_BODY="${WARNS}
+
+${LESSONS_AGE_BODY}"
+  fi
+fi
+
 if [[ "$SIGNAL" -eq 0 ]]; then
   BODY=$(cat <<MD
 # ${TITLE_DATE} evolve-review：无信号
@@ -249,6 +401,18 @@ $(sed -n '1,3p;/^## 从未使用/,$p' "$CAP_OUT" | head -30)
 
 \`\`\`
 $(sed -n '1,4p;/^## 分层归因/,$p' "$KNOW_OUT" | head -30)
+\`\`\`
+
+### 命中×效果并排
+
+$(cat "$KNOW_EFFECT_OUT")
+
+## 认知老化（事实，不是信号）
+
+处置由人定：promote 需 repro，retire 需 --why。列出≠处置；活跃票相关的候选照常由人判断。
+
+\`\`\`
+${LESSONS_AGE_BODY}
 \`\`\`
 
 ## 不改什么
@@ -291,12 +455,27 @@ $(sed -n '1,3p;/^## 从未使用/,$p' "$CAP_OUT" | head -30)
 $(sed -n '1,4p;/^## 分层归因/,$p' "$KNOW_OUT" | head -30)
 \`\`\`
 
+### 命中×效果并排
+
+$(cat "$KNOW_EFFECT_OUT")
+
 ## 要改什么（草稿 — 须 grill 后改）
 
-> Agent/人根据下方证据填具体改动；本脚本**不**自动改 Skill。
+> 候选行由脚本拼装，是证据指针不是结论；人/Agent 拷问后改写。本脚本**不**自动改 Skill。
 
-1. （待填）针对 hot tags / HARD 的步骤澄清或硬规则
-2. （待填）是否升 schema_version：默认不升
+1. （候选—须 grill）hot tag 对应的 inbox 事实：
+${HOT_ITEMS}
+2. （候选—须 grill）audit HARD 样本（见下依据节的 HARD/WARN 行），指向哪个步骤的文案或硬规则
+3. schema_version 默认不升；grill 认定契约字段变化才升
+4. （候选—须 grill）认知老化节里 uses≥3 的久留候选：promote（给 repro）或 retire（给 why）
+
+## 认知老化（事实，不是信号）
+
+处置由人定：promote 需 repro，retire 需 --why。列出≠处置；活跃票相关的候选照常由人判断。
+
+\`\`\`
+${LESSONS_AGE_BODY}
+\`\`\`
 
 ## 不改什么
 

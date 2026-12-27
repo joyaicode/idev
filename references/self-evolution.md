@@ -86,8 +86,9 @@ Nudge 话术示例：「这次踩到 X，要不要我按 evolve 写一条提案�
 |------|------|
 | ≥ `--stale-days`（默认 14） | `status: stale`（仍打开，催 grill） |
 | ≥ `--days`（默认 30） | `status: archived` |
+| 自动空草稿（`source: evolve-review.sh` 且「要改什么」仍为（待填）） | 见到即 `archived`，不等 stale-days——它们从出生就没有可 grill 的正文，等待期没有语义 |
 
-`evolve-review.sh` 把 **stale / 超龄 draft** 计入硬信号（与 HARD / inbox hot 并列），避免提案永久草稿。
+`evolve-review.sh` 把 **stale / 超龄 draft** 计入硬信号（与 HARD / inbox hot 并列），避免提案永久草稿；自动空草稿不计入——它们是收据残留，数它们只会让 stale 信号自我繁殖（2026-12-26 复盘 stale=25 里 16 份即此类，2026-12-27 提案 `20261227-proactive-evolution-loop.md` 定案）。
 
 ### 清理执行产物
 
@@ -236,6 +237,8 @@ bash ~/.cursor/skills/idev/scripts/install-weekly-evolve.sh
 - 失败类型
 
 缺一件，或证据不够判断，就留在轨迹里。总分、满意度和模型自评不作为学习信号。表达是否自然、语气是否舒服，同样留在轨迹里，不设量表。委派或巡检里写了等待约定的，约定本身进留痕；事后拿实际发生的事对照过，才算可归因偏差进学习信号。
+
+**退步的反思入口**：实验账的 `discard` 行与 efficiency `--since` 变差的指标，就是退步的事实记录。根因走假设台账（evidence.md 红绿切换），修复须有红绿用例验收——全部走既有条款，不另立流程（2026-12-27 提案 `20261227-evolution-evidence-chain.md` 定案）。
 
 ### 落点
 

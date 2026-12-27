@@ -68,6 +68,22 @@ def status_of(text):
     return _CN_STATUS.get(raw, raw)
 
 
+def is_auto_empty_draft(text):
+    # evolve-review.sh receipts whose「要改什么」was never filled in by a
+    # person. They have nothing to grill — the waiting period has no
+    # semantics for them, so archive on sight instead of counting them as
+    # stale signal (20261227-proactive-evolution-loop.md).
+    if not re.search(r"(?m)^source:\s*evolve-review\.sh\b", text):
+        return False
+    body = re.search(r"(?ms)^## 要改什么.*?(?=^## |\Z)", text)
+    if not body:
+        return False
+    section = body.group(0)
+    if "候选" in section:  # evidence lines were assembled — not empty
+        return False
+    return "（待填）" in section or "(待填)" in section
+
+
 def stamp_block(status, reason):
     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
     return (
@@ -107,7 +123,9 @@ for name in sorted(os.listdir(prop_dir)):
         continue
     mtime = st.st_mtime
     age_days = int((now - mtime) / 86400)
-    if mtime < archive_cut:
+    if is_auto_empty_draft(text):
+        to_archive.append((name, status, age_days, path, text))
+    elif mtime < archive_cut:
         to_archive.append((name, status, age_days, path, text))
     elif mtime < stale_cut and status != "stale":
         to_stale.append((name, status, age_days, path, text))
@@ -132,10 +150,14 @@ for name, status, age, path, text in to_stale:
         )
         print(f"  -> stale {path}")
 for name, status, age, path, text in to_archive:
+    if is_auto_empty_draft(text):
+        why = "auto empty draft (source=evolve-review.sh, 要改什么未填) — archive on sight"
+    else:
+        why = f"stale>{archive_days}d"
     print(f"ARCHIVE {name} status={status} age={age}d")
     if apply_s:
         open(path, "w", encoding="utf-8").write(
-            rewrite_status(text, "archived", f"stale>{archive_days}d")
+            rewrite_status(text, "archived", why)
         )
         print(f"  -> archived {path}")
 

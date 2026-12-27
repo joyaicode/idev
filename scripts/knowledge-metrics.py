@@ -48,6 +48,61 @@ MIN_SAMPLE = 20
 
 REVIEW_KIND = "review.report"
 
+LESSONS_LEDGER = "state/lessons.yaml"
+
+
+def lesson_flow(kernel: Path, days: int | None) -> str:
+    """Promotion flow counts for the lessons ledger — adds / promotes /
+    retires inside the window, three parallel counters (a ratio on a ledger
+    this small is pseudo-precision). The single `at` field is rewritten on
+    promote/retire, so events after an entry's latest transition are seen
+    only through that transition — counts are a floor, not exact. Facts
+    only, never a signal (20261227-evolution-evidence-chain.md)."""
+    path = kernel / LESSONS_LEDGER
+    if not path.is_file():
+        return ""
+    data = safeyaml.mapping(path)
+    if not isinstance(data, dict):
+        return ""
+    lessons = data.get("lessons") if isinstance(data, dict) else None
+    if not lessons:
+        return ""
+    cutoff = None
+    window_label = f"{days}d" if days else "全量(仅当前状态流转)"
+    if days:
+        cutoff = (dt.datetime.now().astimezone()
+                  - dt.timedelta(days=days)).isoformat()
+    adds = promotes = retires = 0
+    total = auth = cand = retired = 0
+    for item in lessons:
+        status = str(item.get("status", ""))
+        total += 1
+        if status == "authoritative":
+            auth += 1
+        elif status == "candidate":
+            cand += 1
+        elif status == "retired":
+            retired += 1
+        at = str(item.get("at") or "")
+        if not cutoff or not at:
+            # No window: count current-state transitions only.
+            if status == "authoritative":
+                promotes += 1
+            elif status == "retired":
+                retires += 1
+            continue
+        if at >= cutoff:
+            # `at` holds the latest transition; whichever it was happened in-window.
+            if status in ("authoritative", "retired", "candidate"):
+                adds += 1
+            if status == "authoritative":
+                promotes += 1
+            elif status == "retired":
+                retires += 1
+    return (f"lessons 流速: add {adds} / promote {promotes} / retire {retires}"
+            f"（窗口 {window_label}；at 记录最近一次流转，早于窗口的 add 不计）"
+            f"  存量 {total} 条 = {auth} 权威 / {cand} 候选 / {retired} 退休")
+
 
 def _load_module(name: str, file: str):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / file)
@@ -309,6 +364,9 @@ def main() -> int:
     print(f"# 真源 {len(rows)} 条;coder 留痕 {coder_total} 份,其中含 §0 交代 {s0_total} 份")
     if repo and s0_total < MIN_SAMPLE:
         print(f"# (§0 交代样本 {s0_total} < {MIN_SAMPLE},零命中的单条不下结论,只列事实)")
+    flow = lesson_flow(kernel, args.days)
+    if flow:
+        print(f"# {flow}")
     print()
     print("编号  定义 触发 点名 机检 | §0命中 | 引用 | hitFAIL | 被驳回")
     for r in rows:
