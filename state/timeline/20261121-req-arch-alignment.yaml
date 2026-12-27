@@ -1,0 +1,37 @@
+schema_version: 1
+feature: 20261121-req-arch-alignment
+events:
+- schema_version: '2'
+  at: '2026-11-21T21:50:00+08:00'
+  feature: 20261121-req-arch-alignment
+  intent: req-review/arch 对齐补强落地，全绿收口
+  invoke:
+    trigger: 按提案直改（确认）
+    matched: AskUserQuestion 确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 提案落地收口
+  thinking:
+    summary: 四件全落：baseline 两个可选块 + 机检（三探针红绿）+ deliver/SKILL.md 三处增补；golden drift 1
+      处核对属预期带理由重录；全量 selfcheck 253s PASS。
+  extensions: []
+  calls: []
+  _source: 20261121-010.yaml
+- schema_version: '2'
+  at: '2026-11-21T21:00:00+08:00'
+  feature: 20261121-req-arch-alignment
+  intent: 吸收 joy-dev Intent/Spec 的信息对齐机制，落地 req-review/arch 补强
+  invoke:
+    trigger: 参考 code_repo_harness 的做法，优化需求分析阶段和方案设计阶段的信息对齐和问题识别
+    matched: 人工调研 + 提案确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 改内核真源走 G17；人已确认按提案直改
+  thinking:
+    summary: 对照 joy-dev Intent/Spec 全文判同构与分野：grilling 同源、idev 机检更强；缺口是原话保留、假设分层、理解假说、事实取舍分流、反向判据四件。吸收为可选块+机检+prompt
+      层，不吸收批准链两签（范式互斥）。
+  extensions: []
+  calls: []
+  _source: 20261121-009.yaml

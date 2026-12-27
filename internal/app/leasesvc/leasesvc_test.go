@@ -156,7 +156,7 @@ func TestAcquireIssuesALeaseAndRecordsIt(t *testing.T) {
 	if h.Lease.ID == "" || h.Lease.Fencing != 1 {
 		t.Errorf("lease = %+v, want an id and fencing 1 on the feature's first lease", h.Lease)
 	}
-	if want := at.Add(30 * time.Minute); !h.Lease.ExpiresAt.Equal(want) {
+	if want := at.Add(2 * time.Hour); !h.Lease.ExpiresAt.Equal(want) {
 		t.Errorf("deadline = %v, want %v (the default TTL)", h.Lease.ExpiresAt, want)
 	}
 	if _, ok := activeLease(t, st, "r-1", "code-pass"); !ok {
@@ -180,7 +180,7 @@ func TestAcquireIssuesALeaseAndRecordsIt(t *testing.T) {
 	if e.Detail["fencing"] != uint64(1) || e.Detail["agent"] != "coder@claude" {
 		t.Errorf("detail = %v", e.Detail)
 	}
-	if want := at.Add(30 * time.Minute).Format(time.RFC3339); e.Detail["expires_at"] != want {
+	if want := at.Add(2 * time.Hour).Format(time.RFC3339); e.Detail["expires_at"] != want {
 		t.Errorf("expires_at = %v, want %s", e.Detail["expires_at"], want)
 	}
 	// The token lives exactly once: in the Held the caller got. The audit
@@ -341,7 +341,7 @@ func TestRenewIsRefusedForAnyoneButTheLiveHolder(t *testing.T) {
 	// So does one past its deadline, even before the sweeper has marked it.
 	s2, _ := newSvc(t)
 	h2 := acquire(t, s2, writeParams())
-	s2.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	s2.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 	_, err = s2.Renew(context.Background(), h2.Lease.ID, h2.Token)
 	wantConflict(t, err, ports.ConflictLeaseHeld, "an expired lease")
 }
@@ -356,7 +356,7 @@ func TestAFailedRenewLeavesTheLeaseAlone(t *testing.T) {
 		t.Fatal("the store failure was swallowed")
 	}
 	// The deadline and the audit trail must look as if nothing happened.
-	if want := at.Add(30 * time.Minute); !getLease(t, st, h.Lease.ID).ExpiresAt.Equal(want) {
+	if want := at.Add(2 * time.Hour); !getLease(t, st, h.Lease.ID).ExpiresAt.Equal(want) {
 		t.Errorf("a failed renewal moved the deadline")
 	}
 	if len(st.Events()) != 1 {
@@ -423,7 +423,7 @@ func TestReleaseOfAnExpiredLeaseLeavesItToTheSweeper(t *testing.T) {
 	s, st := newSvc(t)
 	h := acquire(t, s, writeParams())
 
-	s.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	s.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 	if err := s.Release(context.Background(), h.Lease.ID, h.Token, conductor()); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
@@ -442,23 +442,23 @@ func TestReleaseOfAnExpiredLeaseLeavesItToTheSweeper(t *testing.T) {
 	if events[1].Actor.Handle != "sweeper" || events[1].Actor.Kind != "system" || events[1].Actor.OnBehalfOf != "" {
 		t.Errorf("expiry actor = %+v, want the system sweeper on nobody's behalf", events[1].Actor)
 	}
-	if want := at.Add(31 * time.Minute).Format(time.RFC3339); events[1].Detail["expired_at"] != want {
+	if want := at.Add(2*time.Hour + time.Minute).Format(time.RFC3339); events[1].Detail["expired_at"] != want {
 		t.Errorf("expired_at = %v, want %s", events[1].Detail["expired_at"], want)
 	}
 }
 
 func TestSweepExpiresOnlyWhatRanOut(t *testing.T) {
 	s, st := newSvc(t)
-	h1 := acquire(t, s, writeParams()) // f-1, runs out at 12:30
+	h1 := acquire(t, s, writeParams()) // f-1, runs out at +2h
 	p2 := writeParams()
 	p2.Feature, p2.RunID, p2.StepID = "f-2", "r-2", "code-pass"
 	seedDelegatedRun(st, "r-2", "f-2", "code-pass", "coder@claude") // its own delegated run
-	h2 := acquire(t, s, p2)                                         // f-2, runs out at 12:30 too
+	h2 := acquire(t, s, p2)                                         // f-2, runs out at +2h too
 
 	// Taken twenty minutes later, this one outlives the sweep.
 	s.Clock = fixedClock{t: at.Add(20 * time.Minute)}
-	acquire(t, s, verifyParams()) // runs out at 12:50
-	s.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	acquire(t, s, verifyParams()) // runs out at 20min + 2h
+	s.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 
 	n, err := s.Sweep(context.Background())
 	if err != nil || n != 2 {
@@ -498,7 +498,7 @@ func TestSweepBatchesAtAHundred(t *testing.T) {
 		acquire(t, s, p)
 	}
 
-	s.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	s.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 	n, err := s.Sweep(context.Background())
 	if err != nil || n != 100 {
 		t.Fatalf("Sweep = %d, %v; want one batch of 100", n, err)
@@ -543,7 +543,7 @@ func TestAnUnsweptExpiredLeaseStillHoldsTheFeature(t *testing.T) {
 	// (I-1) holds across the gap between a lease running out and the
 	// sweep that records it. The DB fallback layer never widens the
 	// writer set on its own.
-	s.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	s.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 	p := writeParams() // same feature, a new step and holder
 	p.StepID, p.Agent = "code-pass-2", "other-coder@claude"
 	seedDelegated(st, "r-1", "code-pass-2", "other-coder@claude")
@@ -558,7 +558,7 @@ func TestTheLeaseAfterASweepFencesAboveTheOneItReplaced(t *testing.T) {
 	s, st := newSvc(t)
 	h1 := acquire(t, s, writeParams())
 
-	s.Clock = fixedClock{t: at.Add(31 * time.Minute)}
+	s.Clock = fixedClock{t: at.Add(2*time.Hour + time.Minute)}
 	if n, err := s.Sweep(context.Background()); err != nil || n != 1 {
 		t.Fatalf("Sweep = %d, %v; want the one lease that ran out", n, err)
 	}
@@ -571,7 +571,7 @@ func TestTheLeaseAfterASweepFencesAboveTheOneItReplaced(t *testing.T) {
 	if h2.Lease.Fencing <= h1.Lease.Fencing {
 		t.Errorf("fencing = %d, want above %d once the lease is swept", h2.Lease.Fencing, h1.Lease.Fencing)
 	}
-	if want := at.Add(61 * time.Minute); !h2.Lease.ExpiresAt.Equal(want) {
+	if want := at.Add(2*time.Hour + time.Minute + 2*time.Hour); !h2.Lease.ExpiresAt.Equal(want) {
 		t.Errorf("deadline = %v, want %v (a fresh TTL from the swept time)", h2.Lease.ExpiresAt, want)
 	}
 	if _, ok := activeLease(t, st, "r-1", "code-pass"); !ok {

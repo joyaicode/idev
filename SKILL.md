@@ -151,7 +151,7 @@ python3 scripts/turn-budget.py [--max 8] [--min-reads 6] [--min-ratio 1.5] [<tra
 | 产品专属接入 / 脚手架 / 集群排障 | **S7** | 交出口 | `scripts/bootstrap-outbound.sh`，再开产品 handoff Skill |
 | 说不清 | — | — | 先看 `deliver.yaml` 的 `stage`；仍不清则自己定并写明理由。开不开票、用哪张票、走哪个场景由导体判断，不问人；只有定错了会改到不属于这次工作的票时才问 |
 
-小改不要无故从 S1 重开。没有未决分叉就在同一轮接着做，不把下一步留成 `next` 等「继续」。**只在三种情况停问**：做了就撤不回来或会影响别人；几个选择通向不同方向且写不出推荐；缺一样只有人知道的信息。判断时只问一句：不等人决定，这一步是不是就进行不下去了；不是就按推荐做完。人回「确认」「按推荐」不是决策，是仪式，不要为这类事停下来。有推荐就按推荐做并写明理由，本地提交做完就提交，不等人点名。开不开票、用哪张票、走哪个场景、走哪个配方，这些是 idev 自己的机制，由导体判断并写明，不交给人来定。单独的「验收」「继续」先跑 `scripts/nudge.py --quote`。`NUDGE proceed` 就做当前阶段还开着的事，不改密封基线的 goal / items / non_goal，不记 stop，不复述「没有写入」。拿不准时按信号停问；哪些点、哪个档位可 `AUTO` 只看 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)。边界不清先 grilling。有进展就 `scripts/trace.sh append`，trace 不结束本轮。
+小改不要无故从 S1 重开。没有未决分叉就在同一轮接着做，不把下一步留成 `next` 等「继续」。**只在三种情况停问**（不可逆或影响别人 / 通向不同方向且写不出推荐 / 缺只有人知道的信息），判据全文见 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)「询问原则」。有推荐就按推荐做并写明理由，本地提交做完就提交，不等人点名。开不开票、用哪张票、走哪个场景、走哪个配方，这些是 idev 自己的机制，由导体判断并写明，不交给人来定。单独的「验收」「继续」先跑 `scripts/nudge.py --quote`。`NUDGE proceed` 就做当前阶段还开着的事，不改密封基线的 goal / items / non_goal，不记 stop，不复述「没有写入」。拿不准时按信号停问；哪些点、哪个档位可 `AUTO` 只看 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)。边界不清先 grilling。有进展就 `scripts/trace.sh append`，trace 不结束本轮。
 
 ## 场景（S1–S8）一句话
 
@@ -166,10 +166,10 @@ S1 新票→deliver `req-review`（必开 `docs/SKILL.md` 与 grilling）· S2 �
 1. 先守公共规约（[conventions/SKILL.md](conventions/SKILL.md)）。产线做端到端交付时先走内核。idev 识别产线侧特性，需要保存时写入该工程 `.idev/`（含 `marker: idev`），后续会话再读。写产线文档前打开 [docs/SKILL.md](docs/SKILL.md)（目录认 setup-agents-docs，问句认 grilling）。进入阶段先跑 `scripts/session-context.py`，只打开它列出的 `OPEN` 行；点了产品名就加 `--product`。人说「提升到内核」并完成产品剥离后，才写进内核。详见 [conventions/scope.md](conventions/scope.md)。
 2. **证据优先**：AI 反馈与文档不可信，代码逻辑可信仍须用例证明；每步先设计用例再推下一步。[conventions/evidence.md](conventions/evidence.md)
 2a. **边界未订死必须自动唤起 grilling**（`~/.cursor/skills/grilling/SKILL.md`），不准自拷问顶替。能问的按当前编制一次列全，条件后续写在同一轮；只有回答打开没写过的新分叉才再开一轮。能按判据决定的不问。答问不是签字。需求、设计把认知和还缺的信息摊开；矛盾、冲突或不清楚没对齐之前禁止写 sealed / arch.accepted。架构先出完整方案，不为过门造问句。触发细则 [cheatsheet §7.2](references/operator-cheatsheet.md)，问谁见 [chat-confirm-signoff.md](references/chat-confirm-signoff.md)。
-3. 尺是密封基线。需求、设计先对齐认知；编码及之后验收不过就自省改到通过，再进入下一阶段。`check-feature` 过了、没有矛盾、冲突或不清楚，就写 `sealed`/`accepted`/`aligned`/`resolved`/`semantic_gate.*.passed`，同一轮接着做下一阶段的事。不问确认，不等「继续」或「验收」，也不为审查签收、实现审核、测试结果确认停。这两句不改 goal / items / non_goal；检查没过就做没过的那一项，不复述关卡没变。检查没过不写这一关。只有 `next` 打出 `DECISION`，或还有未答的矛盾、冲突、不清楚，才停下来问。否决用 `record FAIL` 或 `idev gate reject`。不准用落笔改 goal。plan 在机检无信号时写 `auto:`。[references/chat-confirm-signoff.md](references/chat-confirm-signoff.md)
+3. 尺是密封基线。对齐且检查过了就写这一关并接着做，不问确认、不等「继续」；只有 `next` 打出 `DECISION` 或还有未答的矛盾、冲突、不清楚才停。全文（含否决与 `auto:` 判据）：[references/chat-confirm-signoff.md](references/chat-confirm-signoff.md) · [references/skill-details.md](references/skill-details.md)。
 3a. **架构与设计质量**：`arch` 阶段和任何“加层 / 拆分 / 缓存 / 队列 / 重写”念头，先按 [conventions/canon.md](conventions/canon.md) §1 协议执行（T1–T14、A1–A8）；命中即停按动作做，落到 P/C/R；不新增强门禁。
 4. 红绿只走 verify。不准第二套测试框架或分数门禁。
-5. 签字前 `bash ~/.cursor/skills/idev/scripts/check-feature.sh <feature> <stage>`；已 accepted 的 plan 再 `run` 不重跑 verify-plan。
+5. 落笔前跑 `check-feature.sh <feature> <stage>`（无 `SIGNAL` 的 plan 记 `AUTO`）。已 accepted 的 plan 再 `run` 不重跑 verify-plan。
 6. 巡检包 `verify/scripts/promote.sh <feature>`：人没提 promote / 巡检包则不问、不跑。
 7. **改本 Skill 只改真源** `~/.cursor/skills/idev/`（`~/.claude`、`~/.agents`、`~/.joycode` 是 symlink，勿复制第二份）；提案 + 拷问后再改。
 8. **每轮路由后写 trace（schema v2）**：`bash ~/.cursor/skills/idev/scripts/trace.sh append`。产品仓会话落

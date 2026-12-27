@@ -12,6 +12,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/idev/internal/agent/provider"
 	"github.com/idev/internal/domain/ulid"
+	"modernc.org/sqlite"
 )
 
 // Session is one conversation: a main ideva session, or one subagent
@@ -102,17 +104,18 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, sess *Session) error {
 	return nil
 }
 
-// AppendMessage implements Store. Sequence numbers are allocated under the
-// same lock across sessions sharing this handle, which is what makes the
-// UNIQUE(session_id, seq) constraint a backstop rather than the only
-// serialization point.
+// AppendMessage implements Store. The sequence number is allocated by
+// SQLite itself (`INSERT ... RETURNING` computes MAX(seq)+1 server-side,
+// under the same write lock as the insert), so two processes appending
+// to one session cannot both hand out the same seq: the UNIQUE
+// constraint is the backstop, not the only serialization point. The old
+// client-side MAX+1 under this handle's mutex serialized one process
+// only — a second ideva (or an MCP host driving the store) raced it and
+// the loser got a raw constraint error with no retry.
 func (s *SQLiteStore) AppendMessage(ctx context.Context, sessionID string, m provider.Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var seq int
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), -1) + 1 FROM agent_messages WHERE session_id = ?`, sessionID).Scan(&seq); err != nil {
-		return fmt.Errorf("session: next seq: %w", err)
-	}
+
 	toolCallsJSON := ""
 	if len(m.ToolCalls) > 0 {
 		rows := make([]struct {
@@ -133,15 +136,43 @@ func (s *SQLiteStore) AppendMessage(ctx context.Context, sessionID string, m pro
 		}
 		toolCallsJSON = string(blob)
 	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO agent_messages (id, session_id, seq, role, content, tool_calls_json, tool_call_id, tool_name, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		newID(), sessionID, seq, m.Role, m.Content, toolCallsJSON, m.ToolCallID, m.Name, now())
-	if err != nil {
+
+	// Retry on a UNIQUE(session_id, seq) collision: the allocating insert
+	// above makes a collision near-impossible (one writer at a time in
+	// SQLite), but a hot row updated between our MAX read and our INSERT
+	// by an older client, or a rollback race, would otherwise surface as
+	// a bare constraint error. A couple of quick retries is cheaper than
+	// teaching every caller to retry. With the RETURNING allocation this
+	// loop should never spin; it exists for the mixed-version window.
+	var seq int
+	for attempt := 0; ; attempt++ {
+		err := s.db.QueryRowContext(ctx, `
+			INSERT INTO agent_messages (id, session_id, seq, role, content, tool_calls_json, tool_call_id, tool_name, created_at)
+			VALUES (?, ?, (SELECT COALESCE(MAX(seq), -1) + 1 FROM agent_messages WHERE session_id = ?), ?, ?, ?, ?, ?, ?)
+			RETURNING seq`,
+			newID(), sessionID, sessionID, m.Role, m.Content, toolCallsJSON, m.ToolCallID, m.Name, now()).Scan(&seq)
+		if err == nil {
+			break
+		}
+		if attempt < 2 && isUniqueViolation(err) {
+			continue
+		}
 		return fmt.Errorf("session: append: %w", err)
 	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE agent_sessions SET updated_at = ? WHERE id = ?`, now(), sessionID)
 	return nil
+}
+
+// isUniqueViolation reports whether err is SQLite's UNIQUE constraint
+// failure, by code (2067 = SQLITE_CONSTRAINT_UNIQUE) rather than by
+// matching the message text — the message is a user-facing string that
+// has changed across driver versions.
+func isUniqueViolation(err error) bool {
+	var serr *sqlite.Error
+	if !errors.As(err, &serr) {
+		return false
+	}
+	return serr.Code() == 2067
 }
 
 // Messages implements Store.

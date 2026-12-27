@@ -207,8 +207,8 @@ python3 $IDEV/scripts/failure_signature.py append --feature <f> --log <日志> -
 python3 $IDEV/scripts/failure_signature.py check --feature <f>
 ```
 
-退出码 2 = 命中(同签名连续 3 次 / 连续 2 次无有效变化 / 单根因超 ~15 分钟)→
-**强制停止叠改,回报 `BLOCKED(logic)` 并写清是哪条,升级人工。不许继续碰运气。**
+退出码 2 = 命中 → **强制停止叠改,回报 `BLOCKED(logic)` 并写清是哪条,升级人工。不许继续碰运气。**
+三条红线的定义与判法全文在 [conventions/evidence.md](../conventions/evidence.md) 第 5 步（有界修复）。
 
 不要 `trace.sh append` —— trace 由导体统一写。
 
@@ -484,5 +484,5 @@ python3 $IDEV/scripts/sediment.py transform --feature <f> --id S1 \
 
 ## 多角色镜头（lean-review --stage ops，恒触发）
 
-ops 票存在即触发。镜头附进你的委派包：**ops·SRE**（假设可证伪 / 证据链断点 / 变更记录查过没，尺：evidence.md 闭环与排查递进 + 产线 pack 运维知识）、**dev**（修复是否落在产生现象的那一层 / 是否在错误修复上叠补丁，尺：evidence.md 闭环 5/6 + 有界修复红线）、现象涉用户可感知时加 **product**。finding 进**假设台账**（`hypothesis.py add`，可证伪动作 + 证据路径），**不进 grill、不另派**。五律：引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法且要明说 / 旧 finding 不推定、修复者更换。每个镜头下结论前按 SCOPE 行做够知识检索（`knowledge.py search` 至少 3 轮，读命中原文，逐轮收窄），次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论，拿不到的事实回 `UNPROVEN(事实)`。
+ops 票存在即触发。镜头附进你的委派包：**ops·SRE**（假设可证伪 / 证据链断点 / 变更记录查过没，尺：evidence.md 闭环与排查递进 + 产线 pack 运维知识）、**dev**（修复是否落在产生现象的那一层 / 是否在错误修复上叠补丁，尺：evidence.md 闭环 5/6 + 有界修复红线）、现象涉用户可感知时加 **product**。finding 进**假设台账**（`hypothesis.py add`，可证伪动作 + 证据路径），**不进 grill、不另派**。五律与知识检索下限见 [agent-common.md](../references/agent-common.md)「多角色镜头轮」。
 """

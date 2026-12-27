@@ -246,3 +246,115 @@ idev 在产线 `.idev/` 留下的可延续摘要。原始 trace、复盘、已�
 - `reviews/20261010-evolve-review-receipt.md`: at: 2026-10-10T10:18:32+08:00
 - `reviews/weekly-audit.stderr.log`: weekly-audit.stderr.log
 - `skill-up-iterations/iteration-1`: iteration-1
+
+## age
+
+- `traces/20261122-009.yaml`: termview 三原语（paint/link/row_table），字节稳定性法则是设计核心——管道走纯文本（golden/CI 不变），TTY 走颜色+OSC 8。接线 check-feature/stage-gate/lean-review 三个待人审查面；OPEN 行是机读不动；trace 短表贴对话保持 MD
+- `traces/20261122-008.yaml`: 五阶段镜头表（阶段化尺+归并点）、assess/render 重写（WAVE_MERGE 行区分独立子代理与并入波）、11 用例矩阵全绿、三份 SKILL.md+三份 agent 页接线。全量 selfcheck 294s PASS，提交 3b4db85 推送。
+- `traces/20261122-007.yaml`: 核心认识是各阶段归并载体不同——req/arch 归 grill 问人、code 归 review.md 走 review.fix 不问人、test 归维表 UNPROVEN、ops 归假设台账。扩阶段 = 每阶段定义尺/视角子集/归并点三件。有既有波的阶段（code/test/ops）镜头并入波不另派，req/arc
+- `traces/20261122-006.yaml`: 人选 B。动手前实测修正两处审查诊断失实（runs 行有 FK 读者、truth:sqlite 无说谎者——那是 e2e 专用通道），收敛切口为注释钉死 + agents-todo 收口，不动代码。go/lease/golden/python 全绿后提交 e66be1f 并推送。
+- `traces/20261122-005.yaml`: 四轮吸收（审查修复/需求不失真/grounding 接线/lean-review）打包为单个提交 7487b00（21 文件 +896/-19），推送 origin/v2 成功；state/proposals 按惯例留本地。
+- `traces/20261122-004.yaml`: lean-review.py（六视角裁剪矩阵+触发判定）+ test_lean_review 6 用例挂 selfcheck + deliver/SKILL.md req-review 步骤 2 与 arch 步骤 4 接线 + agents 两页同步。三律防凑数写在委派包 SCOPE 里，机检零。全量 selfche
+- `traces/20261122-003.yaml`: 对照判明 experts.md 七行身份是「执行者的尺」不是「外部再挑」，grill 只有问人没有独立多视角先挑。设计 lean-review：按需触发（P0/有前提风险/点名）、六视角裁剪、委派包带领域尺、三律防凑数（引用尺/带失败场景/零 finding 合法）、产出归并进 grill 轮不另开文件。机检零——为凑
+- `traces/20261122-002.yaml`: 四件全落：grounding 接线（fixture 五字段示例+可选机检三探针红绿）、连带修复两处 grill id 提取 bug（❓ **Q** 格式漏提取）、why 通道与依赖版本三问进 arch 步骤 5 与 agent 页。golden drift 属预期带理由重录；全量 selfcheck 250s PASS
+- `traces/20261122-001.yaml`: 对照判明三层差距：grounding 是 idev 已发明但未接线（机检/fixture/阶段正文缺）、why 通道与依赖版本核实 joy-dev 有而 idev 缺。grounding 做可选机检（写了才查），why/版本三问做 prompt 层不造门禁。
+- `traces/20261121-010.yaml`: 四件全落：baseline 两个可选块 + 机检（三探针红绿）+ deliver/SKILL.md 三处增补；golden drift 1 处核对属预期带理由重录；全量 selfcheck 253s PASS。
+- `traces/20261121-009.yaml`: 对照 joy-dev Intent/Spec 全文判同构与分野：grilling 同源、idev 机检更强；缺口是原话保留、假设分层、理解假说、事实取舍分流、反向判据四件。吸收为可选块+机检+prompt 层，不吸收批准链两签（范式互斥）。
+- `traces/20261121-008.yaml`: 五项直改全部红绿验证（section 机制修了 awk 整行匹配与 ROOT 定位两个坑），E2.1 立案不混入。全量 selfcheck 243s PASS。
+- `traces/20261121-007.yaml`: 六项里五项可直改（section 参数/冷启动瘦身/测试夹具/evals 断言/清理目标），E2.1 双真源收口影响 golden 与全部读方，单独立提案不混入本批。按增量顺序做，每步红绿。
+- `traces/20261121-006.yaml`: 三路并行只读调查（规模熵/双引擎/验证体系）已回收，主线程交叉复核了 run.yaml 双写者、state 体积、cold-start、audit 信号；按影响×代价排序成七项发现。
+- `traces/20261121-005.yaml`: 信号是架构审查而非代码 diff 审查，排除 S8 code-review；走 S4 只读论证，结论须带证据路径。
+- `traces/20261121-004.yaml`: 工作区干净、待推送仅 552b487 一条，push origin v2 成功；吸收闭环收口。
+- `traces/20261121-003.yaml`: 人说「确认」，按 G17 把提案标 landed（quote 落 frontmatter），七个文件提交 v2 分支；state/proposals 按 .gitignore 留本地不入库。
+- `traces/20261121-002.yaml`: 上一轮三项吸收缺常驻测试；补 test_product_sink.py 四用例并挂 selfcheck run_test，scope-words 补可执行位后 selfcheck 全绿。
+- `traces/20261121-001.yaml`: 调研 joy-dev 全仓后判定两仓在证据/审查/签字三层同构但范式互斥；只吸收 scope-words、已跟踪过程文件报告、负向 eval case 三项兼容机检，阶段机/批准链/workflow-version 明确不引入。全部红绿验证后写提案留档。
+- `traces/20261120-004.yaml`: 把可行性审查的四块内容回填管理 API 正文：§3.4 执行通道与落地约束（含 split-brain 采集竞态、app-stop 窗口互斥、大对象不进 CR）、安全门禁 +5 条（11–15：APIServer proxy、采集单写、后置 CLI 互斥、exec 白名单、webhook 兼容核对）、新增 §6 前置工
+- `traces/20261120-003.yaml`: 上轮已定 62 能力。本轮逐条映射到四条执行通道（K8s API、Pod exec CLI、AMQP 客户端、管理 HTTP API），用仓库既有源码（pod_executor.go SPDY exec、amqp091-go v1.8.1 依赖、service.go 15672 暴露、迁移方案 canary 资产与 a
+- `traces/20261120-002.yaml`: 人裁决保留 erlang-vm-stop（极端机器故障场景）。语义收窄为处置用途：执行仍固定 rabbitmqctl shutdown，precheck 拒绝'长期摘除'意图并指向 cluster-peer-remove，与迁移方案结论 5 的冲突以此收口。其余 17 个缺口端点（7 观测 + 11 操作对）并入正文，
+- `traces/20261120-001.yaml`: 认票：无 OPEN_TICKET，S4 分析论证。两路源码研究（管理插件 dispatcher 双 tag、CLI 双 tag）并行委派，官方文档 WebFetch 交叉验证；三个常见误信经源码证伪后写进缺口文档。
+- `reviews/20261121-evolve-review-receipt.md`: at: 2026-11-21T10:15:06+08:00
+- `skill-up-iterations/iteration-86`: iteration-86
+- `skill-up-iterations/iteration-85`: iteration-85
+- `skill-up-iterations/iteration-84`: iteration-84
+- `skill-up-iterations/iteration-83`: iteration-83
+- `skill-up-iterations/iteration-82`: iteration-82
+- `skill-up-iterations/iteration-81`: iteration-81
+- `skill-up-iterations/iteration-80`: iteration-80
+- `skill-up-iterations/iteration-79`: iteration-79
+- `skill-up-iterations/iteration-78`: iteration-78
+- `skill-up-iterations/iteration-77`: iteration-77
+- `skill-up-iterations/iteration-76`: iteration-76
+- `skill-up-iterations/iteration-75`: iteration-75
+- `skill-up-iterations/iteration-74`: iteration-74
+- `skill-up-iterations/iteration-73`: iteration-73
+- `skill-up-iterations/iteration-72`: iteration-72
+- `skill-up-iterations/iteration-71`: iteration-71
+- `skill-up-iterations/iteration-70`: iteration-70
+- `skill-up-iterations/iteration-69`: iteration-69
+- `skill-up-iterations/iteration-68`: iteration-68
+- `skill-up-iterations/iteration-67`: iteration-67
+- `skill-up-iterations/iteration-66`: iteration-66
+- `skill-up-iterations/iteration-65`: iteration-65
+- `skill-up-iterations/iteration-64`: iteration-64
+- `skill-up-iterations/iteration-63`: iteration-63
+- `skill-up-iterations/iteration-62`: iteration-62
+- `skill-up-iterations/iteration-61`: iteration-61
+- `skill-up-iterations/iteration-60`: iteration-60
+- `skill-up-iterations/iteration-59`: iteration-59
+- `skill-up-iterations/iteration-58`: iteration-58
+- `skill-up-iterations/iteration-57`: iteration-57
+- `skill-up-iterations/iteration-56`: iteration-56
+- `skill-up-iterations/iteration-55`: iteration-55
+- `skill-up-iterations/iteration-54`: iteration-54
+- `skill-up-iterations/iteration-53`: iteration-53
+- `skill-up-iterations/iteration-52`: iteration-52
+- `skill-up-iterations/iteration-51`: iteration-51
+- `skill-up-iterations/iteration-50`: iteration-50
+- `skill-up-iterations/iteration-49`: iteration-49
+- `skill-up-iterations/iteration-48`: iteration-48
+- `skill-up-iterations/iteration-47`: iteration-47
+- `skill-up-iterations/iteration-46`: iteration-46
+- `skill-up-iterations/iteration-45`: iteration-45
+- `skill-up-iterations/iteration-44`: iteration-44
+- `skill-up-iterations/iteration-43`: iteration-43
+- `skill-up-iterations/iteration-42`: iteration-42
+- `skill-up-iterations/iteration-41`: iteration-41
+- `skill-up-iterations/iteration-40`: iteration-40
+- `skill-up-iterations/iteration-39`: iteration-39
+- `skill-up-iterations/iteration-38`: iteration-38
+- `skill-up-iterations/iteration-37`: iteration-37
+- `skill-up-iterations/iteration-36`: iteration-36
+- `skill-up-iterations/iteration-35`: iteration-35
+- `skill-up-iterations/iteration-34`: iteration-34
+- `skill-up-iterations/iteration-33`: iteration-33
+- `skill-up-iterations/iteration-32`: iteration-32
+- `skill-up-iterations/iteration-31`: iteration-31
+- `skill-up-iterations/iteration-30`: iteration-30
+- `skill-up-iterations/iteration-29`: iteration-29
+- `skill-up-iterations/iteration-28`: iteration-28
+- `skill-up-iterations/iteration-27`: iteration-27
+- `skill-up-iterations/iteration-26`: iteration-26
+- `skill-up-iterations/iteration-25`: iteration-25
+- `skill-up-iterations/iteration-24`: iteration-24
+- `skill-up-iterations/iteration-23`: iteration-23
+- `skill-up-iterations/iteration-22`: iteration-22
+- `skill-up-iterations/iteration-21`: iteration-21
+- `skill-up-iterations/iteration-20`: iteration-20
+- `skill-up-iterations/iteration-19`: iteration-19
+- `skill-up-iterations/iteration-18`: iteration-18
+- `skill-up-iterations/iteration-17`: iteration-17
+- `skill-up-iterations/iteration-16`: iteration-16
+- `skill-up-iterations/iteration-15`: iteration-15
+- `skill-up-iterations/iteration-14`: iteration-14
+- `skill-up-iterations/iteration-13`: iteration-13
+- `skill-up-iterations/iteration-12`: iteration-12
+- `skill-up-iterations/iteration-11`: iteration-11
+- `skill-up-iterations/iteration-10`: iteration-10
+- `skill-up-iterations/iteration-9`: iteration-9
+- `skill-up-iterations/iteration-8`: iteration-8
+- `skill-up-iterations/iteration-7`: iteration-7
+- `skill-up-iterations/iteration-6`: iteration-6
+- `skill-up-iterations/iteration-5`: iteration-5
+- `skill-up-iterations/iteration-4`: iteration-4
+- `skill-up-iterations/iteration-3`: iteration-3
+- `skill-up-iterations/iteration-2`: iteration-2

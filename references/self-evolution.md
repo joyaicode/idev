@@ -190,7 +190,7 @@ bash ~/.cursor/skills/idev/scripts/install-weekly-evolve.sh
 | 纪律抽检 | `audit-traces.sh` / `weekly-trace-audit` | HARD 计数 + 样本 |
 | 自进化复盘 | `evolve-review.sh` / `self-evolve-review` | 提案草稿或无信号收据 |
 | 提案治理 | `evolve-curator.sh` | archived 标记 |
-| 专业理论入库 | `deep-read-audit.py` + [notes/README](../scripts/docs/notes/README.md)「读一本书的流程」 | 每条编号的四层可达报告 |
+| 专业理论入库 | `deep-read-audit.py` + notes/README「读一本书的流程」（书库与精读笔记在仓外 `~/idev-books/`，`scripts/knowledge.py` 的 `EXTERNAL_DIRS` 按原 `scripts/docs/notes` 路径索引） | 每条编号的四层可达报告 |
 
 **书里的理论怎么进来，和经验怎么进来是同一套规矩。** 一本书读完的产物是落到既有编号上的缺口，
 不是一份新目录；落完要按 README 第 6 步质检，第 7 步判断是重炼化还是补执行层。

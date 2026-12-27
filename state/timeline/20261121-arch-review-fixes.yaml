@@ -1,0 +1,36 @@
+schema_version: 1
+feature: 20261121-arch-review-fixes
+events:
+- schema_version: '2'
+  at: '2026-11-21T20:30:00+08:00'
+  feature: 20261121-arch-review-fixes
+  intent: 六项优化全部落地并全绿
+  invoke:
+    trigger: 全部优化
+    matched: 审查报告建议的确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 提案 20261121-arch-review-fixes 落地收口
+  thinking:
+    summary: 五项直改全部红绿验证（section 机制修了 awk 整行匹配与 ROOT 定位两个坑），E2.1 立案不混入。全量 selfcheck
+      243s PASS。
+  extensions: []
+  calls: []
+  _source: 20261121-008.yaml
+- schema_version: '2'
+  at: '2026-11-21T18:30:00+08:00'
+  feature: 20261121-arch-review-fixes
+  intent: 人确认全部优化：六项按提案落地
+  invoke:
+    trigger: 全部优化
+    matched: 对审查报告建议优先级的确认用语
+  route:
+    module: handoff
+    scenario: S8
+    why: 架构审查六项优化，人「全部优化」= 提案确认；改内核真源走 G17
+  thinking:
+    summary: 六项里五项可直改（section 参数/冷启动瘦身/测试夹具/evals 断言/清理目标），E2.1 双真源收口影响 golden 与全部读方，单独立提案不混入本批。按增量顺序做，每步红绿。
+  extensions: []
+  calls: []
+  _source: 20261121-007.yaml

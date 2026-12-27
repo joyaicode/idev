@@ -181,10 +181,16 @@ def ensure_marker(repo: Path) -> None:
     idev = path.parent
     idev.mkdir(parents=True, exist_ok=True)
     (idev / "checks").mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "schema_version: 1\nmarker: idev\nid: %s\nevolve: false\n" % ident,
-        encoding="utf-8",
-    )
+    # O_EXCL: two concurrent first runs both land a marker, but the loser
+    # keeps its content instead of clobbering the winner's.
+    import os
+
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("schema_version: 1\nmarker: idev\nid: %s\nevolve: false\n" % ident)
+    except FileExistsError:
+        pass
     extensions = idev / "extensions.yaml"
     if not extensions.is_file():
         extensions.write_text("schema_version: 1\nstages: {}\n", encoding="utf-8")

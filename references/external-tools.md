@@ -112,7 +112,8 @@ python3 scripts/skill-up-eval.py --force                 # 忽略戳,再跑一�
 或 `pass_threshold` 就 FAIL,不往下跑。
 
 **什么算内核变了:** 工作区相对上次跑过的戳有变化,且路径不在 `state/`、`.idev/`、
-`scripts/docs/notes/`、`idev-workspace/`。没变就打印 `SKIP unchanged`。
+`~/idev-books/`(书库已迁仓外;`skill-up-eval.py` 的 SKIP_PREFIXES 仍保留旧的
+`scripts/docs/notes/` 拼写以兼容旧检出)、`idev-workspace/`。没变就打印 `SKIP unchanged`。
 
 **自动跑在停止钩子上。** `hooks/skill_up_eval.py` 挂在 Cursor `stop` 和 Claude
 `Stop`(安装脚本 `install-idev-hooks.sh`)。钩子立刻返回,子进程在后台跑。

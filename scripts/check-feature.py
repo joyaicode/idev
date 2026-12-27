@@ -27,7 +27,8 @@ import termview  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import idev_bin  # noqa: E402
 import annotate  # noqa: E402
-from doc_home import homes, intermediate, layout_for, reconcile_spec  # noqa: E402
+from doc_home import homes, intermediate, layout_for  # noqa: E402
+from doc_home import spec_pair  # noqa: E402
 from ticketless import skips_baseline  # noqa: E402
 from ticket_yaml import (
     TicketYamlError,
@@ -791,7 +792,21 @@ def check_human_spec(
     `sealing` holds a baseline about to be sealed to the same rule.
     """
     layout = layout_for(repo, feature)
-    spec = reconcile_spec(repo, feature, layout)
+    # Report the drift; do not merge it. reconcile_spec writes and unlinks
+    # spec files, which made the checker a second unlocked writer racing
+    # concurrent agent edits. The merge moved to `repair --spec` (below);
+    # here we only locate the conforming path and, when both spellings
+    # exist, flag it.
+    modern, legacy = spec_pair(repo, feature, layout)
+    if legacy.is_file() and modern.is_file():
+        legacy_body = legacy.read_text(encoding="utf-8").strip()
+        if legacy_body and legacy_body not in modern.read_text(encoding="utf-8"):
+            fail(
+                "both spec spellings exist and the legacy one has body; "
+                "run: python3 scripts/check-feature.py repair --feature %s --spec" % feature,
+                errors,
+            )
+    spec = modern if modern.is_file() else legacy
     if scalar(baseline, "sealed") != "true" and not sealing:
         return
     if spec.is_file() and spec.read_text(encoding="utf-8").strip():
@@ -1746,10 +1761,23 @@ def main() -> int:
         action="store_true",
         help="Print semantic_gate YAML for missing priors; write nothing",
     )
+    p.add_argument(
+        "--repair-spec",
+        action="store_true",
+        help="Merge a legacy spec spelling into the conforming path (the "
+        "write check_human_spec used to do inline, racing concurrent edits)",
+    )
     args = p.parse_args()
     repo = Path(args.repo).resolve()
     root = homes(repo, args.feature)["task"]
     patrol = homes(repo, args.feature)["patrol"]
+    if args.repair_spec:
+        from doc_home import reconcile_spec  # noqa: E402
+
+        layout = layout_for(repo, args.feature)
+        merged = reconcile_spec(repo, args.feature, layout)
+        print("OK   spec merged -> %s" % merged.relative_to(repo).as_posix())
+        return 0
     if args.backfill_semantic_gate_dry_run:
         return dry_run_semantic_backfill(repo, args.feature, args.stage)
     errors: list[str] = []

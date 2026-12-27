@@ -1,0 +1,38 @@
+schema_version: 1
+feature: 20261122-lean-review-roles
+events:
+- schema_version: '2'
+  at: '2026-11-22T15:30:00+08:00'
+  feature: 20261122-lean-review-roles
+  intent: lean-review 多角色视角再审轮落地收口
+  invoke:
+    trigger: 按提案直改（确认）
+    matched: AskUserQuestion 确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 提案落地收口
+  thinking:
+    summary: lean-review.py（六视角裁剪矩阵+触发判定）+ test_lean_review 6 用例挂 selfcheck + deliver/SKILL.md
+      req-review 步骤 2 与 arch 步骤 4 接线 + agents 两页同步。三律防凑数写在委派包 SCOPE 里，机检零。全量 selfcheck
+      255s PASS。
+  extensions: []
+  calls: []
+  _source: 20261122-004.yaml
+- schema_version: '2'
+  at: '2026-11-22T14:00:00+08:00'
+  feature: 20261122-lean-review-roles
+  intent: 吸收 joy-dev 六轴再审核：多角色视角挑战轮立项
+  invoke:
+    trigger: 参考 joy-dev 再审核机制，所有再审核以不同角色视角挑疑问，参考 idev 已炼化角色知识，不为凑问题提问题
+    matched: 对 req-review/arch 复审机制的补充点名
+  route:
+    module: handoff
+    scenario: S8
+    why: 改内核真源走 G17，提案已立待人确认
+  thinking:
+    summary: 对照判明 experts.md 七行身份是「执行者的尺」不是「外部再挑」，grill 只有问人没有独立多视角先挑。设计 lean-review：按需触发（P0/有前提风险/点名）、六视角裁剪、委派包带领域尺、三律防凑数（引用尺/带失败场景/零
+      finding 合法）、产出归并进 grill 轮不另开文件。机检零——为凑数设门禁正是反对的。
+  extensions: []
+  calls: []
+  _source: 20261122-003.yaml

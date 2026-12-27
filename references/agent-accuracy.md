@@ -77,7 +77,7 @@ git rev-parse HEAD          # 动手前记下来,这就是 REVERT 的值
 你其实不知道自己修的是不是它 —— 这是 `evidence.md` 整页在反复说的那件事。
 
 另外两条已有的不重复:维度表先铺满骨架(`verify.plan`)、失败签名归一化 + 有界修复红线
-(`failure_signature.py`)。
+(`failure_signature.py`,红线定义在 [evidence.md](../conventions/evidence.md) 第 5 步)。
 
 ---
 

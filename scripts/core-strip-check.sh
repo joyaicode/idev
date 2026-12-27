@@ -72,7 +72,6 @@ done < <(
   cd "$ROOT" && { echo "SKILL.md"; find conventions references deliver verify ops -name '*.md' 2>/dev/null; } \
     | grep -vE '/(identity|config|frontend|landing|specials)\.md$' \
     | grep -vE '^packs/' \
-    | grep -vE '^references/changelog\.md$' \
     | sort
 )
 

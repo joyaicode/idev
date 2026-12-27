@@ -231,21 +231,29 @@ def cmd_settle(args: argparse.Namespace) -> int:
         return 2
     mark = found[0]
 
+    def add_note(data: dict) -> dict:
+        notes = notes_of(data)
+        if any(str(x.get("sha256")) == mark["sha256"] for x in notes):
+            return data  # caller reports the duplicate below
+        notes.append({
+            "id": next_id(notes),
+            "file": mark["file"],
+            "text": mark["text"],
+            "sha256": mark["sha256"],
+            "at": now(),
+            "how": how,
+        })
+        data["notes"] = notes
+        return data
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Read-modify-write under the shared flock: two sessions annotating at
+    # once must not lose one another's note.
+    data = safeyaml.save_locked(path, add_note)
     notes = notes_of(data)
-    if any(str(x.get("sha256")) == mark["sha256"] for x in notes):
+    if not notes:
         print(f"OK   这一条已经记过了: {mark['text'][:40]}")
         return 0
-    notes.append({
-        "id": next_id(notes),
-        "file": mark["file"],
-        "text": mark["text"],
-        "sha256": mark["sha256"],
-        "at": now(),
-        "how": how,
-    })
-    data["notes"] = notes
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(safeyaml.dump(data), encoding="utf-8")
     print(f"OK   记下 {notes[-1]['id']} -> {path}")
     print(f"NEXT 把 {mark['file']}:{mark['line']} 的 `{OPEN}` 改成 `{DONE}`,原文不动")
     return 0

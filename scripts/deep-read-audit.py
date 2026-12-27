@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Does a book's deep read reach code, or did it only reach a table?
 
-    deep-read-audit.py --report scripts/docs/notes/重构-精读缺口.md
+    deep-read-audit.py --report ~/idev-books/notes/重构-精读缺口.md
     deep-read-audit.py --ids C22,C24,P18,T5
     deep-read-audit.py --all-books
 
-Run this after landing a book's gaps, as step 6 of
-`scripts/docs/notes/README.md`「读一本书的流程」. It answers one question per
+Run this after landing a book's gaps, as step 6 of the notes README's
+「读一本书的流程」 (the notes live off-repo in ~/idev-books, indexed under
+the old scripts/docs/notes spelling). It answers one question per
 entry: if someone writes code that violates it tomorrow, what stops them?
 
 Four reachability layers, weakest to strongest:
@@ -123,8 +124,13 @@ def book_reports(kernel: Path) -> list[Path]:
     DDD's per-chapter notes use local F1-F13 numbering, and The Practice of
     Programming landed without a separate report. Neither is a gap report, so
     --all-books does not guess their meaning from similarly-shaped numbers.
+
+    The notes moved off-repo to ~/idev-books (2026-12-27); the in-repo
+    spelling stays as the fallback so an old checkout still works.
     """
-    return sorted((kernel / "scripts" / "docs" / "notes").glob("*-精读缺口.md"))
+    external = Path.home() / "idev-books" / "notes"
+    base = external if external.is_dir() else kernel / "scripts" / "docs" / "notes"
+    return sorted(base.glob("*-精读缺口.md"))
 
 
 # A "真缺口" entry is landed when its body carries one of these markers —
@@ -272,8 +278,13 @@ def main(argv: list[str] | None = None) -> int:
             undefined |= local_undefined
             if not reached:
                 failed.append(report)
+            try:
+                shown = str(report.relative_to(kernel))
+            except ValueError:
+                # off-repo notes: show the stable scripts/docs/notes spelling
+                shown = "scripts/docs/notes/" + report.name
             print("%s  %d/%d  %s" % (
-                report.relative_to(kernel),
+                shown,
                 reached,
                 len(rows),
                 " ".join(sorted(local_bookkeeping)) or "—",

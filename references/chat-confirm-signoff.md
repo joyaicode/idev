@@ -26,8 +26,6 @@
 
 解封、回退、promote、生产写、`git push`、经验入库仍要点名那件事。这些不是交付确认。
 
-**判断一次问不问，只问一句：这一步不等人决定，是不是就进行不下去了。** 是，才问；不是，就按推荐做完，在回复里写明选了什么。「不等人决定也做得下去」的典型：加不加一条机检、要不要继续下一轮、两次尝试之间、含义有两种理解而其中一种明显更合理、重试一次网络失败。这类问出来，人只能回「确认」或「按推荐」，不产生任何决策，只是仪式。人连续两次回的都是「确认」「按推荐」，就说明上一轮本不该问，第三轮起不再问同类的事。
-
 **签字只认两种：对话里的确认用语，或机检。** 导体不为签字打开终端门禁（不主动执行 `idev gate request`），也不让人「在输入框里执行这一行」来批准或签字。人在对话里说了确认用语，就用这句原话登记。终端批准只在人自己选择时可用，不是导体可以要求的步骤。要人点名的是那件事（推送、发布等），说清要做什么即可，不替人写好命令让人照抄。
 
 审查签收、实现审核、测试结果确认、文档定稿都不是停点。`next` 打出 `DECISION`，或这一步以及它前面的步骤还有未答的矛盾、冲突、不清楚，才停下来问。`GATE pass` 就记下并继续。`by` 写名单里担任这一关的人；只有一个人就写这个人，不问。
@@ -125,7 +123,7 @@ python3 scripts/drive-mode.py clear …                             # 去掉会�
 | 影响范围内的既有问题 | 判据在 `deliver/SKILL.md`。两条都能用证据判定时直接写 `scope_debt.decision`（`mark` 或 `fix-first`），不问。行数 `UNPROVEN`、分不开定不了、或重大缺陷定不了时才 `pending`，并进当前这个人的决策包。选项只有先修、本次不修。一条都没有时 `mark` |
 | 残留 `UNPROVEN` 需人接受风险 | verify `report.md`；plan 阶段 `check-feature verify-plan` 打印 `SIGNAL` |
 | plan 有不从基线 1:1 派生的用例 | `check-feature verify-plan` 打印 `SIGNAL` |
-| 有界修复红线命中 | `hypothesis.py check` |
+| 有界修复红线命中 | `hypothesis.py check`；三条红线的定义与判法全文在 [evidence.md](../conventions/evidence.md) 第 5 步 |
 | `check-feature` / `stage-gate` 修一次后仍 FAIL | 脚本退出码 |
 
 前三行由 `delegation.py write` 算出，写进委派留痕的 `signals` 并打印 `SIGNAL …`。该步有未答信号时 `workflow.py record <step> PASS` 拒收。

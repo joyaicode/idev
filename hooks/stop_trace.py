@@ -66,6 +66,12 @@ def render_yaml(skel: dict) -> str:
         f"at: \"{skel['at']}\"",
         f"feature: {skel['feature']}",
         "intent: \"(stop-hook skeleton)\"",
+        # trace.py validate() requires an invoke block on every schema-2
+        # trace; the weekly auditor reads these published skeletons too.
+        "invoke:",
+        "  trigger: \"(stop hook)\"",
+        f"  matched: {skel['feature']}",
+        "  how: explicit",
         "route:",
         "  scenario: S8",
         "  module: deliver",
@@ -115,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     yaml_path = folder / f"{stamp}-{args.client}.yaml"
     yaml_path.write_text(render_yaml(skel), encoding="utf-8")
+    published_yaml = yaml_path.read_text(encoding="utf-8")
     # Also keep a JSON sidecar for tools that prefer it.
     json_path = folder / f"{stamp}-{args.client}.json"
     json_path.write_text(json.dumps({**skel, "yaml": str(yaml_path)}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -127,9 +134,31 @@ def main(argv: list[str] | None = None) -> int:
     if trace_dir:
         dest = Path(trace_dir)
         dest.mkdir(parents=True, exist_ok=True)
-        published_path = dest / f"{stamp}-skeleton.yaml"
-        published_path.write_text(yaml_path.read_text(encoding="utf-8"), encoding="utf-8")
-        published = str(published_path)
+        # The trace manifest only lists ^\d{8}-\d{3}\.yaml$ (trace.py
+        # next_path/listed_traces); a {stamp}-skeleton.yaml name is invisible
+        # to list/path/audit. Reserve a conforming name exclusively so the
+        # weekly auditor sees this skeleton, and same-moment writers cannot
+        # clobber one another.
+        day = lib.now_iso()[:10].replace("-", "")
+        existing = sorted(dest.glob(day + "-*.yaml"))
+        n = 1
+        if existing:
+            try:
+                n = int(existing[-1].stem.split("-")[-1]) + 1
+            except ValueError:
+                n = len(existing) + 1
+        while True:
+            candidate = dest / ("%s-%03d.yaml" % (day, n))
+            try:
+                fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(published_yaml)
+                published = str(candidate)
+                break
+            except FileExistsError:
+                n += 1
+                if n > 999:
+                    break
     print(json.dumps({
         "ok": True,
         "skeleton": str(yaml_path),

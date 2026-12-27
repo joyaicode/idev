@@ -90,13 +90,27 @@ def _load_yaml(path: Path) -> dict:
 
 
 def _dump_yaml(path: Path, data: dict) -> None:
+    """Write the whole mapping under the shared flock via safeyaml.
+
+    The old fallback (a bare write_text when safeyaml import failed) was the
+    one moment this ledger lost the lock — exactly when contention is likely.
+    PyYAML-absent machines keep the minimal writer, still under the lock.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    if yaml is None:
-        # Minimal writer when PyYAML is absent.
-        lines = [f"{k}: {data[k]}\n" for k in data]
-        path.write_text("".join(lines), encoding="utf-8")
-        return
-    path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    import fcntl
+
+    def _render() -> str:
+        if yaml is None:
+            return "".join(f"{k}: {data[k]}\n" for k in data)
+        return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+    lock = path.with_suffix(path.suffix + ".lock")
+    with open(lock, "a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            path.write_text(_render(), encoding="utf-8")
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def _as_product_repo(repo: Path | None) -> Path | None:
@@ -718,7 +732,7 @@ def settle_verify_feedback(repo: Path, feature: str) -> Path | None:
         import safeyaml  # noqa: WPS433
 
         safeyaml.save_locked(path, mutate)
-    except Exception:
+    except ImportError:
         _dump_yaml(path, payload)
         wrote["ok"] = True
     return path if wrote["ok"] else None
@@ -773,7 +787,9 @@ def settle_scope_debt(repo: Path, feature: str) -> Path | None:
         import safeyaml  # noqa: WPS433
 
         safeyaml.save_locked(path, mutate)
-    except Exception:
+    except ImportError:
+        # Only a missing safeyaml degrades to the locked _dump_yaml above;
+        # a real write error must surface, not silently lose the lock.
         data = _load_yaml(path)
         data = mutate(data if isinstance(data, dict) else {})
         if adopted["ok"]:

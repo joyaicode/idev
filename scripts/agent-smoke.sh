@@ -3349,7 +3349,7 @@ say "34 re-recording golden refuses without a stated reason"
 # cases are the cheap half: they exit in argument parsing, before any of the
 # 53 scenarios run. The expensive half — a bare run printing DRIFT and
 # writing nothing — was verified by injecting a fake regression by hand
-# (see references/changelog.md 2026-11-06); replaying it here would cost
+# (see state/changelog.md 2026-11-06); replaying it here would cost
 # three full 13s recordings.
 expect 2 "--accept without a reason is refused" -- \
   bash "${S}/../test/golden/record.sh" --accept

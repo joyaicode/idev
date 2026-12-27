@@ -1,0 +1,20 @@
+schema_version: 1
+feature: 20261121-e21-run-truth
+events:
+- schema_version: '2'
+  at: '2026-11-22T17:00:00+08:00'
+  feature: 20261121-e21-run-truth
+  intent: E2.1 拍板 B 并落地收口，提交推送
+  invoke:
+    trigger: 确认，继续
+    matched: nudge proceed 后对唯一遗留 draft（E2.1）的方向确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 人拍板 E2.1 方向后执行收口
+  thinking:
+    summary: 人选 B。动手前实测修正两处审查诊断失实（runs 行有 FK 读者、truth:sqlite 无说谎者——那是 e2e 专用通道），收敛切口为注释钉死
+      + agents-todo 收口，不动代码。go/lease/golden/python 全绿后提交 e66be1f 并推送。
+  extensions: []
+  calls: []
+  _source: 20261122-006.yaml

@@ -1,0 +1,38 @@
+schema_version: 1
+feature: 20261122-lean-review-all-stages
+events:
+- schema_version: '2'
+  at: '2026-11-22T20:30:00+08:00'
+  feature: 20261122-lean-review-all-stages
+  intent: lean-review 五阶段推广落地收口
+  invoke:
+    trigger: 继续
+    matched: 前轮确认后的续作指令
+  route:
+    module: handoff
+    scenario: S8
+    why: 提案落地收口
+  thinking:
+    summary: 五阶段镜头表（阶段化尺+归并点）、assess/render 重写（WAVE_MERGE 行区分独立子代理与并入波）、11 用例矩阵全绿、三份
+      SKILL.md+三份 agent 页接线。全量 selfcheck 294s PASS，提交 3b4db85 推送。
+  extensions: []
+  calls: []
+  _source: 20261122-008.yaml
+- schema_version: '2'
+  at: '2026-11-22T18:00:00+08:00'
+  feature: 20261122-lean-review-all-stages
+  intent: lean-review 推广全阶段立项
+  invoke:
+    trigger: 同理，工程化中的各阶段都要有再审查机制，角色视角、领域尺、不凑数推广到全阶段
+    matched: 对 lean-review 的推广点名
+  route:
+    module: handoff
+    scenario: S8
+    why: 改内核真源走 G17，提案已立
+  thinking:
+    summary: 核心认识是各阶段归并载体不同——req/arch 归 grill 问人、code 归 review.md 走 review.fix 不问人、test
+      归维表 UNPROVEN、ops 归假设台账。扩阶段 = 每阶段定义尺/视角子集/归并点三件。有既有波的阶段（code/test/ops）镜头并入波不另派，req/arch
+      保持独立子代理。
+  extensions: []
+  calls: []
+  _source: 20261122-007.yaml

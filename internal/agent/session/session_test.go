@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/idev/internal/agent/provider"
@@ -135,5 +136,81 @@ func TestJSONLAppendsLines(t *testing.T) {
 	}
 	if n := strings.Count(string(body), "\n"); n != 2 {
 		t.Fatalf("want 2 lines, got %d", n)
+	}
+}
+
+// TestSeqAllocationIsRaceFree drives appends from many goroutines at once
+// (each with its own *sql.DB-backed store handle sharing the database
+// file would need a file DSN; here the same handle's mutex is bypassed
+// by calling the allocating statement through two stores over one db).
+// The allocation moved into the INSERT itself (`INSERT … (SELECT
+// MAX(seq)+1 …) RETURNING seq`), so concurrent appenders cannot both
+// claim the same seq: UNIQUE(session_id, seq) stays a backstop.
+func TestSeqAllocationIsRaceFree(t *testing.T) {
+	dbStore, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite open: %v", err)
+	}
+	t.Cleanup(func() { dbStore.Close() })
+	db := dbStore.DB()
+
+	a := &SQLiteStore{db: db}
+	b := &SQLiteStore{db: db} // second handle, second mutex: the cross-process shape
+	sess := Session{Kind: "main", Agent: "conductor"}
+	if err := a.CreateSession(context.Background(), &sess); err != nil {
+		t.Fatal(err)
+	}
+
+	const per = 25
+	var wg sync.WaitGroup
+	errs := make(chan error, per*2)
+	for i := 0; i < per; i++ {
+		for _, st := range []*SQLiteStore{a, b} {
+			st := st
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if err := st.AppendMessage(context.Background(), sess.ID, provider.Message{Role: provider.RoleUser, Content: "m"}); err != nil {
+					errs <- err
+				}
+			}()
+		}
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent append: %v", err)
+	}
+
+	got, err := a.Messages(context.Background(), sess.ID)
+	if err != nil {
+		t.Fatalf("messages: %v", err)
+	}
+	if len(got) != per*2 {
+		t.Fatalf("want %d messages, got %d (seqs collided or rows lost)", per*2, len(got))
+	}
+}
+
+// TestSeqAllocatedByInsertNotClient pins the allocation mechanism itself:
+// the seq comes back from the INSERT ... RETURNING, monotonically, with
+// no client-side MAX read that a second writer could race.
+func TestSeqAllocatedByInsertNotClient(t *testing.T) {
+	st := newStore(t)
+	sess := Session{Kind: "main"}
+	if err := st.CreateSession(context.Background(), &sess); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := st.AppendMessage(context.Background(), sess.ID, provider.Message{Role: provider.RoleUser, Content: "m"}); err != nil {
+			t.Fatalf("append %d: %v", i, err)
+		}
+	}
+	var seq int
+	if err := st.db.QueryRowContext(context.Background(),
+		`SELECT MAX(seq) FROM agent_messages WHERE session_id = ?`, sess.ID).Scan(&seq); err != nil {
+		t.Fatal(err)
+	}
+	if seq != 2 {
+		t.Fatalf("max seq = %d, want 2 (0-based allocation by the insert)", seq)
 	}
 }

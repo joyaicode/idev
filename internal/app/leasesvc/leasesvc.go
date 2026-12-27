@@ -28,7 +28,10 @@ import (
 )
 
 const (
-	defaultTTL      = 30 * time.Minute
+	// defaultTTL is 2h, matching the CLI default (cmd/idev/app.go lease
+	// acquire --ttl) and references/workflow-schema.md's「默认 2 小时」.
+	// Three places, one number: this comment is what keeps them together.
+	defaultTTL      = 2 * time.Hour
 	defaultRenewFor = 30 * time.Minute
 	// sweepBatch caps one Sweep call. The sweeper's own deadline matters
 	// too: a batch that ran unbounded would hold its transaction open for

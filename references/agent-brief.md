@@ -46,20 +46,13 @@ authority: normative（冲突裁决与最小执行回路以本页为准；细节
 
 常驻的两页（本页、`SKILL.md`）只放稳定规则。当前时间、当前步、模式和次数不写进这两页。会变的事实由脚本打在本轮输出的末尾。冷启动仍是这两页；阶段正文按 `OPEN` 和委派包里的必读再打开。
 
-次数由代码算好，直接采用：
+次数由代码算好，直接采用。最关键的两行：`LOOP`/`COUNT` 的 `hops=` 是已用/上限，`PROGRESS` 的 `closed=`/`open=` 是收口与未收口的步骤；其余输出行的逐行释义与字段表见 [agents.md](agents.md)「模型看见的内容从日志重放」「委派包（固定格式）」与 [trace.md](trace.md)（`HANDOFF` / `RESUME` / `INSTRUMENT` 等）。
 
 | 输出 | 含义 |
 |---|---|
-| `LOOP <status> hops=<已用>/<上限>` | `next` 从循环文件数出来的。没有循环文件时仍是 `LOOP absent` |
-| `COUNT hops=<已用>/<上限>` | `react_loop.py show` 打在逐跳记录之前 |
-| `PROGRESS closed=<已收口>/<总步数> open=<步骤 id>` | `next` 末尾，也打在委派包 `END BRIEF` 前。已收口是不再做的步骤，含跳过、未证明和失败后已改道。`open` 是还没收口的步骤 id |
-| `DRIVE mode=<assisted\|auto> source=<session\|product\|default>` | `session-context` 打出。`auto` 时有推荐的 B 类/认知分叉按建议代决；硬停点仍问人。见 [chat-confirm-signoff.md](chat-confirm-signoff.md) |
-| `HANDOFF` / `RESUME <路径>` | 轮数过百后 `trace.sh append` 打出。`RESUME` 指 `<票目录>/workflow/resume.yaml`：新开会话先读这份，按 `open:` 行接着跑，不必重述本轮。没有这一行（无票/无 run）就按 `deliver.yaml` 的 stage 进入，与以前相同 |
-| `PRIOR <经验/程序>` / `PRIOR_NOTE` | 阶段入口自动带出的已过闸约束：`lessons.py` 的 `authoritative` 与 `sediment.py` 的 `kept`。它是约束、边界和证据指针，不是答案；没列出不代表没有，采纳与否仍以本轮证据为准 |
-| `步进:` / `包含:` | 委派包里必读页的前 80 行（最多 4000 字）和文件 sha256，以及 `arch.yaml` 里 `include: true` 的路径。没有索引时这里没有符号 |
-| `请求头:` | 执行者定义文件的 sha256，以及该文件声明的 `tools`。用的是派发时冻进 brief 的那一份。定义文件缺失就写明缺失 |
-| `请求头变更:` | 同一执行者上一份留痕的 sha256 和这一份不同 |
-| `重放:` / `上下文:` | `attempt > 1` 才有。`上下文:` 是日志里 sha256 仍一致的原文，最多 4 段、共 4000 字。失效、未放入、拒绝各有一行，原文不放进来 |
+| `LOOP <status> hops=<已用>/<上限>` | `next` 从循环文件数出来的；`COUNT` 同款计数由 `react_loop.py show` 打出 |
+| `PROGRESS closed=<已收口>/<总步数> open=<步骤 id>` | `next` 末尾，也打在委派包 `END BRIEF` 前。已收口含跳过、未证明和失败后已改道；`open` 是还没收口的步骤 id |
+| 其它（`DRIVE` / `HANDOFF` / `RESUME` / `PRIOR` / `步进:` / `请求头:` / `重放:` 等） | 逐行释义见上列指针页 |
 
 逐条 `HOP` 和步骤表是原始记录。已用次数、是否触顶、收口了几步、还开着哪几步，以上面这些行为准。
 
@@ -69,7 +62,7 @@ authority: normative（冲突裁决与最小执行回路以本页为准；细节
 
 ## 什么时候必须停下来问人（STOP）
 
-只因为三种之一：做了就撤不回来或会影响别人（推送、发布、生产写、回退远端）；几个选择通向不同方向而写不出推荐；缺一样只有人知道的信息。其它情况不问：有推荐按推荐做并写明理由，要不要落地或继续直接做，检查是否通过以检查结果为准，本地提交做完就提交。判断时只问一句：不等人决定，这一步是不是就进行不下去了；不是就不问。全文见 [chat-confirm-signoff.md](chat-confirm-signoff.md)「询问原则」。签字只认对话确认用语或机检；不为人开终端门禁，不让人在输入框里执行命令来签字。
+**只因为三种之一**（不可逆或影响别人 / 通向不同方向且写不出推荐 / 缺只有人知道的信息），全文见 [chat-confirm-signoff.md](chat-confirm-signoff.md)「询问原则」。判断只问一句：不等人决定，这一步是不是就进行不下去了；不是就不问。签字只认对话确认用语或机检；不为人开终端门禁，不让人在输入框里执行命令来签字。
 
 - 需求、设计对齐认知和信息。矛盾、冲突、不合理或不清楚才问。编码及之后按阶段规范做，验收不过就自省改到通过，再进入下一阶段。检查没过，或这些点还开着，却要写 `sealed` / `accepted` / `aligned` / `resolved` / `semantic_gate.*.passed`，就先补那一项。对齐且检查过了就写，不问确认。审查签收、实现审核、测试结果确认、文档定稿都不是停点。`next` 打出 `DECISION`，或还有未答的矛盾、冲突、不清楚，才问。`GATE pass` 就记下并继续。`reopen_baseline` 仍要点名。P1/P2 的 plan / resolved 机检无信号时写 `auto:`。
 - 进入阶段先看 `STAFFING` 与 `DRIVE` 行。一个人兼任全部岗位就一次问全。多人只问当前这个人持有的岗位，别人的列成待。岗位还没写明时只问一次岗位表。`DRIVE mode=auto` 时：有推荐的 B 类 / grilling / 需求与架构分叉（含 P0）按建议代决，不停；解封、回退、promote、生产写、push、经验入库仍停。做法见 [chat-confirm-signoff.md](chat-confirm-signoff.md)。

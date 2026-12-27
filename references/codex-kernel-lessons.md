@@ -77,7 +77,7 @@ Codex 的 `multi_agent_v1`（`tools/handlers/multi_agents_spec.rs`）默认让�
 V2 并把并发设成 9 槽（导体 + `fanout.py` 的 8 片上限）。两条稳定性边界没有变：
 **执行者仍不派执行者**（再派判据只在导体；V2 也忽略 `agents.max_depth`），
 **并发到顶是 `QUEUED` 而不是第二个 run**。宿主是否暴露该工具仍取决于模型/网关，
-退化路径见 `references/agents.md`「Codex 宿主」。
+退化路径见 `references/codex-host.md`。
 
 ## 不借的部分
 

@@ -53,7 +53,17 @@ WHITELIST: dict[str, list[str]] = {
     "etcd-project": ["docs/design", "docs/convention", "docs/specs", "docs/prd", ".cursor"],
     "rabbitmq-project": ["docs/design", "docs/spec", "docs/product-docs", ".cursor"],
     "zookeeper-project": ["docs/design", "docs/convention", "docs/specs", ".cursor"],
-    "idev": ["conventions", "scripts/docs/notes", "deliver", "verify/references", "references", "docs"],
+    # 2026-12-27: the book notes moved out of the repo to ~/idev-books
+    # (2.9GB of PDFs did not belong under scripts/). The index still holds
+    # the distilled notes under their old repo-relative paths; the whitelist
+    # entry stays so a re-index refreshes them from the new home below.
+    "idev": ["conventions", "deliver", "verify/references", "references", "docs"],
+}
+
+# Off-repo book notes, indexed as repo-relative scripts/docs/notes paths so
+# old citations keep resolving. Absent directory is skipped by the sync.
+EXTERNAL_DIRS: dict[str, list[tuple[str, str]]] = {
+    "idev": [("~/idev-books/notes", "scripts/docs/notes")],
 }
 
 # 越界排除：白名单外的路径、密钥 / .env / 依赖目录 / 构建产物一律不索引。
@@ -212,17 +222,41 @@ def _sync_repo(repo: Path) -> tuple[str, tuple[int, int, int, int]] | None:
         try:
             added = updated = deleted = skipped = 0
             seen: set[str] = set()
-            for d in dirs:
-                base = repo / d
+            # Repo-relative whitelisted dirs plus off-repo external dirs
+            # (book notes live outside the checkout; they index under a
+            # repo-relative prefix so citations keep resolving).
+            scan_roots: list[tuple[Path, Path]] = [
+                (repo / d, repo) for d in dirs
+            ]
+            # Only attach external dirs when syncing the real kernel
+            # checkout, not a test fixture: a fixture named "idev" must not
+            # swallow the developer's real book notes. A patched
+            # EXTERNAL_DIRS entry pointing inside the repo itself (what the
+            # tests do) is always honored.
+            ext_dirs = EXTERNAL_DIRS.get(name, [])
+            kernel = repo.resolve() == Path(__file__).resolve().parents[1]
+            for src, prefix in ext_dirs:
+                expanded = Path(os.path.expanduser(src))
+                if not expanded.is_dir():
+                    continue
+                if kernel or expanded.resolve().is_relative_to(repo.resolve()):
+                    scan_roots.append((expanded, Path(prefix)))
+            for base, rel_root in scan_roots:
                 if not base.is_dir():
                     continue
+                in_repo = base.is_relative_to(repo)
                 for f in base.rglob("*"):
                     if not f.is_file() or f.is_symlink():
                         continue
-                    try:
-                        rel = str(f.relative_to(repo))
-                    except ValueError:
-                        continue
+                    if in_repo:
+                        try:
+                            rel = str(f.relative_to(repo))
+                        except ValueError:
+                            continue
+                    else:
+                        # Off-repo root: project onto the repo-relative prefix
+                        # so citations resolve the way they always did.
+                        rel = (rel_root / f.relative_to(base)).as_posix()
                     if _excluded(rel):
                         continue
                     st = f.stat()

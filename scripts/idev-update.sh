@@ -99,7 +99,7 @@ echo "## what changed"
 git log --oneline "${old}..HEAD" | head -20
 count="$(git rev-list --count "${old}..HEAD")"
 if [ "$count" -gt 20 ]; then echo "  … and $((count - 20)) more"; fi
-echo "细目按日期：references/changelog.md"
+echo "细目按日期：state/changelog.md"
 echo
 echo "重启宿主会话后新 agent/skill 定义生效。"
 exit 0

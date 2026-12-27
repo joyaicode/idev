@@ -1,0 +1,188 @@
+schema_version: 1
+feature: operator-management-api-gaps
+events:
+- schema_version: 2
+  at: '2026-11-20T13:30:00+08:00'
+  feature: operator-management-api-gaps
+  intent: 把可行性审查结论回填进管理 API 正文：执行通道、门禁、前置工程、实施顺序
+  invoke:
+    how: continuation
+    trigger: 补充内容输出到文档中
+    matched: S4
+    skills:
+    - idev
+    opened: []
+  route:
+    scenario: S4
+    trigger: 补充内容输出到文档中
+    matched: 上轮审查结论落盘 → S4 文档回填，无新分叉
+    why: 可行性审查已收口，人要求把结论并入正文；纯文档写，不改代码
+    module: conventions
+    convention_class: evidence
+    risk_tier: P2
+  thinking:
+    summary: 把可行性审查的四块内容回填管理 API 正文：§3.4 执行通道与落地约束（含 split-brain 采集竞态、app-stop 窗口互斥、大对象不进
+      CR）、安全门禁 +5 条（11–15：APIServer proxy、采集单写、后置 CLI 互斥、exec 白名单、webhook 兼容核对）、新增
+      §6 前置工程五项、§7 实施顺序；原实现依据顺延为 §8。可行性审查文档保留为判定依据真源。
+    signals: 上轮三条修正项与五项前置工程已定稿，本轮只是回填
+  extensions: []
+  calls:
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api.md
+    result: §3.4 新增执行通道表 + 3 条互斥细节；门禁 11–15；§6 前置工程 5 项；§7 实施顺序；章节重排连续编号
+  - kind: script
+    name: trace.sh append
+    result: 本条 trace
+  _source: 20261120-004.yaml
+- schema_version: 2
+  at: '2026-11-20T13:00:00+08:00'
+  feature: operator-management-api-gaps
+  intent: 审查全部 62 个 API 的完善性与 sidecar 落地可实现性，产出可行性审查文档
+  invoke:
+    how: continuation
+    trigger: 审查所有API完善性，以及在Operator的sidecar中是否能完会落地（可实现）。
+    matched: S4
+    skills:
+    - idev
+    opened: []
+  route:
+    scenario: S4
+    trigger: 审查所有API完善性，以及在Operator的sidecar中是否能完会落地（可实现）。
+    matched: 分析论证 → S4 conventions（evidence.md 闭环），上轮缺口审查的续作
+    why: 不改代码的文档审查：62 能力逐条对执行通道（exec/AMQP/管理 API/CR 写）与既有源码证据核对可实现性
+    module: conventions
+    convention_class: evidence
+    risk_tier: P2
+  thinking:
+    summary: 上轮已定 62 能力。本轮逐条映射到四条执行通道（K8s API、Pod exec CLI、AMQP 客户端、管理 HTTP API），用仓库既有源码（pod_executor.go
+      SPDY exec、amqp091-go v1.8.1 依赖、service.go 15672 暴露、迁移方案 canary 资产与 admission
+      webhook 契约）判可实现性。结论：4 条观察测通道全通；5 条依赖引导资产或契约；3 条按新增顺序表重排（network-partition 证据采集、mnesia
+      互斥细节、CRD 的 K8s 1.18 兼容核对）；1 条管理 API 端点需改为 sidecar 走 K8s APIServer proxy 确认。
+    signals: 62 能力清单、迁移方案架构（sidecar+Lease+operation controller）、exec/amqp 依赖均已核实在仓
+    excluded: 不写代码不进 verify；不重复缺口分析文档已覆盖的版本兼容
+  extensions: []
+  calls:
+  - kind: repo
+    name: rabbitmq-operator/controllers/pod_executor.go
+    result: SPDY exec 通道已存在（NewSPDYExecutor+Stream），manager 复用即可执行 rabbitmqctl/rabbitmq-upgrade/rabbitmq-queues/rabbitmq-streams
+  - kind: repo
+    name: rabbitmq-operator/go.mod
+    result: amqp091-go v1.8.1 已在依赖（system_tests 用过），canary/AMQP 门禁有客户端基础
+  - kind: repo
+    name: rabbitmq-operator/internal/resource/service.go
+    result: 15672 管理端口已在 Service 暴露（L130），manager 从 Pod 直连无阻塞
+  - kind: repo
+    name: docs/rabbitmq-manager-container-migration.md
+    result: sidecar 架构、Lease、operation CR、admission webhook、canary 资产、exec 通道约束已定型，本轮可行性判定以此为准
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api-feasibility.md
+    result: 新增可行性审查文档：通道映射、逐域判定、5 项前置工程、3 条文档修正、结论无不可实现端点
+  _source: 20261120-003.yaml
+- schema_version: 2
+  at: '2026-11-20T12:30:00+08:00'
+  feature: operator-management-api-gaps
+  intent: 裁决 erlang-vm-stop 保留并收窄为极端机器故障处置；其余缺口端点按推荐并入管理 API 正文
+  invoke:
+    how: continuation
+    trigger: 34:极端机器故障需要此运维操作。其它按推荐进行补充和调整
+    matched: S4
+    skills:
+    - idev
+    opened: []
+  route:
+    scenario: S4
+    trigger: 34:极端机器故障需要此运维操作。其它按推荐进行补充和调整
+    matched: 同一任务上的裁决回填 → S4 分析论证收口
+    why: 人裁决了唯一未决分叉（vm-stop 去留），其余按推荐执行；把缺口端点并入管理 API 正文
+    module: conventions
+    convention_class: evidence
+    risk_tier: P2
+  thinking:
+    summary: 人裁决保留 erlang-vm-stop（极端机器故障场景）。语义收窄为处置用途：执行仍固定 rabbitmqctl shutdown，precheck
+      拒绝'长期摘除'意图并指向 cluster-peer-remove，与迁移方案结论 5 的冲突以此收口。其余 17 个缺口端点（7 观测 + 11 操作对）并入正文，安全门禁与实现依据同步扩充。
+    signals: 唯一未决分叉已由人裁决；无新分叉
+    excluded: 不删 erlang-vm-stop；不改迁移方案结论 5 原文（其针对的是'伪装暂停'语义，收窄后不再冲突）
+  extensions: []
+  calls:
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api.md
+    result: 观测表 +7、操作表 +11 对（22 行）、erlang-vm-stop 语义收窄入 §3.2 第 4 条、门禁 +3 条、实现依据 +7
+      条、头部计数 34→62
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api-gaps.md
+    result: 状态改为已裁决并入，头部记录 vm-stop 裁决
+  _source: 20261120-002.yaml
+- schema_version: 2
+  at: '2026-11-20T12:00:00+08:00'
+  feature: operator-management-api-gaps
+  intent: 审查管理 API 34 能力，对照管理插件/CLI 全集找运维诊断与操作缺口，深研源码与官方文档后补缺口设计
+  invoke:
+    how: explicit
+    trigger: 审查《RabbitMQ Operator 管理 API》，结合Manage插件API分析面向运维诊断和操作，还有哪些未覆盖到的.深入研究rabbitmq源码以及官方文档，设计并补充缺口API
+    matched: S4
+    skills:
+    - idev
+    opened:
+    - conventions/SKILL.md
+    - references/agent-brief.md
+    - references/glossary.md
+    - references/invoke.md
+    - conventions/evidence.md
+  route:
+    scenario: S4
+    trigger: 审查《RabbitMQ Operator 管理 API》，结合Manage插件API分析面向运维诊断和操作，还有哪些未覆盖到的.深入研究rabbitmq源码以及官方文档，设计并补充缺口API
+    matched: 分析论证/综合评审 → S4 conventions（evidence.md 闭环）
+    why: 不改 goal 的分析论证任务：对照管理插件/CLI 全集审查既有 34 能力，产出缺口设计文档；不写代码、不进 verify
+    module: conventions
+    convention_class: evidence
+    risk_tier: P2
+  thinking:
+    summary: 认票：无 OPEN_TICKET，S4 分析论证。两路源码研究（管理插件 dispatcher 双 tag、CLI 双 tag）并行委派，官方文档
+      WebFetch 交叉验证；三个常见误信经源码证伪后写进缺口文档。
+    signals: 无票；文档域 docs/；基线 feat_mg_api 08ba234、RabbitMQ 3.12.6/3.13.7
+    excluded: S8 code-review：非代码审查；S6：非线上现象；S1：不改 goal、非新交付票
+    assumptions: Agent 报告按 evidence.md 属不可信材料，关键结论以双 agent 交叉与官方文档一致后采信
+  opened:
+  - references/agents-todo.md
+  - state/proposals/20261118-ideva-main-agent.md
+  - references/releases.md
+  - verify/state/inbox/hook-empty-deny--20261117T193000000.yaml
+  - references/self-evolution.md
+  - internal/agent/provider/provider.go
+  - cmd/ideva/main.go
+  - internal/agent/loop/loop.go
+  - README.md
+  - scripts/idev-update.sh
+  - scripts/idev-init.sh
+  extensions: []
+  calls:
+  - kind: script
+    name: session-context.py
+    result: LAYOUT unknown / TICKET NONE / PRODUCT rabbitmq-project
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api.md
+    result: 既有 34 能力清单：4 观测 + 14 操作对 + 执行 API
+  - kind: repo
+    name: docs/rabbitmq-manager-container-migration.md
+    result: 迁移方案正文：action 门禁、失败矩阵、canary 资产、幂等契约
+  - kind: repo
+    name: rabbitmq-openapi/jdrabbitmq/http/handler/management_api.go
+    result: 15672 透传黑名单：node drain/forget、cluster-name、reset、all-configuration
+  - kind: tool
+    name: Explore-agent
+    args: 管理插件 v3.12.6/v3.13.7 dispatcher 端点盘点
+    result: 路由真源逐行比对；PUT /api/nodes、feature-flag disable、/api/alarms 在两 tag 均不存在；3.13
+      新增 queues/detailed、QQ status、deprecated-features、stream tracking
+  - kind: tool
+    name: Explore-agent
+    args: CLI 运维命令双版本核实
+    result: drain/revive 属 rabbitmq-upgrade（3.9.0 引入）；maintenance_status/stop_vhost
+      不存在；告警仅 memory/disk 且自动解除；grow/shrink 语义为节点级 QQ 副本批量操作
+  - kind: tool
+    name: WebFetch
+    args: 官方 man pages 与 http-api-reference、alarms 文档
+    result: 与源码盘点交叉一致
+  - kind: repo
+    name: docs/rabbitmq-operator-management-api-gaps.md
+    result: 新增缺口文档：6 观测 + 11 操作 + 5 暂缓 + 版本兼容 + 证据索引
+  _source: 20261120-001.yaml

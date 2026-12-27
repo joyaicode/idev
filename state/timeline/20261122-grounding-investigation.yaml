@@ -1,0 +1,38 @@
+schema_version: 1
+feature: 20261122-grounding-investigation
+events:
+- schema_version: '2'
+  at: '2026-11-22T11:40:00+08:00'
+  feature: 20261122-grounding-investigation
+  intent: 现状与依赖论证补强落地收口
+  invoke:
+    trigger: 按提案直改（确认）
+    matched: AskUserQuestion 确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 提案落地收口
+  thinking:
+    summary: 四件全落：grounding 接线（fixture 五字段示例+可选机检三探针红绿）、连带修复两处 grill id 提取 bug（❓ **Q**
+      格式漏提取）、why 通道与依赖版本三问进 arch 步骤 5 与 agent 页。golden drift 属预期带理由重录；全量 selfcheck
+      250s PASS。
+  extensions: []
+  calls: []
+  _source: 20261122-002.yaml
+- schema_version: '2'
+  at: '2026-11-22T10:30:00+08:00'
+  feature: 20261122-grounding-investigation
+  intent: 吸收 joy-dev 现状与依赖服务调查机制（investigate/why/版本核实），grounding 接线
+  invoke:
+    trigger: joy-dev 会深入当前工程现状以及相关依赖服务进行辅助判断和论证，这点需要吸收
+    matched: 对 req-arch-alignment 提案的补充点名
+  route:
+    module: handoff
+    scenario: S8
+    why: 人点名吸收的能力缺口，改内核真源走 G17
+  thinking:
+    summary: 对照判明三层差距：grounding 是 idev 已发明但未接线（机检/fixture/阶段正文缺）、why 通道与依赖版本核实 joy-dev
+      有而 idev 缺。grounding 做可选机检（写了才查），why/版本三问做 prompt 层不造门禁。
+  extensions: []
+  calls: []
+  _source: 20261122-001.yaml

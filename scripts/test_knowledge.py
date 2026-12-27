@@ -265,16 +265,31 @@ class KnowledgeTest(unittest.TestCase):
 
     def test_deliver_heading_outranks_weak_convention_note_stays_behind(self):
         idev = self.root / "idev"
+        # The book notes now live off-repo; the fixture patches
+        # EXTERNAL_DIRS to point at its own tree so the ranking test still
+        # exercises an external notes root indexed as scripts/docs/notes.
+        ext = idev / "books"
         files = {
             "conventions/canon.md": "# CANON\n" + ("无关背景词\n" * 80) + "这里出现一次需求 边界\n",
             "deliver/references/req-quality.md": "# 需求质量判据\n需求 边界 需求 边界\n",
-            "scripts/docs/notes/book-精读缺口.md": "# 需求边界精读\n" + ("需求 边界\n" * 20),
         }
+        ext_files = {"book-精读缺口.md": "# 需求边界精读\n" + ("需求 边界\n" * 20)}
         for rel, text in files.items():
             path = idev / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        rc, out = _run(knowledge.cmd_search, repo=str(idev), query="需求 边界", feature="", top=10, json=False)
+        for rel, text in ext_files.items():
+            path = ext / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        old_ext = knowledge.EXTERNAL_DIRS
+        knowledge.EXTERNAL_DIRS = {"idev": [(str(ext), "scripts/docs/notes")]}
+        try:
+            rc, out = _run(knowledge.cmd_sync, repo=str(idev), feature="")
+            self.assertEqual(rc, 0, out)
+            rc, out = _run(knowledge.cmd_search, repo=str(idev), query="需求 边界", feature="", top=10, json=False)
+        finally:
+            knowledge.EXTERNAL_DIRS = old_ext
         self.assertEqual(rc, 0, out)
         # The first field is the id (path:hash); the path is what precedes
         # the last colon.

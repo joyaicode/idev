@@ -11246,3 +11246,139 @@ events:
     result: S4 evidence
   check_feature: skipped
   _source: 20260929-001.yaml
+- schema_version: '2'
+  at: '2026-11-22T22:30:00+08:00'
+  feature: '-'
+  intent: 待审查内容终端可视化（颜色+OSC8 超链），非 MD 源码
+  invoke:
+    trigger: 优化项：待我审查确认的内容都要可视化输出到终端上（非MD源码，注意可读性），可以增加超链打开
+    matched: 终端渲染优化指令
+  route:
+    module: handoff
+    scenario: S8
+    why: 人点名的可读性优化，改内核真源
+  thinking:
+    summary: termview 三原语（paint/link/row_table），字节稳定性法则是设计核心——管道走纯文本（golden/CI 不变），TTY
+      走颜色+OSC 8。接线 check-feature/stage-gate/lean-review 三个待人审查面；OPEN 行是机读不动；trace
+      短表贴对话保持 MD。tools.yaml 登记时踩了 unknown field 报错即修。伪 TTY 与管道双通道实测，全量 349s PASS，推送
+      61fd37c。
+  extensions: []
+  calls: []
+  _source: 20261122-009.yaml
+- schema_version: '2'
+  at: '2026-11-22T16:00:00+08:00'
+  feature: '-'
+  intent: 更新制品并提交推送远程
+  invoke:
+    trigger: 更新制品并提交推送到远程
+    matched: 提交推送指令
+  route:
+    module: handoff
+    scenario: S8
+    why: 人点名的显式动作（提交+推送）
+  thinking:
+    summary: 四轮吸收（审查修复/需求不失真/grounding 接线/lean-review）打包为单个提交 7487b00（21 文件 +896/-19），推送
+      origin/v2 成功；state/proposals 按惯例留本地。
+  extensions: []
+  calls: []
+  _source: 20261122-005.yaml
+- schema_version: '2'
+  at: '2026-11-21T18:10:00+08:00'
+  feature: '-'
+  intent: 架构审查报告交付（三个只读调查 + 主线程复核）
+  invoke:
+    trigger: 审查：当前架构中存在的问题，影响质量和效率的问题
+    matched: 原话含「审查」「架构」——综合评审
+  route:
+    module: conventions
+    scenario: S4
+    why: S4 分析论证的证据整合与结论交付
+  thinking:
+    summary: 三路并行只读调查（规模熵/双引擎/验证体系）已回收，主线程交叉复核了 run.yaml 双写者、state 体积、cold-start、audit
+      信号；按影响×代价排序成七项发现。
+  extensions: []
+  calls: []
+  _source: 20261121-006.yaml
+- schema_version: '2'
+  at: '2026-11-21T17:00:00+08:00'
+  feature: '-'
+  intent: 审查当前架构中影响质量和效率的问题
+  invoke:
+    trigger: 审查：当前架构中存在的问题，影响质量和效率的问题
+    matched: 原话含「审查」「架构」「问题」——综合评审类
+  route:
+    module: conventions
+    scenario: S4
+    why: 分析论证/综合评审走 conventions（evidence.md），不是产品仓 code-review 配方
+  thinking:
+    summary: 信号是架构审查而非代码 diff 审查，排除 S8 code-review；走 S4 只读论证，结论须带证据路径。
+  extensions: []
+  calls: []
+  _source: 20261121-005.yaml
+- schema_version: '2'
+  at: '2026-11-21T16:45:00+08:00'
+  feature: '-'
+  intent: 人确认推送，552b487 上 origin/v2
+  invoke:
+    trigger: 确认
+    matched: 上一轮「需要 push 说一声」之后人说确认
+  route:
+    module: handoff
+    scenario: S8
+    why: 推送是人点名的显式动作（硬停词），确认后执行
+  thinking:
+    summary: 工作区干净、待推送仅 552b487 一条，push origin v2 成功；吸收闭环收口。
+  extensions: []
+  calls: []
+  _source: 20261121-004.yaml
+- schema_version: '2'
+  at: '2026-11-21T16:35:00+08:00'
+  feature: '-'
+  intent: 人确认提案后落地提交三项吸收
+  invoke:
+    trigger: 确认
+    matched: 对提案 20261121-harness-absorption 的确认用语
+  route:
+    module: handoff
+    scenario: S8
+    why: G17 提案人确认后 land；提交为本仓惯例（v2 分支直提）
+  thinking:
+    summary: 人说「确认」，按 G17 把提案标 landed（quote 落 frontmatter），七个文件提交 v2 分支；state/proposals
+      按 .gitignore 留本地不入库。
+  extensions: []
+  calls: []
+  _source: 20261121-003.yaml
+- schema_version: '2'
+  at: '2026-11-21T16:20:00+08:00'
+  feature: '-'
+  intent: 继续完善吸收落地（补常驻测试与 selfcheck 挂载）
+  invoke:
+    trigger: 继续
+    matched: 单独「继续」走 nudge，无未决分叉
+  route:
+    module: handoff
+    scenario: S8
+    why: 延续上一轮吸收提案；nudge 判 NUDGE proceed，做还开着的事
+  thinking:
+    summary: 上一轮三项吸收缺常驻测试；补 test_product_sink.py 四用例并挂 selfcheck run_test，scope-words
+      补可执行位后 selfcheck 全绿。
+  extensions: []
+  calls: []
+  _source: 20261121-002.yaml
+- schema_version: '2'
+  at: '2026-11-21T12:00:00+08:00'
+  feature: '-'
+  intent: 炼化 code_repo_harness 核心思路工具，吸收进 idev
+  invoke:
+    trigger: 炼化../../coding.jd.com/code_repo_harness 中核心和有价值的思路、工具，吸收并补充到idev中
+    matched: 用户原话点名仓路径与「吸收补充」动作
+  route:
+    module: handoff
+    scenario: S8
+    why: 内核吸收外部仓思路 = 自进化 propose 路径；写提案草稿 + 三项机检落地，不走 S1 交付
+  thinking:
+    summary: 调研 joy-dev 全仓后判定两仓在证据/审查/签字三层同构但范式互斥；只吸收 scope-words、已跟踪过程文件报告、负向 eval
+      case 三项兼容机检，阶段机/批准链/workflow-version 明确不引入。全部红绿验证后写提案留档。
+  extensions: []
+  calls: []
+  _source: 20261121-001.yaml

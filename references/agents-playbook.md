@@ -136,7 +136,7 @@ bash scripts/link-codex-agents.sh --check             # 五个角色与 /idev �
 python3 scripts/codex-multi-agent-config.py --smoke   # 一次真实调用：协作工具是否到达模型
 ```
 
-两处都绿而 `spawn_agent` 仍不出现时,才按「Codex 宿主」的退化路径把 BRIEF 原文交给子会话。
+两处都绿而 `spawn_agent` 仍不出现时,才按 [codex-host.md](codex-host.md) 的退化路径把 BRIEF 原文交给子会话。
 看到并发偏小但检查通过,看它打出的 `NOTE`:低于一轮 4 片会排队,不是失败。
 
 **第 2 步的责任方归因直接告诉你改哪里**：`brief-complete` 失败 → 改委派包（一处改动影响

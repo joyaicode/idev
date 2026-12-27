@@ -7,20 +7,7 @@
 
 ## skill 与 agent：为什么要两种机制
 
-| | **skill**（`/idev`） | **agent**（`/idev-coder` 等五个） |
-|---|---|---|
-| 身份 | 导体，注入主会话 | 执行者，独立上下文 |
-| 做 | 认票 · 路由 · 组委派包 · 验收回报 · 记账 | 在落点页里干活 · 产出工件 · 给证据 |
-| 独占 | **签字权** · 与人交互 · 写 trace | 上下文隔离 |
-| 不能 | 亲自执行已委派的 step | 签字 · 问人 · 写 trace |
-
-**不是选择，是约束：** `scripts/lib/workflow_spec.py` 的 `is_human()` 按词表拒绝 agent / 模型 / 角色名，存在
-`config/people.yaml` 时还须在白名单里——**agent 名字签字在代码层就被拒**；subagent 看不到对话历史，
-无法与人往复确认；Cursor 的「subagent 启动的 subagent 不能再启动」也要求导体在主会话。
-把导体也做成 agent，等于把「人机共驾」降级成「无人值守」。
-
-两者之间只有三样接口：**委派包**（skill→agent）、**回报**（agent→skill）、
-**留痕**（双向存原文，可重放）。再派一个执行者，只为上一手生成时拿不到的信息。职责分离全文见 [references/agents.md](references/agents.md)。
+一句话：**一个 skill 当导体（签字权、与人交互、路由），五个 agent 当执行者（独立上下文、产出工件与证据）**；两者之间只有委派包 / 回报 / 留痕三样接口。这不是选择而是约束——`is_human()` 在代码层拒绝 agent 签字、subagent 看不到对话历史、Cursor 的嵌套限制都要求导体在主会话。分工表、四条硬依据与反模式全文见 [references/agents.md](references/agents.md)；怎么配合使用见 [references/agents-playbook.md](references/agents-playbook.md)。
 
 ## 目录
 
@@ -160,7 +147,7 @@ bash scripts/link-codex-agents.sh      # 生成并装到 ~/.codex/agents，同�
 `/idev` 的 skill 别名由 `bash scripts/link-idev-aliases.sh` 安装——Claude Code
 只从 `~/.claude/skills` 读用户级 skill，该别名必需（2026-10-19 实测验证）；
 Codex 读 `~/.agents/skills/`，同一批别名里的那一份即覆盖。三宿主字段对照与
-Codex 已知限制见 [references/agents.md](references/agents.md)「Codex 宿主」。
+Codex 已知限制见 [references/codex-host.md](references/codex-host.md)。
 Codex 的多子 Agent 运行时默认关闭；上面这条安装会在 `~/.codex/config.toml`
 写入一个受控块（`enabled = true`，9 槽 = 导体 + 8 个子会话），与五个角色一起
 核对、一起撤销。只关运行时：`python3 scripts/codex-multi-agent-config.py --unlink`。
@@ -261,6 +248,8 @@ python3 scripts/gen-kinds.py      # 改 registry/kinds.yaml 后重新生成五�
 
 ## 驱动一次配方（产品仓内）
 
+`workflow.py resolve/start/next/record/status` 的用法与命令全集见 [references/workflow-schema.md](references/workflow-schema.md)「编排工具」；人机怎么配合（何时 `/idev`、何时直接点 agent）见 [references/agents-playbook.md](references/agents-playbook.md)。快速一瞥：
+
 ```bash
 W=~/.cursor/skills/idev/scripts/workflow.py
 cd ~/go/src/coding.jd.com/kafka-project   # 任意带 marker 的产品仓
@@ -299,4 +288,4 @@ git push -u origin main
 | `912c836` | workflow 三件套快照（语法 / 校验 / 驱动 + 14 份内核配方） |
 | （本说明之后） | 补齐 `will_write` 校验说明 + 本 README |
 
-变更细节见 [references/changelog.md](references/changelog.md)；发版摘要见 [references/releases.md](references/releases.md)。使用说明见 [references/guide.md](references/guide.md)。
+变更细节见 [state/changelog.md](state/changelog.md)；发版摘要见 [references/releases.md](references/releases.md)。使用说明见 [references/guide.md](references/guide.md)。

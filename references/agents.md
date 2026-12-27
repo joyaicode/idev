@@ -283,7 +283,7 @@
 
 **指导别的角色。** 只写本领域约束和证据路径，不写对方的工件，不改密封基线。角色之间不直接对话。`SUGGEST` 仍只说本定义哪一步含糊。
 
-**lean-review 视角轮。** 多角色镜头挑战（`scripts/lean-review.py --stage req-review|arch|code|test|ops`）覆盖全阶段，归现有执行者委派，不新增第六个执行者。**归并点各阶段不同**：req-review / arch 的 finding 转 grill 问句（独立子代理——这两个阶段没有既有审查波）；code 并入 `idev-reviewer` 波写 `review.md` I*/P#（走 review.fix，不问人）；test 并入 `idev-verifier` 波修维表 UNPROVEN 或补 case；ops 并入 `idev-ops` 委派进假设台账。有波的阶段镜头附进波委派包，不另派不第二波。运维 / SRE 镜头的尺是 canon A6 与产线 pack 运维知识。每个阶段闸都跑，不看风险档；票的内容只决定派哪些视角（有界面项才派 UI 设计，触及配置才派运维）。每个视角下结论前先读尺，再用 `knowledge.py search` 至少检索 3 轮并读命中原文，次数与出处写进回报的 `KNOWLEDGE:` 行；没有第一手证据不下结论。五律（引用尺 / 失败场景与条款出处 / 阻塞建议二分 / 零 finding 合法 / 旧 finding 不推定、修复者更换）见 [lean-review 的正文](../deliver/SKILL.md)。
+**lean-review 视角轮。** 多角色镜头挑战（`scripts/lean-review.py --stage req-review|arch|code|test|ops`）覆盖全阶段，归现有执行者委派，不新增第六个执行者。**归并点各阶段不同**：req-review / arch 的 finding 转 grill 问句（独立子代理——这两个阶段没有既有审查波）；code 并入 `idev-reviewer` 波写 `review.md` I*/P#（走 review.fix，不问人）；test 并入 `idev-verifier` 波修维表 UNPROVEN 或补 case；ops 并入 `idev-ops` 委派进假设台账。有波的阶段镜头附进波委派包，不另派不第二波。运维 / SRE 镜头的尺是 canon A6 与产线 pack 运维知识。每个阶段闸都跑，不看风险档；票的内容只决定派哪些视角（有界面项才派 UI 设计，触及配置才派运维）。五律与知识检索下限的执行者侧摘要在 [agent-common.md](agent-common.md)「多角色镜头轮」，全条目见 [lean-review 的正文](../deliver/SKILL.md)。
 
 1. **顺手约束。** 做本步时发现别的角色必须遵守的本领域约束，写回报 `GUIDE:`。没有写 `无`。非空时 `delegation.py write` 打出 `HANDOFF`，导体把原文抄进下一角色委派包的 `领域约束:` 行。
 2. **卡住再咨询。** 本步做不下去，是因为问题落在另一个执行者的领域：`STATUS: BLOCKED(domain)`，`DOMAIN:` 写上表五个名字之一，不写自己。这不是 `SIGNAL`，不问人。`delegation.py write` 打出 `CONSULT <执行者>`。导体另派该领域角色一次。委派包加 `咨询: <原 step>`，并附上对方回报原文。被咨询的角色只回 `GUIDE` 和 `EVIDENCE`，不写原步骤的工件。咨询回来后，导体把 `GUIDE` 抄进原角色的重派委派包。没有 `BLOCKED(domain)` 时不另开咨询。咨询这一轮若也做不下去，回报 `BLOCKED(logic)`；若仍写 `BLOCKED(domain)`，`write` 打出 `CONSULT none` 并带信号 `consult does not nest`，导体问人，不再套娃。`DOMAIN` 缺了、写了自己、或不是上表五个名字，`write` 打出 `REBRIEF`，导体不猜，按 `BLOCKED(brief)` 打回。
@@ -324,7 +324,7 @@
 
 1. `python3 scripts/workflow.py next --feature <f>` → 读 `NEXT` / `OPEN` / `DELEGATE` 三行
 2. `DELEGATE none` → 导体自己做这一步;`DELEGATE <agent>` → 组委派包(见下)
-3. **记下 `started_at`**,然后委派:Claude Code 用 Agent 工具,Cursor 用 `/<agent-name>`,Codex 用 spawn_agent(交互 TUI;spawn 工具未暴露时见「Codex 宿主」一节的退化路径)。
+3. **记下 `started_at`**,然后委派:Claude Code 用 Agent 工具,Cursor 用 `/<agent-name>`,Codex 用 spawn_agent(交互 TUI;spawn 工具未暴露时见 [codex-host.md](codex-host.md) 的退化路径)。
    没有 `FANOUT` 时一步只派一个 agent。`fanout.py assess` 打出 `FANOUT` 时,同一条消息派这一波的每个分片,不要等前一个回来再派下一个。`PREP` 由导体先跑完,再派分片。`drive` 已经打出 assess 或 `BRIEF` 时按打出的结果派,不要再跑一遍。一片的回报用 `land <step> --shard <id>`。
    代码路径等价物:`ideva fan --feature <f>`(见 `cmd/ideva/fan.go`)——同一条链在代码里走(assess → PREP → `step --shard` 领租约 → `parallel.Batch` 并行 delegate → `land --shard` → merge),租约与留痕全部经既有命令,`record` 仍归导体;失败片不自动重试,留给导体处置。
 4. 收回报，**记下 `finished_at`**。打开 `EVIDENCE` 指向的文件，再核对 `STATUS`。没有证据路径的 PASS 不作数。
@@ -457,38 +457,7 @@ Cursor 侧这些收紧不生效(它忽略 `tools`,subagent 继承父级全部工
 
 ## Codex 宿主
 
-Codex CLI 的自定义 subagent 是 **TOML**(`~/.codex/agents/*.toml`,必填 `name` / `description` / `developer_instructions`),不能 symlink md,所以五个执行者对 Codex 走**生成链**,真源仍是 `agents/*.md` 一份:
-
-```
-agents/*.md --gen-codex-agents.py--> scripts/generated/codex-agents/*.toml --link-codex-agents.sh--> ~/.codex/agents/*.toml
-```
-
-| 字段 | Codex 认法 | 说明 |
-|---|---|---|
-| `name` / `description` | 认 | 从 frontmatter 原样映射 |
-| `developer_instructions` | 认 | md 正文整体转 TOML 多行字符串 |
-| `tools` | 无对应概念 | 边界靠正文硬规则重述(Cursor 同款退化路径) |
-| `model` / `readonly` / `is_background` | 忽略 | custom agent 继承父会话的 permissions/sandbox,不能覆盖 |
-
-- 安装/核对/撤销:`scripts/link-codex-agents.sh`(默认装 / `--check` / `--unlink`),已挂进 `install-idev.sh` 三个模式。生成物漂移由 `gen-codex-agents.py --check` 唯一定义,`agents-check.py` 复跑它并加 TOML 解析校验。
-- **角色文件与运行时同装同检:** 五个 TOML 只让角色可见,不打开 `spawn_agent`。`link-codex-agents.sh` 在同一次安装里调用 `scripts/codex-multi-agent-config.py`,写入受控的 `[features.multi_agent_v2]` 块(`enabled = true`、并发 9 槽 = 导体 1 + 子会话 8,与 `fanout.py` 的 4/8 上限对齐);`--check` 同时核对角色与运行时,`--unlink` 同时撤销。只装一半是可检出的失败态,不是“看起来装好了”。
-- **配置写入的边界:** 只改 `~/.codex/config.toml` 中两个 marker 之间的块,其余字节不动;原子写入并穿透 symlink。已有手写的 V2 配置若有效就尊重不动,若关闭或并发只够导体自己(`< 2` 槽)则拒绝并给出应改的键,不猜、不覆盖。并发低于一轮 4 片只提示不拦截——多出来的分片本来就会 `QUEUED`。
-- `/idev` 导体 skill 对 Codex 经 `~/.agents/skills/idev` 别名可见(由 `link-idev-aliases.sh` 装,Codex 读用户级 skill 的目录正是 `~/.agents/skills/`),无需第二份。
-- **已知限制**(2026-12 冒烟,codex 0.177.4 + 本地 jcp 网关):spawn 工具是否暴露给模型取决于模型/网关 —— `codex exec` 下本地网关未暴露。委派回路的宿主机制一行照旧描述「怎么派」,Codex 交互 TUI 有 spawn_agent 时用它派;没有时,把 BRIEF 委派包原文直接发给按 `developer_instructions` 干活的子会话,回报格式不变,`land` 照收。
-- 装机后 **codex 重启会话**新定义才生效;执行者跑 `$IDEV` 脚本要的 `IDEV_ROOT` 委派包本来就带,不依赖宿主。
-- **工具面 ≠ 模型会调用。** 2026-12-15 本机实测:配置开、五个角色在、`multi_agent_role` 与 "9 concurrency slots" 已进入模型上下文,但 `codex exec` 下小模型 `JD-DeepSeek-V4.1-Flash-1017` 走 fallback 元数据,连续回答 `TOOL=no`。因此安装核对只证明"宿主打开且角色可见",不证明某次会话真会派子 Agent;提单前先用支持协作工具的模型/交互 TUI 冒烟一次,再以 `delegation timeline` 里有没有这一跳作结论。
-
-多子 Agent 的稳定用法只有三条,其余都归现有约束:
-
-1. **一次只派已订死写集的一波。** `fanout.py assess` 的 `SERIAL` 仍是一个 agent;`FANOUT` 用 `spawn_agent` 的 `task_name` + `agent_type: idev-<role>` 在同一条消息一次派出,每片只写自己的 `WRITES`。并发到顶的是宿主 `QUEUED`,不是新 run。
-2. **回报只认证据,不认“另一个 Agent 做过”。** 每片回报自己的 `STATUS` / `EVIDENCE` / `CHANGED`,导体逐片 `land <step> --shard <id>`,不能拿一片的结论替另一片作证。
-3. **执行者不派执行者。** 再派的判据仍只在导体(“再派一个执行者”)。V2 的 `agents.max_depth` 被忽略,所以子会话能否再派不应成为流程依赖;咨询走 `CONSULT`,不套娃。
-
-排障顺序:`python3 scripts/codex-multi-agent-config.py --check`(运行时)→ `bash scripts/link-codex-agents.sh --check`(角色)→ `python3 scripts/delegation.py timeline --feature <f>`(这一轮实际派了谁)。
-
-`--check` 只证明配置与角色在位。要证明**工具面真的到达模型**,跑一次 `python3 scripts/codex-multi-agent-config.py --smoke`(会花一次模型调用):实际触达协作工具(`collab_tool_call`、`list_agents` 成功或 `TOOL=yes`)才算 PASS。看见 `list_agent_models` 这类普通工具却 `TOOL=no`,判为命名空间工具未送达:该 provider 只转发普通 function 工具,需要网关支持 Responses API 的 `type: namespace` 声明,否则 `spawn_agent`/`list_agents` 会被丢掉。冒烟失败时不要改委派包,也不要记录一次“已派”。
-
-2026-12-15 本机已修通:`joycode-proxy` 的 `ResponsesTool` 原先无 namespace 字段,现已解析子工具、按 `namespace__tool` 展平转发、响应侧再还原(流式同修)。`jcp` 重建重启后 `--smoke` PASS,真实 `spawn_agent` 成功创建 `/root/smoke_reviewer`;子 Agent 按 `idev-reviewer` 规则回 `BLOCKED(brief)`,因为它收到的冒烟消息没有票目录/stage——这正是角色生效的证据,不是失败。
+Codex 宿主的生成链、多子 Agent 运行时的安装/核对/撤销、已知限制与排障顺序，整节在 [codex-host.md](codex-host.md)。
 
 ## trace
 

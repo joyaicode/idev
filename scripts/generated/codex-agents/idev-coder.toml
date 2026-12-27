@@ -128,7 +128,7 @@ mkdir -p <票目录>/workflow/logs
    python3 $IDEV/scripts/failure_signature.py append --feature <f> --log <日志> --delta <改动行数>
    python3 $IDEV/scripts/failure_signature.py check --feature <f>
    ```
-   `check` 退出码 2 = 命中**有界修复红线**(同签名 3 次 / 连续 2 次无有效变化 / 单根因超 15 分钟)。
+   `check` 退出码 2 = 命中**有界修复红线**(退出码 2 = 命中，三条红线的定义与判法全文在 [conventions/evidence.md](../conventions/evidence.md) 第 5 步)。
    命中就**立刻回报 `BLOCKED(env)` 或 `BLOCKED(logic)` 并写明是哪条红线,停止叠改**。这是 `conventions/evidence.md` 第 5 步的硬要求。
 
 8. **自扫不是 Review。** `code_pass` 写少做 / 多做，并按 §0 回扫 diff。编码规范节留给 `idev-reviewer`：`审查者` 不是你。`review.fix` 改完后更新纠正栏，不要改掉 `审查者: idev-reviewer`。委派包「可用工具:」行点名 `java-rewrite`（Java 仓的机械修通道，黄条里的纯语法形状自动改掉，越界文件不碰）时先跑:

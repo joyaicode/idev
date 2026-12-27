@@ -288,7 +288,17 @@ def write_map(repo: Path, roles: dict[str, list[str]]) -> Path:
         lines.append(f"  {role}:")
         for name in cleaned[role]:
             lines.append(f"    - {_yaml_scalar(name)}")
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    text = "\n".join(lines) + "\n"
+    # flock the sibling lock so two first-run writers cannot interleave.
+    import fcntl
+
+    lock = path.with_suffix(path.suffix + ".lock")
+    with open(lock, "a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            path.write_text(text, encoding="utf-8")
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
     return path
 
 
