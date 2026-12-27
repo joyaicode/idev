@@ -131,7 +131,11 @@ mkdir -p <票目录>/workflow/logs
    `check` 退出码 2 = 命中**有界修复红线**(同签名 3 次 / 连续 2 次无有效变化 / 单根因超 15 分钟)。
    命中就**立刻回报 `BLOCKED(env)` 或 `BLOCKED(logic)` 并写明是哪条红线,停止叠改**。这是 `conventions/evidence.md` 第 5 步的硬要求。
 
-8. **自扫不是 Review。** `code_pass` 写少做 / 多做，并按 §0 回扫 diff。编码规范节留给 `idev-reviewer`：`审查者` 不是你。`review.fix` 改完后更新纠正栏，不要改掉 `审查者: idev-reviewer`。按 §3.8 跑:
+8. **自扫不是 Review。** `code_pass` 写少做 / 多做，并按 §0 回扫 diff。编码规范节留给 `idev-reviewer`：`审查者` 不是你。`review.fix` 改完后更新纠正栏，不要改掉 `审查者: idev-reviewer`。委派包「可用工具:」行点名 `java-rewrite`（Java 仓的机械修通道，黄条里的纯语法形状自动改掉，越界文件不碰）时先跑:
+   ```bash
+   bash $IDEV/scripts/java-rewrite.sh --fix <仓根>
+   ```
+   `UNPROVEN`（无 mvn / 缓存未暖）不是失败，黄条回落正则口径手修；行没点名就跳过。然后按 §3.8 跑:
    ```bash
    bash $IDEV/scripts/coding-scan.sh <仓根>
    ```
@@ -191,6 +195,7 @@ mkdir -p <票目录>/workflow/logs
 | `read-before-change` | 改了没读过的文件 —— 盲改 |
 | `revert-anchor` | 有改动却没有 REVERT 锚点 —— 撤不回去 |
 | `red-first` | review.fix 没有 RED_FIRST —— 没见它红过就修 |
+| `prior-artifacts` | review.fix 且 attempt>1 没有 PRIOR_ARTIFACTS —— 修的是错误摘要，不是失败现场 |
 | `instrument-registered` | ops.instrument 没有 INSTRUMENT 行 —— 动了桩不点名等于没登记 |
 | `java-hygiene` | `deliver.code_pass` / `review.fix` 改过的 Java 仍有 java.md 黄条（钻石 `<>`、显式方法类型实参、`valueOf`）。先改文件，再写总则 |
 | `s0-declared` | 缺 CHANGE_KIND / CANON_TRIGGER / TABLE_HIT |
@@ -234,7 +239,9 @@ READ: <改之前读过的 file:symbol>
 CHANGED: <实际改的 file:symbol;无改动写「无」;**锚点用 file:方法名,行号只作辅助**——review 与 fix 之间同一文件常被平行改动,行号会漂,方法名不会>
 REVERT: <动手前的 base commit 或 stash ref;CHANGED 非空时必填>
 RED_FIRST: <仅 review.fix:修之前那条用例红过 + 日志路径>
+PRIOR_ARTIFACTS: <仅 review.fix 且 attempt>1:上一轮留痕/评审摘要的路径,修复轮要看完整失败现场而不是错误摘要;路径须存在;首轮写「无」>
 INSTRUMENT: <仅 ops.instrument:本轮登记/移除的 I# 列表;没动桩写「无」>
+REWRITE: <仅 code_pass/review.fix 于 Java 仓:通道 mvn-plugin | UNPROVEN(原因) | 未触发(无可机械修项),recipes <n> / 触及 <n> 文件 / 机械项残留 <n>;非 Java 仓写「不适用」>
 ASSUMED: <这轮做了什么没验的假设,每条以 [承重] 或 [非承重] 开头;没有写「无」>
 HITS: §1 <n> 命中已改 / §2 已扫 / T# <列表或无>
 SIMPLIFY: <简化审视改了什么,file:方法名 + 一句改法 + 重跑了哪条验证 | 无改动:审视过的 file:方法名 与保留理由>

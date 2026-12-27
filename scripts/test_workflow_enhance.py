@@ -399,6 +399,40 @@ class Enhance(unittest.TestCase):
             self.assertIn("未消费关节失败=1", proc.stdout)
             self.assertIn("HARD_COUNT=0", proc.stdout)
 
+    def test_audit_flags_missing_verify_step_as_observation_only(self):
+        """AG18 (book distill): delegations without any verify-module call is a
+        recall-type trajectory gap — counted as an observation row, never a
+        hard flag, and kernel traces are exempt."""
+        with tempfile.TemporaryDirectory() as raw:
+            traces = Path(raw) / "traces"
+            traces.mkdir()
+            # Red: a delivered feature with delegations but no verify call.
+            (traces / "gap.yaml").write_text(
+                "feature: demo\ncalls:\n"
+                "  - kind: tool\n    name: deliver/stage-gate\n"
+                "delegations:\n"
+                "  - step: code\n    agent: idev-coder\n",
+                encoding="utf-8",
+            )
+            # Green: same shape but a verify call is present. Same-module
+            # deliver/verify calls in one round trip the multi-exec hard
+            # flag, so verify runs as the only call here (a selftest round).
+            (traces / "ok.yaml").write_text(
+                "feature: demo\ncalls:\n"
+                "  - kind: tool\n    name: verify/plan\n"
+                "delegations:\n"
+                "  - step: code\n    agent: idev-coder\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, str(HERE / "audit_traces_lib.py"), str(traces), "5"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("| 轨迹缺验证步 | 1 |", proc.stdout)
+            self.assertIn("HARD_COUNT=0", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -162,6 +162,35 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# OpenRewrite cache warmup (optional) — the java yellow-bar mechanical-fix
+# channel (scripts/java-rewrite.sh). Uses mvn dependency:get to pre-populate
+# ~/.m2 with the two pinned artifacts; after this the channel runs offline.
+# Needs an already-installed mvn (never installed here — using one has the
+# java.build precedent, installing one does not). Failure degrades to MISS,
+# the channel itself reports UNPROVEN, nothing blocks.
+if command -v mvn >/dev/null 2>&1; then
+  if python3 -c "
+import sys; sys.path.insert(0, '${ROOT}/scripts/lib')
+import java_rewrite
+sys.exit(0 if java_rewrite.m2_cached() else 1)
+" 2>/dev/null; then
+    ok "openrewrite cache (rewrite-maven-plugin + rewrite-static-analysis 已缓存)"
+  elif report_only; then
+    miss_line "openrewrite cache" "optional; 黄条机械修通道在离线环境报 UNPROVEN"
+  else
+    echo "## mvn dependency:get (warm ~/.m2 for the rewrite channel)"
+    if mvn -q dependency:get -Dartifact=org.openrewrite.maven:rewrite-maven-plugin:$(python3 -c "import sys; sys.path.insert(0,'${ROOT}/scripts/lib'); import java_rewrite; print(java_rewrite.PLUGIN_VERSION)") -Dtransitive=false >/dev/null 2>&1 \
+       && mvn -q dependency:get -Dartifact=org.openrewrite.recipe:rewrite-static-analysis:$(python3 -c "import sys; sys.path.insert(0,'${ROOT}/scripts/lib'); import java_rewrite; print(java_rewrite.STATIC_ANALYSIS_VERSION)") >/dev/null 2>&1; then
+      ok "openrewrite cache warmed"
+    else
+      miss_line "openrewrite cache" "mvn dependency:get 失败（需网络到 central）；黄条机械修通道保持 UNPROVEN，不挡"
+    fi
+  fi
+else
+  hint_line "openrewrite cache: 无 mvn，跳过预热（可选，黄条机械修通道报 UNPROVEN）"
+fi
+
+# ---------------------------------------------------------------------------
 # companion skills. grilling is a locally-authored artifact (not a git repo,
 # no upstream) — reported, never fabricated. setup-agents-docs and show-me
 # have known upstreams; the clone IS the true source, the skill dir symlinks

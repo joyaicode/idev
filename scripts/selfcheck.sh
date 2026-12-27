@@ -2095,7 +2095,7 @@ gate_out="$(python3 "${KERNEL}/scripts/workflow-check.py" "$WFT/nogate.yaml" 2>&
   DEL="$(python3 "${KERNEL}/scripts/delegation.py" dir --feature demo)" || exit 140
   mkdir -p "$DEL"
   printf '%s\n' 'step: a' 'attempt: 1' 'kind: deliver.code_pass' 'agent: idev-coder' 'report:' \
-    '  raw: "STATUS: PASS\nEVIDENCE: r.md\nFACTS: codegraph src/app.py:main and git diff\nDOC_DRIFT: none\nKNOWLEDGE: none\nASSUMED: none\nSCOPE: src/app.py:main\nCHANGE_KIND: local\nCANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\n"' \
+    '  raw: "STATUS: PASS\nEVIDENCE: r.md\nFACTS: codegraph src/app.py:main and git diff\nDOC_DRIFT: none\nKNOWLEDGE: none\nASSUMED: none\nSCOPE: src/app.py:main\nCHANGE_KIND: local\nCANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\nREWRITE: 不适用\n"' \
     > "$DEL/a-1.yaml"
   "$W" record a PASS --feature demo --evidence r.md --verified-by idev-reviewer --verify-evidence r.md >/dev/null 2>&1 && exit 143
   printf '%s\n' 'step: review' 'attempt: 1' 'kind: review.report' 'agent: idev-reviewer' 'report:' \
@@ -2376,6 +2376,34 @@ progress "lock: delegation layer smoke"
 bash "${KERNEL}/scripts/agent-smoke.sh" >"${SCRATCH}/idev-smoke.out" 2>&1 \
   || { tail -30 "${SCRATCH}/idev-smoke.out"; fail "agent-smoke broke (bash scripts/agent-smoke.sh)"; }
 echo "OK  delegation smoke"
+
+# The java rewrite channel is an external tool that writes product code. The
+# lock that keeps it honest has to run without mvn and without the network:
+# the pure logic (guard/trigger/filter) via its unit tests, and the probe's
+# degradation via a PATH that hides mvn. A channel that quietly "succeeded"
+# offline would mean the UNPROVEN contract is dead.
+echo "=== lock: java rewrite channel degrades honestly ==="
+progress "lock: java rewrite channel degrades honestly"
+python3 "${KERNEL}/scripts/test_java_rewrite.py" >"${SCRATCH}/idev-jrewrite.out" 2>&1 \
+  || { tail -20 "${SCRATCH}/idev-jrewrite.out"; fail "java rewrite channel logic broke (python3 scripts/test_java_rewrite.py)"; }
+
+# The scene scheduler decides which optional external tool a brief mentions.
+# Its contract (fail-open, probe absence, kind/goal/repo gates) must hold
+# offline: a broken table or missing binary means fewer hints, never a
+# blocked brief.
+echo "=== lock: tool-calls scene scheduler fails open ==="
+progress "lock: tool-calls scene scheduler fails open"
+python3 "${KERNEL}/scripts/test_tool_calls.py" >"${SCRATCH}/idev-toolcalls.out" 2>&1 \
+  || { tail -20 "${SCRATCH}/idev-toolcalls.out"; fail "tool-calls scheduler logic broke (python3 scripts/test_tool_calls.py)"; }
+echo "OK  tool-calls scheduler"
+REWRITE_EMPTY="$(mktemp -d "${SCRATCH}/idev-jrewrite-empty.XXXXXX")"
+# --probe is the pure channel report: no pom → UNPROVEN, regardless of git.
+REWRITE_OUT="$(PATH=/usr/bin:/bin bash "${KERNEL}/scripts/java-rewrite.sh" --probe "${REWRITE_EMPTY}" 2>&1)"
+case "${REWRITE_OUT}" in
+  *UNPROVEN*) : ;;
+  *) fail "java-rewrite.sh --probe on a repo with no pom did not report UNPROVEN: ${REWRITE_OUT}" ;;
+esac
+echo "OK  java rewrite channel (unit + honest UNPROVEN)"
 
 
 DONE=1

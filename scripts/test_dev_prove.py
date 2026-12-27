@@ -159,6 +159,7 @@ class DevProve(unittest.TestCase):
                 "ASSUMED: none\nSCOPE: fee.go:Fee\nREAD: fee.go:Fee\nCHANGED: fee.go\n"
                 "REVERT: git checkout -- fee.go\nCHANGE_KIND: local\n"
                 "CANON_TRIGGER: none\nTABLE_HIT: none\nIDEA_HITS: none\n"
+                "REWRITE: 不适用\n"
             )},
         })
         (ticket / "review.md").write_text(

@@ -126,6 +126,10 @@ def main() -> int:
         "obs_tool_hop": 0,
         "obs_drive_auto": 0,
         "obs_gate_auto": 0,
+        # Trajectory coverage (book distill AG18, observation only): a trace
+        # that recorded delegations but no verify-side module call means the
+        # verify step never ran (recall-type gap). Never enters HARD_COUNT.
+        "obs_traj_missing_verify": 0,
     }
     weak_files: list[str] = []
     unbound_files: list[str] = []
@@ -227,6 +231,16 @@ def main() -> int:
             stats["obs_drive_auto"] += 1
         if re.search(r"(?m)^\s+auto_stage:\s*\S", text):
             stats["obs_gate_auto"] += 1
+        # AG18 (recall-type trajectory coverage): delegations happened but no
+        # verify-module call ever ran. Observation only — kernel traces and
+        # non-delivery traces legitimately skip verify; count, don't flag.
+        if (
+            not kernel_traces
+            and delegated
+            and "verify" not in call_hits
+            and "verify" not in opened_hits
+        ):
+            stats["obs_traj_missing_verify"] += 1
 
         # Soft: S1 must open grilling; missing is MUST_ZERO, not HARD.
         if scenario == "S1" and not re.search(
@@ -341,6 +355,10 @@ def main() -> int:
     print(
         f"| 机检自动过的阶段闸 | {stats['obs_gate_auto']} | {pct(stats['obs_gate_auto'])}% | "
         "recorded 条目带 `auto_stage:`（GATE_AUTO，run 层机检过，非人签）|"
+    )
+    print(
+        f"| 轨迹缺验证步 | {stats['obs_traj_missing_verify']} | {pct(stats['obs_traj_missing_verify'])}% | "
+        "有委派但 calls/opened 都不见 verify 模块（轨迹 recall 型缺口，书 AG18；内核 trace 不计）|"
     )
     drive_auto, drive_overturn = _drive_auto_counts(trace_dir)
     print(

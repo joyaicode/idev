@@ -104,6 +104,7 @@ if [ "$has_java" = 1 ]; then
   echo "  tools:  problems-scan.sh（插件 scripts/plugin/java_inspect.py，不安装 IntelliJ，不安装 JDK）"
   echo "  hygiene: ${ROOT}/lib/java_hygiene.py  (正则子集，先于总则；0 不是 Problems 已空)"
   python3 "${ROOT}/lib/java_hygiene.py" --repo "$REPO"
+  echo "  rewrite: $(bash "${ROOT}/java-rewrite.sh" --probe "$REPO")（机械修通道：钻石/类型实参/List.sort；dryRun 补丁按本轮 CHANGED 过滤后 apply，见 external-tools「OpenRewrite」节）"
   echo "  problems: ${ROOT}/problems-scan.sh"
   [ -f "$REPO/qodana.yaml" ] && echo "  found qodana.yaml"
   # 收进变量再判空：grep -l|head 管道在多匹配时会因 pipefail 的 SIGPIPE(141) 令 if 恒假。
@@ -327,6 +328,7 @@ echo "  - 栈指南: java8|java|vue|go|… （本轮打开的 guide 名）"
 echo "  - 增强扫描: coding-scan + guides 已跑 / 未跑"
 echo "  - 扫描: 仓内已有规范扫描 — 干净 / 本仓无规范扫描器"
 echo "  - problems: 插件规范项 0 / 仍有发现 / UNPROVEN（插件文件不在）"
+echo "  - rewrite: 机械修通道 mvn-plugin / UNPROVEN(原因)——coder 第 8 步 java-rewrite.sh --fix 的跑与残留"
 echo "  - lang: python/go/shell/js 插件 convention 0 / 仍有发现 / UNPROVEN（插件文件不在）"
 echo "=== done ==="
 final=0

@@ -59,6 +59,7 @@
 | `references/code-agent.md` · `scripts/repl.py` | 用代码表达推理：计算的源码与输出落成证据 |
 | `references/agent-accuracy.md` | 准确率护栏：借 Cursor/Claude Code 的机械约束（6 条机检） |
 | `references/external-tools.md` | Langfuse 导出 · promptfoo 回归断言 · skill-up 规则断言 · 为什么不装 DSPy |
+| `references/tool-calls.yaml` | 外部工具场景调度表：何时唤起（kind/stage/票面目标 + PATH 探测 → 委派包「可用工具:」行） |
 | `promptfoo-gen.py` · `skill-up-eval.py` | 格式断言（0 评分）· 内核变动后跑 skill-up |
 | `evals/` | skill-up 套件。只含 `must_contain` / `must_not_contain` |
 | `references/agents-evolve.md` · `failure-modes.md` · `agents-todo.md` | 可调试与自进化 · 失败模式清单 · 待办 |

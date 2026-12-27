@@ -56,6 +56,15 @@ class SearchQuery(unittest.TestCase):
         self.assertIn('"handler"', knowledge._search_query("审批处理器 SPI"))
         self.assertIn('"elasticsearch"', knowledge._search_query("弹性搜索"))
 
+    def test_expands_q03_q11_word_pairs(self):
+        """q03/q11 实测 MISS 词对（2026-12-27 评估）：资源预算/budget、
+        管理员·负责人/owner·handover。每个词对都能在 joypaas 验收集里
+        红绿验证，不是猜测。"""
+        self.assertIn('"budget"', knowledge._search_query("资源预算怎么算"))
+        self.assertIn('"owner"', knowledge._search_query("单管理员数据范围角色"))
+        self.assertIn('"owner"', knowledge._search_query("实例负责人交接"))
+        self.assertIn('"handover"', knowledge._search_query("实例负责人交接"))
+
 
 class KnowledgeTest(unittest.TestCase):
     def setUp(self):

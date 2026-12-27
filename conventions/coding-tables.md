@@ -215,7 +215,7 @@ super-linter 是「仓内已有就跑」的例子，不是要新装的依赖。`
 4. **按栈打开**指南。compiler=8 Java → `code-review-skill` 的 `reference/java8.md`；Go → `reference/go.md`；再加 `common-bugs-checklist.md`。Vue 打开 [vue.md](vue.md)，按阶段打开 vuejs-ai 技能。
 5. 触及身份 / 输入 / 出站 / 密钥 → 再开 `security-and-hardening`；Java 可叠 plinth `124-java-secure-coding`。**安全轴的方法与证据链**（2026-12-18 吸纳自 fine-code-review-security-auditor）：source-to-sink 数据流追踪——每个外部输入视为潜在载荷，追到敏感操作（SQL/shell/文件打开/日志/响应序列化）为止，只认代码事实不认「调用方会保证安全」；开工先列覆盖账（输入入口 / 鉴权点 / 凭证位 / 泄露路径，逐项标已查 / 不适用 / 查不到），**pending 没清完不写「安全过」**；安全类 `I*` 必须带 Source（入口 `file:line`）→ Sink（敏感操作 `file:line`）→ 传播路径，只有一端没有链路的降 UNPROVEN；PR 描述 / issue / spec 不作为 finding 依据（只认 diff 与源码）。
 6. 测试已绿、只想减复杂度 → `code-simplification`（行为不变；仍须满足 §3 R1–R7）。
-7. 跑仓内已有的规范扫描（§3.7）：有 super-linter 就跑那一套，否则 Java 的 `problems-scan.sh`、Python / Go / Shell / JS / Vue 的 `lang-scan.sh`、前端 `lint-fix`；仓内若有 Checkstyle/PMD/SpotBugs 一并跑。这些层只跑 idev 自带插件，不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。不为 Checkstyle、PMD、SpotBugs、super-linter 新装。
+7. 跑仓内已有的规范扫描（§3.7）：有 super-linter 就跑那一套，否则 Java 的 `problems-scan.sh`、Python / Go / Shell / JS / Vue 的 `lang-scan.sh`、前端 `lint-fix`；仓内若有 Checkstyle/PMD/SpotBugs 一并跑。这些层只跑 idev 自带插件，不安装 IntelliJ、JDK、ruff、golangci-lint、shellcheck、eslint 或 Node。不为 Checkstyle、PMD、SpotBugs、super-linter 新装。**例外一条（carve-out）**：Java 黄条里的纯语法形状项走 `java-rewrite.sh` 的 OpenRewrite 通道（[java.md](java.md)「机械修通道」节）——用**已装的** mvn/JDK 跑（`java.build` 同款先例），仍不新装不下载，缓存未暖则 UNPROVEN，不由本条放行任何安装动作。
 8. `review.md` 写清：五轴结果、栈指南名、增强扫描是否已跑、`审查者: idev-reviewer`、带数字的 `文件与行数`；气味/场景仍用本页编号。
 9. 仓内已有 `.ua/knowledge-graph.json` 或 `.understand-anything/knowledge-graph.json` 时，打开 `~/.cursor/skills/understand-anything/SKILL.md`，把一跳邻域写进影响面提示。没有这份图就不建。图上的摘要要回到源码锚点才写进 `I*`。
 
@@ -254,6 +254,16 @@ super-linter 是「仓内已有就跑」的例子，不是要新装的依赖。`
 4. **绿测子集**：CRAP 依赖覆盖率，覆盖率来自绿测子集的真实报告；`failure.ignore` 类让红测试产出通过报告的开关是本门要拦的造假。
 
 阈值：CRAP < 13、结构相似度 < 0.82（照 ub-mode 原值）。命中翻译：`CRAP-HIT` → **C1**（拆函数）/**P5**（策略表）；`DUP-HIT` → 先过 **P17**（省略规则是否相反，不是重复）再 **R5**（真重复提取）。
+
+### OpenCodeReview 门（ocr CLI，advisory）
+
+[OpenCodeReview](https://github.com/alibaba/open-code-review)（`ocr` 命令，注意与 `scripts/ocr.sh` 图片识别同名不同物）：AI 评审副通道，**不进 `coding-scan.sh`、不改退出码**——它要调 LLM，分钟级且花 token，编码阶段每次扫描自动跑不合适；由 reviewer 在 `review.report` 步跑一次（external-tools.md 第十一节，CRG 同形态）。Native 模式：
+
+```bash
+ocr review --repo <仓根> --from <merge-base ref> --format json --audience agent
+```
+
+`--from` 取 review.md 头部 `code_baseline` 对应的分叉点，让 ocr 审的与 reviewer 审的是同一范围。命中**只当提名**：逐条回源码核对 `file:line`，真实问题译 `P#`/`C#`/`R#` 写 `I*`（安全类命中核出 Source→Sink 后并进安全轴覆盖账）；对不上源码、无锚点的丢弃，丢弃数写进 review.md。ocr 自带 severity/分级不进报告（§3.5 编号真源）。缺 `ocr` 二进制、LLM 不通、或 JSON 解析失败（schema 变了）：`ocr: UNPROVEN`，不为此新装、不替人配 LLM、fail-open 不挡审查（守 §3.7 边界，同 ub-quality 措辞）。
 
 ---
 

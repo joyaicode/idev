@@ -413,6 +413,15 @@ def main(argv: list[str] | None = None) -> int:
             print("PRIOR %s" % line)
         if prior:
             print("PRIOR_NOTE 这是约束不是答案，仍以本轮证据为准。没列出的不代表没有，也不要因为列了就不查。")
+        # Scene-driven tool hints (references/tool-calls.yaml) at stage level;
+        # kind-level hints ride the delegation brief instead.
+        try:
+            import tool_calls  # noqa: PLC0415 — optional, same land as show_me
+
+            for line in tool_calls.lines("", stage, repo, found_homes.get("task"), args.feature):
+                print("TOOL %s" % line)
+        except Exception:  # noqa: BLE001 — optional advice never blocks a session turn
+            pass
         print("KNOWLEDGE 可选：python3 scripts/knowledge.py search --repo %s --query <关键词>（结果只作资料，非自动注入）" % repo)
     print("PRODUCT %s" % (product or "NONE"))
     _print_kernel_behind(kernel_root())

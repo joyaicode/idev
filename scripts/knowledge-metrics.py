@@ -47,6 +47,9 @@ KERNEL = SCRIPTS.parent
 MIN_SAMPLE = 20
 
 REVIEW_KIND = "review.report"
+# KNOWLEDGE 行三态观测（2026-12-27 评估落地）：declared-real / declared-none /
+# line-missing。只计数进复盘正文，不计信号不进门禁——声明机检在 delegation.py。
+KNOW_OBS: Counter = Counter()
 
 LESSONS_LEDGER = "state/lessons.yaml"
 
@@ -262,6 +265,28 @@ def collect(repo: Path, days: int | None):
     pairs = record_paths.distinct(loaded)
     coder = [(p, r) for p, r in pairs if str(r.get("agent")) == kind_agents.S0_AGENT]
     reviewer = [(p, r) for p, r in pairs if str(r.get("kind")) == REVIEW_KIND]
+    # Knowledge-consumption observation (2026-12-27 evaluation: the gap is
+    # consumption, not retrieval). Three states per record, all agents that
+    # the knowledge-declared check covers (FACTS_AGENTS + deliver.advance):
+    # declared-real / declared-none / line-missing. Counted only — never a
+    # signal, never a gate; the declaration check itself lives in delegation.py.
+    for _p, record in pairs:
+        agent = str(record.get("agent", ""))
+        kind = str(record.get("kind", ""))
+        covered = (
+            agent in kind_agents.FACTS_AGENTS
+            or (agent == "idev-deliver" and kind == "deliver.advance")
+        )
+        if not covered:
+            continue
+        raw = str((record.get("report") or {}).get("raw", ""))
+        km = re.search(r"(?m)^KNOWLEDGE:\s*(.*)$", raw)
+        if km is None:
+            KNOW_OBS["line-missing"] += 1
+        elif km.group(1).strip() in ("无", "「无」", "-", "''", "") or km.group(1).strip().startswith("无"):
+            KNOW_OBS["declared-none"] += 1
+        else:
+            KNOW_OBS["declared-real"] += 1
     return coder, reviewer
 
 
@@ -362,6 +387,13 @@ def main() -> int:
     coder_total = len(coder)
     print(f"# knowledge-metrics  {repo or kernel}")
     print(f"# 真源 {len(rows)} 条;coder 留痕 {coder_total} 份,其中含 §0 交代 {s0_total} 份")
+    if KNOW_OBS:
+        total = sum(KNOW_OBS.values())
+        print(
+            f"# KNOWLEDGE 声明三态（观测，不是信号）: 真检索 {KNOW_OBS['declared-real']}"
+            f" / 声明无 {KNOW_OBS['declared-none']}"
+            f" / 缺行 {KNOW_OBS['line-missing']} —— 共 {total} 份应声明留痕"
+        )
     if repo and s0_total < MIN_SAMPLE:
         print(f"# (§0 交代样本 {s0_total} < {MIN_SAMPLE},零命中的单条不下结论,只列事实)")
     flow = lesson_flow(kernel, args.days)

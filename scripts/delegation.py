@@ -159,7 +159,7 @@ def checker_version() -> str:
     """The ruler a record's checks were measured with: a digest of the checker's source."""
     lib = Path(__file__).resolve().parent / "lib"
     files = [Path(__file__).resolve()]
-    files += [lib / name for name in ("kind_agents.py", "_generated_kinds.py", "delegation_return.py", "java_hygiene.py")]
+    files += [lib / name for name in ("kind_agents.py", "_generated_kinds.py", "delegation_return.py", "java_hygiene.py", "java_rewrite.py")]
     files += sorted(delegation_return.SCHEMA_DIR.glob("*.schema.json"))
     digest = hashlib.sha256()
     for path in files:
@@ -235,9 +235,15 @@ ARTIFACT_LINE = delegation_return.line_field("ARTIFACT", r"(MATCH|AHEAD|UNKNOWN)
 # it registered or removed. `无` counts — an instrument phase that instrumented
 # nothing is a valid answer, an unreported one is not.
 INSTRUMENT_LINE = delegation_return.line_field("INSTRUMENT", r"(.+?)[^\S\n]*$")
+# java rewrite channel: the mechanical fixes are still product-code changes,
+# so the coder must report what the channel did (or why it did not run).
+# 不适用 counts for non-Java repos — an unreported run is the gap this closes.
+REWRITE_LINE = delegation_return.line_field("REWRITE", r"(.+?)[^\S\n]*$")
 # ops: the alert (name, content, window) is where every later observation
 # query gets its parameters from. `无` counts — a no-alert triage is a valid
 # answer, an unreported one is not. All idev-ops kinds report it.
+# AG16 (book distill): the fix round's pointer to the previous record.
+PRIOR_ARTIFACTS_LINE = delegation_return.line_field("PRIOR_ARTIFACTS", r"(.+?)[^\S\n]*$")
 ALERT_LINE = delegation_return.line_field("ALERT", r"(.+?)[^\S\n]*$")
 # 服务名必须有来源: from the topology, a tool result, or the user — never
 # from recall. A name produced from memory is the first link in a chain of
@@ -428,6 +434,22 @@ def check_accuracy(record: dict) -> dict[str, str]:
                 "(instrument.py add/set),没有动桩就写「无」。"
                 "插桩通道的有界性靠台账,回报不点名等于没登记")
 
+    if agent == "idev-coder" and kind in ("deliver.code_pass", "review.fix"):
+        # rewrite-channel-reported: the OpenRewrite pass changes product code
+        # mechanically. That is only protocol-shaped when the report says what
+        # it did — channel, recipes/files touched, what remains — or why it
+        # did not run (UNPROVEN/未触发/不适用). An unreported mechanical
+        # rewrite is indistinguishable from an unexplained diff.
+        rw = REWRITE_LINE.search(raw)
+        if rw and (rw.group(1).strip() or NONE_VALUE.match(rw.group(1))):
+            out["rewrite-channel-reported"] = "PASS"
+        else:
+            out["rewrite-channel-reported"] = (
+                "FAIL:没有 REWRITE 行 —— 通道 mvn-plugin / UNPROVEN(原因) / "
+                "未触发 / 不适用，recipes n / 触及 n 文件 / 残留 n"
+                "(java-rewrite.sh --fix 的输出摘要)；机械修也是改产品代码，不报告等于没交代"
+            )
+
     if agent == "idev-deliver" and kind == "deliver.advance":
         # 两条 GATE 行是请签前的双门禁记录:check-feature(规约符合)与
         # stage-gate(experts.md 拒过清单可机检的那一半)。行写没写、结论
@@ -523,6 +545,25 @@ def check_accuracy(record: dict) -> dict[str, str]:
     if kind == "review.fix":
         rf = RED_FIRST_LINE.search(raw)
         out["red-first"] = "PASS" if rf else "FAIL:no RED_FIRST line (evidence.md step 4)"
+        # AG16 (book distill): attempt>1 must point at the previous round's
+        # record — prior_failure carries the conclusion, PRIOR_ARTIFACTS
+        # carries the path to the full failure scene. Attempt 1 answers 无.
+        pa = PRIOR_ARTIFACTS_LINE.search(raw)
+        attempt_no = safeyaml.as_int(record.get("attempt"), 1)
+        if kind == "review.fix" or attempt_no > 1:
+            if pa and pa.group(1).strip() and not NONE_VALUE.match(pa.group(1)):
+                out["prior-artifacts"] = "PASS"
+            elif attempt_no <= 1:
+                # First attempt: 无 (or any non-answer) is honest — there is
+                # no previous scene. Only a truly missing line is silent.
+                out["prior-artifacts"] = "PASS" if pa else (
+                    "WARN:首轮没有 PRIOR_ARTIFACTS 行 —— 首轮写「无」即可,不要整行省略"
+                )
+            else:
+                out["prior-artifacts"] = (
+                    "FAIL:attempt>1 却没有 PRIOR_ARTIFACTS —— 上一轮留痕/评审摘要的"
+                    "路径必须随报告到达,修复轮看的是失败现场,不是错误摘要"
+                )
 
     # Phase 1 §4: when the subagentStop hook logged modified_files, CHANGED
     # must be a subset. No log → skip (fail open); the hook is best-effort.
@@ -1072,6 +1113,21 @@ def run_checks(record: dict, repo: Path | None) -> dict[str, str]:
              "`STATUS: PASS|FAIL|UNPROVEN|BLOCKED(brief|env|logic|domain)`。"
              "没有它,导体无法机读这次委派的结果")
 
+    # AG21 (book distill): optional brief slots, validated when present.
+    # refs points the agent at external material (docs/OpenAPI/designs) —
+    # a declared path that does not exist wastes a round on BLOCKED(brief).
+    # budget/deadline carry the contractor's cost and time expectation.
+    refs = brief.get("refs")
+    if isinstance(refs, list) and refs:
+        base = (repo or Path.cwd()).resolve()
+        bad = [r for r in refs if not (Path(str(r)).exists() or (base / str(r)).exists())]
+        checks["brief-refs"] = (
+            "PASS" if not bad
+            else "WARN:brief.refs 里在 " + str(base) + " 下找不到 "
+                 + ",".join(str(b) for b in bad)
+                 + " —— 声明了就必须要能被打开(路径错了,还是文件没准备好?)"
+        )
+
     # Per-agent §0 declarations (idev-coder only; empty for the rest).
     checks.update(check_boost(record, repo))
     # Local-facts declarations (the judgement-making agents).
@@ -1171,8 +1227,20 @@ def report_lines(kind: str, agent: str, brief: dict | None = None) -> list[str]:
         ]
         if kind == "review.fix":
             lines.append("RED_FIRST: <每条 I* 先红后绿的证据>")
+            # AG16 (book distill): a fix round that never saw the previous
+            # round's full record fixes an error summary, not the failure
+            # scene. prior_failure carries the conclusion; this line carries
+            # the path to the scene itself.
+            lines.append(
+                "PRIOR_ARTIFACTS: <上一轮留痕/评审摘要的路径，attempt>1 必填且路径须存在；首轮写「无」>"
+            )
         if kind == "ops.instrument":
             lines.append("INSTRUMENT: <本轮登记/移除的 I#；没动写「无」>")
+        if kind in ("deliver.code_pass", "review.fix"):
+            lines.append(
+                "REWRITE: <机械修通道 mvn-plugin / UNPROVEN(原因) / 未触发 / 不适用，"
+                "recipes n / 触及 n 文件 / 残留 n（java-rewrite.sh --fix 输出摘要）>"
+            )
         if brief.get("pattern_hints"):
             lines.append("FORECAST: <arch 预判命中或被推翻；没有写「无预判」>")
     if agent == "idev-deliver" and kind == "deliver.advance":
@@ -1643,6 +1711,12 @@ def cmd_replay(args: argparse.Namespace) -> int:
             print("领域约束:")
         elif line.startswith("REBRIEF"):
             print(f"# {line}")
+    # The stored brief carries the tool hints the executor was told; replay
+    # prints them verbatim (no re-probing — replay is fetch-as-stored).
+    for line in (brief.get("tool_hints") or []):
+        print(f"可用工具: {line}")
+    if brief.get("tool_hints"):
+        print("可用工具说明: 这是提示不是门禁,按 boundary 页的规则调用与消费;缺席/失败打 UNPROVEN 不因此降级;没列的不跑")
     print("禁止: 写 sealed/accepted/aligned/resolved/reopen_baseline/semantic_gate.*;改密封基线正文")
     # Same skeleton print_brief prints, so a retry brief carries it too:
     # the retry is the round that most often lost a declaration line.

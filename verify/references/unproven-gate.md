@@ -47,3 +47,4 @@ unproven_surfaces:
 3. 人 `aligned` 前须确认：清单已读，接受残留风险。
 4. `check-feature <feature> test`：六族（correctness / compat / boundary|exception / concurrency / performance / ui-prototype|ui）缺 case 且未写入 UNPROVEN → FAIL。六族都有 case 时可不建清单。
 5. `boundary` 与 `exception` 算同一族；`ui-prototype` 与 `ui` 算同一族。
+6. **UNPROVEN 对 gate 是 fail-closed**（书 Ch18 双策略对照裁定）：`UNPROVEN` 的维度不产生「过」，只产生「残留风险 + 人确认」——缺的不是证据就是签字，没有第三种出口。与决策边车的 fail-open（分类器故障放行、红线另在）分场景并存：**边车是可用性权衡，存疑的门是安全语义，前者可降级、后者不可**。

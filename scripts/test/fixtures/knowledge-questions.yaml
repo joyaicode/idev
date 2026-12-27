@@ -1,0 +1,75 @@
+# 验收问题集：人工标注应命中来源，用于 knowledge.py 的 Top-5 来源命中验收。
+# 验收门槛：Top-5 来源命中 >= 90%。覆盖场景：中文同义、权限码、环境差异、
+# 退役知识、冲突结论、语义词面缺口（同义扩展词对）。
+#
+# 产品无关：只写 docs/ 相对路径与真实会问的中文查询，不带任何产品专有 token
+# （否则触发 kernel-promote-check 的 strip 检查——2026-11-07 state/knowledge-questions.yaml
+#  被迫 untrack 的教训）。joypaas 侧问题另见 state/knowledge-questions.joypaas.yaml（本机，不入 git）。
+#
+# 用法：python3 scripts/knowledge.py questions --repo <idev 仓> --questions scripts/test/fixtures/knowledge-questions.yaml
+# 字段：id / query（真实会问的话）/ expect（预期命中来源，repo 相对路径，
+#       多条并列 = 都是正解）/ note（场景说明，含已知边界）。
+
+- id: k01
+  query: 修复失败重试什么时候该停
+  expect:
+    - conventions/evidence.md
+  note: 有界修复三红线（同签名 3 次 / 连续 2 次无有效变化 / 超 15 分钟）——中文查询对上中文正文
+
+- id: k02
+  query: 有界修复红线失败签名
+  expect:
+    - conventions/evidence.md
+  note: 与 k01 同文档、不同问法（术语直查）
+
+- id: k03
+  query: 委派包必填字段有哪些
+  expect:
+    - references/agents.md
+    - references/delegation.example.yaml
+  note: 契约文档
+
+- id: k04
+  query: 密封基线解封规则
+  expect:
+    - references/chat-confirm-signoff.md
+    - references/glossary.md
+  note: 术语定义 + 协议页
+
+- id: k05
+  query: 评审必须密封的依据 同一个模型既写又判
+  expect:
+    - scripts/docs/notes/智能体设计模式-精读缺口.md
+  note: 精读沉淀的同模同判判据（AG17 理论出处）——中文语义查询命中精读层
+
+- id: k06
+  query: 修复轮必须看上一轮完整现场
+  expect:
+    - scripts/docs/notes/智能体设计模式-精读缺口.md
+    - agents/idev-coder.md
+  note: PRIOR_ARTIFACTS 机检（AG16）——文档与 agent 页并列正解
+
+- id: k07
+  query: 何时用固定配方何时自主规划
+  expect:
+    - scripts/docs/notes/智能体设计模式-精读缺口.md
+    - scripts/docs/notes/智能体设计模式-精读笔记/全书汇总.md
+  note: 精读判据「how 需要被发现还是已知」——纯语义、零术语词面，考察 bigram 泛化
+
+- id: k08
+  query: 排障第一动作是什么
+  expect:
+    - conventions/evidence.md
+  note: 复现优先（零步）
+
+- id: k09
+  query: 提测前 UNPROVEN 维度怎么登记
+  expect:
+    - verify/references/unproven-gate.md
+  note: UNPROVEN 面明示门（含 2026-12-27 新增第 6 条 fail-closed）
+
+- id: k10
+  query: 智能体设计模式轨迹六判据
+  expect:
+    - scripts/docs/notes/智能体设计模式-精读笔记/全书汇总.md
+  note: 书摘术语直查（exact/in-order/precision/recall）

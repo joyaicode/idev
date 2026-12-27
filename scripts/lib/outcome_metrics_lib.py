@@ -17,7 +17,7 @@ FORMAT_CHECKS = frozenset({
     "assumption-declared", "assumption-tagged", "facts-first", "facts-sourced",
     "drift-declared", "knowledge-declared", "idea-declared", "forecast-declared",
     "s0-declared", "deliver-gates", "instrument-registered", "red-first",
-    "report-parsed", "scope-declared",
+    "report-parsed", "rewrite-channel-reported", "scope-declared",
 })
 
 

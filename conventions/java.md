@@ -76,6 +76,25 @@ YAGNI：单实现先写具体类型，不滥抽 `IXxx`。新能力：公开接�
 3. 五轴：`code-review-and-quality`；安全敏感再开 `security-and-hardening` 与 plinth `124-java-secure-coding`；**本轮改动触及共享可变状态、线程池、锁或异步路径时**，栈指南行写 `java8+并发` 并按下面「并发栈指南」过
 4. 命中回写 `review.md` 的 `P#`/`C#`，不要只留外挂严重度标签
 
+## 机械修通道（OpenRewrite，coder 第 8 步）
+
+上表的黄条里有一组是**纯语法形状**，可用 OpenRewrite 在 LST 上机械修掉，不必逐条手改。入口是 `bash $IDEV/scripts/java-rewrite.sh --fix <仓根>`（coder 在 coding-scan 之前跑；`--probe` 只报通道）。它不改产品 pom：`mvn org.openrewrite.maven:rewrite-maven-plugin:run` 的 `dryRun` 出补丁，补丁**按本轮 CHANGED 的 Java 文件过滤后**才 `git apply`——越界段丢弃并留名，绝不写进树。
+
+| 黄条 | recipe | 状态 |
+|------|--------|------|
+| 显式类型参数可被替换为 `<>` | `org.openrewrite.staticanalysis.UseDiamondOperator` | 已验证 |
+| 显式类型参数可以推断（`Collections.<T>empty*`） | `org.openrewrite.staticanalysis.UnnecessaryExplicitTypeArguments` | 已验证 |
+| `Collections.sort` → `List.sort` | `org.openrewrite.staticanalysis.UseListSort` | 已验证（会重排匿名类体，可接受） |
+| 无用 import | `org.openrewrite.java.RemoveUnusedImports` | 已验证（插件自带） |
+
+**不接的**（仍归 `java_hygiene` 正则 + 人）：装箱/拆箱、`Comparator.comparing`、循环 `Thread.sleep`、未用方法、Lombok getter、相似日志、`==` 比较、`computeIfAbsent`——这些要么没有形状 recipe，要么需要全程序使用分析（反射/SPI 面前会假阳性）。
+
+**绝对排除**：`org.openrewrite.java.migrate.**` 全族（会注入 `var`/`List.of`/switch 表达式，compiler=8 仓违法）、`CommonStaticAnalysis` 伞形 recipe（枚举不可控）、任何 `UseVar`。`java_rewrite.py` 的 `guard()` 在 mvn 调用前拒绝这些名字。
+
+**网络与版本红线**：探测到 `mvn`（含 JDK）就跑——`java.build` 已在 P0 配方里跑 `mvn package`，用已装的 mvn 有先例；**不主动安装、不主动下载**（与 golangci-lint 探测同款）。`~/.m2` 已缓存钉死版本（插件与 rewrite-static-analysis）→ 直接跑；未缓存且 `IDEV_REWRITE_ALLOW_DOWNLOAD=1` → 允许联网拉一次；否则 `UNPROVEN`（exit 2，同 problems-scan 约定），预热走 `install-deps.sh`。**插件本身跑在 JDK 17 上，这不授权把业务代码写成更高语法**——改写产物按该仓 compiler 的语言级别走，与「qodana 的 projectJDK 不授权升语法」同款口径。
+
+机械修之后仍要过 `java_hygiene.py` 复扫（残留 = 手修）和 coder 第 8 步的增量自测；修写不豁免 §0 交代与 review.md 留痕——`REWRITE:` 回报行就是留痕的一部分。
+
 ## 并发栈指南
 
 触及共享可变状态、锁、线程池或异步路径的改动，按这五条过；判据翻译既有编号，不造新号：

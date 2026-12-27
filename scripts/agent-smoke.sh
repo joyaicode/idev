@@ -369,6 +369,7 @@ report:
     CANON_TRIGGER: 无
     TABLE_HIT: 零命中
     IDEA_HITS: 零命中
+    REWRITE: 不适用
     CONCLUSION: 零命中,写了具体类型
 YAML
 expect 0 "a complete §0 declaration passes" -- \
@@ -643,6 +644,7 @@ report:
     CANON_TRIGGER: 无
     TABLE_HIT: 零命中
     IDEA_HITS: 零命中
+    REWRITE: 不适用
     SCOPE: scripts/delegation.py:check_accuracy
     READ: scripts/delegation.py:check_accuracy
     CHANGED: scripts/delegation.py:check_accuracy
@@ -3060,6 +3062,7 @@ report:
     CANON_TRIGGER: 无
     TABLE_HIT: $1
     IDEA_HITS: 零命中
+    REWRITE: 不适用
     FACTS: 源码 a.py:1
     DOC_DRIFT: 无
     KNOWLEDGE: 无

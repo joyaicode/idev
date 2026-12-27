@@ -146,6 +146,7 @@
 | Producing Open Source Software（Karl Fogel，官方在线版 71 页：前言、9 章、Further Resources、附录 A 与 CC BY-SA 4.0 许可证） | `Producing Open Source Software-精读缺口.md` | T2 4–7 11–13 · A1 2 4 6 · C5 14 26 28 29 31 · F5 · R1 3 4 7 |
 | 深入理解 AI Agent：设计原理与工程实践（李博杰与开源社区，开源书 Apache 2.0，GitHub bojieli/ai-agent-book `book/` 共约 8500 行：前言、10 章、后记与参考答案；多 Agent 精读批 5 路，逐章笔记在 `ai-agent-book-精读笔记/`） | `ai-agent-book-精读缺口.md` | T4 T9 T10 T11 T12 T13 · A4 · F2 F5 · C19 C23 · verify 四查 / evidence 信任表 / self-evolution 学习信号 / agents 路由与波次 |
 | 深入理解 AI Infra：量化分析与系统设计（李博杰与开源社区，开源书，GitHub bojieli/ai-infra-book `manuscripts/` 共约 11700 行：前言、12 章；多 Agent 精读批 6 路，逐章笔记在 `ai-infra-book-精读笔记/`） | `ai-infra-book-精读缺口.md` | T4 T9 T10 T11 T12 T13 · A4 A6 A7 · F2 · C19 C23 · req-quality §1/§3/§5 · experts arch/test/ops |
+| 智能体设计模式（Agentic Design Patterns，Antonio Gulli；ningg.top 中英双语编译版 v20260817，390 页渲染：21 模式 + 附录 A–G + Glossary/FAQ；7 分片并行精读，汇总笔记在 `智能体设计模式-精读笔记/全书汇总.md`；作者 Google OCTO，示例偏 ADK/Gemini 栈，时效折价项见报告头） | `智能体设计模式-精读缺口.md` | AG16（已落地：PRIOR_ARTIFACTS 机检）· AG17（已落地：UNPROVEN=fail-closed）· AG18（已落地：轨迹缺验证步观测行）· AG21（已落地：brief 参考资料槽位）· AG14/AG15 暂缓（canon F/T 扩号另轮）· AG19 撤回（已由有界修复红线承载）· AG20 不做 · 研究候选 C1–C12 在 `state/research/20261227-agentic-design-patterns-insights.md` |
 
 ## 读一本书的流程
 

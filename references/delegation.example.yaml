@@ -31,6 +31,13 @@ brief:
   idev_root: ~/.cursor/skills/idev           # coder/verifier/ops 必填($IDEV)
   with: {}
   prior_failure: ""
+  # AG21（书 Ch19 Contractor 支柱一）：可选槽位，声明了才机检。
+  # refs 指向外部资料（官方文档/OpenAPI/设计稿），路径必须能被打开；
+  # budget/deadline 把算力成本与工期预期写进合约。
+  # refs:
+  #   - docs/api/openapi.yaml
+  # budget: ""
+  # deadline: ""
 
 # agent 回报原文。raw 要全文,不要只留摘要。
 report:

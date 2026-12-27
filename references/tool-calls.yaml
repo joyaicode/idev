@@ -1,0 +1,28 @@
+schema_version: 1
+# 场景调度表：外部工具「何时唤起」的唯一真源。加新工具 = 这里加一行 +
+# external-tools.md 加一节（边界真源），不再改 agent 定义。
+# 消费规则（怎么用、怎么翻译、缺席怎么办）一律在 boundary 指向的页，这里只管何时提示。
+calls:
+  - id: opencodereview
+    when: {kinds: [review.report]}
+    probe: ocr
+    hint: ocr review --repo <仓根> --from <code_baseline 分叉点> --format json --audience agent
+    boundary: external-tools.md §十一 + coding-tables §3.8「OpenCodeReview 门」（命中只译不搬，缺席/LLM 不通 UNPROVEN）
+  - id: code-review-graph
+    when: {kinds: [review.report]}
+    probe: code-review-graph
+    hint: large-functions / detect-changes churn——命中或 churn 高的改动函数优先深读（无图跳过）
+    boundary: external-tools.md §九（事实进 FINDING，不引用 risk_score 分值）
+  - id: java-rewrite
+    when: {kinds: [deliver.code_pass, review.fix], repo_has: [pom.xml]}
+    hint: bash $IDEV/scripts/java-rewrite.sh --fix <仓根>（黄条机械修；UNPROVEN 回落正则口径手修）
+    boundary: java.md「机械修通道」+ coding-tables §3.8 carve-out
+  - id: obs-probe
+    when: {kinds: [ops.classify, route.s4]}
+    hint: python3 $IDEV/scripts/obs-probe.py --app <应用名> --window "<from>..<to>"（两发定生死，GAP 直接降级）
+    boundary: idev-ops「前置探测」回落段（不可用回落裸调用 AIQueryAppIpListTool + AIErrorLogStatTool）
+  - id: fast-anything
+    when: {kinds: [deliver.code_pass, verify.plan, verify.run], goal_any: [性能, 耗时, 吞吐, SLI, 延迟, 容量]}
+    probe: fast-anything
+    hint: scan <代表性工作负载> / bench A/A 对照——测量与等价验证（port/enable 仍要点名，hard hold）
+    boundary: external-tools.md §五 + boost.md §五（enable 永远不自己跑）

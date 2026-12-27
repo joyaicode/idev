@@ -53,7 +53,7 @@ WHITELIST: dict[str, list[str]] = {
     "etcd-project": ["docs/design", "docs/convention", "docs/specs", "docs/prd", ".cursor"],
     "rabbitmq-project": ["docs/design", "docs/spec", "docs/product-docs", ".cursor"],
     "zookeeper-project": ["docs/design", "docs/convention", "docs/specs", ".cursor"],
-    "idev": ["conventions", "scripts/docs/notes", "deliver", "references", "docs"],
+    "idev": ["conventions", "scripts/docs/notes", "deliver", "verify/references", "references", "docs"],
 }
 
 # 越界排除：白名单外的路径、密钥 / .env / 依赖目录 / 构建产物一律不索引。
@@ -69,9 +69,16 @@ EXCLUDE_STEMS = {"-OCR", "-全文"}
 CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
 WORD_RE = re.compile(r"[a-z0-9]+")
 QUERY_FILLERS = ("如何",)
+# 同义扩展：中文查询词 -> 拉丁扩展词。只加分不算门槛（_filter_coverage），
+# 词对来自验收集实测 MISS 的词面缺口（q03 资源预算/budget、q11 管理员/owner），
+# 不是猜测——每个词对都能在 questions 回归里红绿验证。
 QUERY_SYNONYMS = {
     "处理器": "handler",
     "弹性搜索": "elasticsearch",
+    "资源预算": "budget",
+    "管理员": "owner",
+    "负责人": "owner",
+    "交接": "handover",
 }
 
 

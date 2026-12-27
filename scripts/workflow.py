@@ -2971,6 +2971,20 @@ def compose_brief(run_path: Path, run: dict, step: dict, repo: Path | None,
     prior = _prior_art(brief, step, ticket, root, str(run.get("feature") or ""))
     if prior:
         brief["prior_art"] = prior
+    # Scene-driven tool hints (references/tool-calls.yaml): which optional
+    # external tool this kind reaches for. Stored in the brief so the record
+    # shows what the executor was told; fail-open by contract (tool_calls).
+    try:
+        import tool_calls  # noqa: PLC0415 — same lazy import land uses
+
+        hints = tool_calls.lines(
+            str(step.get("kind") or ""), str(brief.get("stage") or ""), root,
+            ticket, str(run.get("feature") or ""),
+        )
+        if hints:
+            brief["tool_hints"] = hints
+    except Exception as exc:  # noqa: BLE001 — optional advice must not block the brief
+        print(f"WARN 工具提示组不出来，本步没有可用工具行: {exc}", file=sys.stderr)
     if brief.get("prior_failure") and root is not None:
         skip = set()
         page = str(brief.get("must_read") or "")
@@ -3071,6 +3085,10 @@ def print_brief(run: dict, step: dict, agent: str, attempt: int, brief: dict, ro
         print(f"既往: {line}")
     if brief.get("prior_art"):
         print("既往说明: 这是约束不是答案,仍以本轮证据为准。没列出的不代表没有,也不要因为列了就不查")
+    for line in brief.get("tool_hints") or []:
+        print(f"可用工具: {line}")
+    if brief.get("tool_hints"):
+        print("可用工具说明: 这是提示不是门禁,按 boundary 页的规则调用与消费;缺席/失败打 UNPROVEN 不因此降级;没列的不跑")
     progress = str(brief.get("progress") or "") or _progress_line(run)
     if progress:
         print(progress)

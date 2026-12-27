@@ -392,10 +392,13 @@ artifact: <线上跑的那份产物路径;kind=ops.classify 必填>
 禁止: 写 sealed/accepted/aligned/resolved/reopen_baseline/semantic_gate.*;改密封基线正文
 回报: 按你定义里的回报格式,STATUS + EVIDENCE 必填;`workflow.py step` / `delegation.py replay` 会按本步 kind 与 agent 附上必填行骨架(FACTS/DOC_DRIFT/ASSUMED/KNOWLEDGE/SCOPE/…),缺的行写「无」,不要整行省略
 领域约束: <上一角色 GUIDE 的原文；没有就不要这一行>
+可用工具: <tool_calls 按 references/tool-calls.yaml 与本步 kind/stage 自动打出的行（探测过 PATH，缺席不出行）——执行者按行调用，消费规则看 boundary 页；没有匹配工具就不要这一行>
 咨询: <原 step 卡在本领域时才写，并附上对方回报原文；没有就不要这一行>
 分片: <fanout 的 SHARD id；没有分片就不要这一行>
 只写: <WRITES 里的路径>
 范围: <SCOPE 原文>
+参考资料: <官方文档/OpenAPI/设计稿路径，一条一行；没有就不要这一行。声明了机检查存在——指向打不开的路径等于让执行者 BLOCKED 一轮>
+预算: <本步的 token/时间预算与工期预期；没有就不要这一行>
 既往: <这个范围里已经过闸的经验或程序，一条一行；没有就不要这一行>
 既往说明: <有「既往」行时跟在最后一条后面>
 ```

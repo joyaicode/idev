@@ -25,6 +25,7 @@ bash ~/.cursor/skills/idev/scripts/install-weekly-audit.sh
 | **有标记的产品 trace 缺 extensions** | 产品仓 `.idev/traces/` 的 trace 没有 `extensions` 字段 | 补 `extensions: []` 或本轮 `OPEN` 路径 |
 | 仅否定/描述签收词 | 「不写 aligned / 他票仍 sealed」 | **不算违规**。检查只看结构字段，这类词不进统计 |
 | 观察覆盖（技能 / 委派 / 模型 / 组件跳 / 工具跳） | 窗口里写了可选字段的条数。工具跳是 `from: react:` 且 `to: tool:` | **不是报警**。空着说明没记。inbox 里未消费的 `react-tool-fail` / `react-exhausted` 另计一行，不计清零、不进 `HARD_COUNT`。字段见 [trace.md](trace.md) |
+| 轨迹缺验证步 | 有委派（delegations 非空）但 calls 与 opened 都不见 verify 模块（书 AG18，轨迹 recall 型缺口；内核 trace 不计） | **不是报警**。观测行，看数据再定是否升级；真缺验证步的票走 verify 补跑 |
 
 本轮若写入签收字段，trace 必须带：
 

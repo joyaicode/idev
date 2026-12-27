@@ -1,7 +1,14 @@
-# 外部工具的边界:Langfuse（已退役）/ promptfoo / skill-up / DSPy / fast-anything
+# 外部工具的边界:Langfuse（已退役）/ promptfoo / skill-up / DSPy / fast-anything / OpenRewrite
 
 这几样都有用,但**它们的默认用法里有一部分与内核规约正面冲突**。这页写清各自接到哪一步、
 为什么停在那里。
+
+**调度**:这页各节是**边界真源**(接不接、怎么消费、缺席怎么办);「何时唤起」由
+[tool-calls.yaml](tool-calls.yaml) 场景表一数一源——按步骤 kind / stage / 票面目标自动探测
+可用性后,以「可用工具:」行打进委派包(`workflow.py step` / `delegation.py replay`)与
+session-context 的 `TOOL` 行,执行者按行调用,agent 定义里不再逐工具点名。加新工具 = 调度表
+加一行 + 本页加一节。hard hold(fast-anything `enable`、REA 安装、任何安装/LLM 代配)不进
+调度表,仍要点名或人的动作。
 
 内核的四处明文禁令(不是建议):
 
@@ -219,6 +226,42 @@ JS/Electron、.NET、Android、固件与录制的网络活动，经本地 MCP �
 | 测试覆盖（TESTED_BY 边） | **不依赖** | 实测对 idev 测试形态（行为式断言，非命名约定）识别为 0——此维度对本仓打折，risk_score 里的 untested 加成当噪音看待 |
 
 **装机**：`cd <产品仓> && code-review-graph build --repo .`（只建图）。无图时相关能力照常回落（同 REA 形态，不挡交付）。
+
+---
+
+## 十、OpenRewrite —— Java 黄条机械修通道，不做批量重构
+
+[OpenRewrite](https://docs.openrewrite.org/)（Apache-2.0，rewrite-maven-plugin 6.5.0 + rewrite-static-analysis 2.11.0，版本钉死在 `scripts/lib/java_rewrite.py`）：LST 级 Java 重写引擎。2026-12-27 用 compiler=8 样例仓实证：`mvn org.openrewrite.maven:rewrite-maven-plugin:dryRun -Drewrite.activeRecipes=… -Drewrite.recipeArtifactCoordinates=…` 不改产品 pom 即可跑，补丁落 `target/rewrite/rewrite.patch`。
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| 黄条里的**纯语法形状**项（钻石 `<>` / 显式类型实参 / `Collections.sort`→`List.sort` / 无用 import） | **接**（`scripts/java-rewrite.sh --fix`，coder 第 8 步） | 与 java.md 黄条表逐项 1:1 映射，实测生效；正则报了三周的 `new ArrayList<String>()` 不再靠手改 |
+| dryRun 补丁**按本轮 CHANGED 过滤后 apply** | **接**（`java_rewrite.filter_patch`） | 改产品代码必须圈在本轮范围（写租约同款纪律）；越界段丢弃并留名 |
+| 插件自带 `run` goal（直接写树） | **不** | 不可审、不可过滤；只有 dryRun→filter→git apply 一条路 |
+| `org.openrewrite.java.migrate.**`（升级 var/`List.of`/switch 表达式）与 `CommonStaticAnalysis` 伞形 | **不**（`guard()` 在 mvn 前拒绝） | compiler=8 仓明令禁 Java 9+ 语法；伞形枚举不可控 |
+| 依赖升级 / API 迁移 / 大规模重构 | **不** | 那是改协议改行为，走 §0 交代与人审，不是黄条机械修 |
+| mvn / JDK **安装** | **不**（`command -v` 探测，同 golangci-lint） | `java.build` 已在 P0 配方跑 mvn——用已装的有先例，装没有；缓存未暖 `UNPROVEN`，预热走 install-deps 或 `IDEV_REWRITE_ALLOW_DOWNLOAD=1` |
+| rewrite CLI / Moderne docker | **不**（v1） | CLI 无 Central artifact、上游仓库 404；mvn 插件通道已够黄条场景 |
+
+三问对照：交付路径不依赖网络（缓存优先，离线 `UNPROVEN`）；产出的是改写事实不是分数；不替换任何确认——机械修之后仍过 `java_hygiene.py` 复扫 + coder 增量自测，`REWRITE:` 回报行（`delegation.py` 机检 `rewrite-channel-reported`）是留痕的一部分。映射表与排除清单真源在 [java.md](../conventions/java.md)「机械修通道」节。
+
+---
+
+## 十一、OpenCodeReview（ocr CLI）—— AI 评审副通道，只提名不判分
+
+[OpenCodeReview](https://github.com/alibaba/open-code-review)（Apache-2.0，npm `@alibaba-group/open-code-review`，命令 `ocr`，本机 v1.7.17 单机二进制；注意与仓内 `scripts/ocr.sh`——macOS 图片文字识别——同名不同物，文档一律写全名 OpenCodeReview）：阿里开源的 AI 代码审查 CLI，`ocr review` 按变更范围（workspace / `--from` merge-base / `--commit`）跑确定性管线（文件选择、规则匹配）+ 自带 LLM 配置（`~/.opencodereview/config.json`）产出 finding，`--format json --audience agent` 适配宿主消费。与第九节 CRG 同为 reviewer 副通道：CRG 补 churn/大函数**提名**维度，OpenCodeReview 补 **LLM 独立第二遍扫描**的 finding 提名——它与 lean-review 多角色镜头不冲突：镜头是同一模型换视角，ocr 走外部确定性管线 + 独立 LLM 配置，才算外部位（「同一模型的第二份意见不是独立证据」）。
+
+| 面 | 接不接 | 为什么 |
+|---|---|---|
+| `ocr review --repo <仓根> --from <code_baseline> --format json --audience agent`（Native 模式） | **接**，仅 reviewer（review.report） | 审本轮变更范围的 LLM 独立扫描；命中是**提名不是结论**，JSON 输出便于逐条核锚点 |
+| 命中翻译 | **只译不搬** | reviewer 逐条回源码核对 `file:line`，真实问题译 `P#`/`C#`/`R#`（§3.8 严重度表）；对不上源码/无锚点的丢弃并在 review.md 记丢弃数；ocr 自带 severity/分级不进报告（三问第 2 条） |
+| `ocr scan`（全文件扫描）/ `ocr delegate`（宿主出 LLM） | **不**（v1） | 超出本轮变更范围 / 与 Native 重复；Native 验证有效再评估 |
+| ocr 的修复能力 | **不** | 改代码是 `review.fix`/idev-coder 专属；reviewer 无 Edit，`gate-held` 机检强制 |
+| ocr MCP server | **不装** | CLI 等价（CRG 同判）；不让插件假设自己主控流程 |
+| `ocr` 缺席 / LLM 不通（config 指向的代理挂了）/ JSON 解析失败 | **降级** | `ocr: UNPROVEN`，不 FAIL（同 REA / ub-quality 形态）；LLM 配置（provider/model/key）是**人的事**，内核与 agent 都不代配 |
+| 把 ocr 结果当门禁（有 blocking 就拒过） | **不** | 提名进 `I*`「待签收」，走既有 gate-report 人签；三问第 3 条 |
+
+三问对照：交付路径不依赖它（缺席即 UNPROVEN）；产出的是提名不是分数；不替换任何确认（人签 `I*` 流程不变）。命中翻译与命令形态的真源在 [coding-tables.md](../conventions/coding-tables.md) §3.8「OpenCodeReview 门」。
 
 ---
 

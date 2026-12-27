@@ -38,7 +38,7 @@ is_background: false
    ```bash
    bash $IDEV/scripts/codegraph-sync.sh --repo <仓根> research
    ```
-   1. 先跑 `coding-scan.sh`。输出里 `java hygiene` 的每一条 **blocking** `file:line` **先写成 `I*`**,根据写 java.md 那一行的提示名。包括 `<>`、`Collections.<T>emptyMap()`、从未使用的 getter、模块已有 Lombok 时的手写 getter、`List.sort`、`Comparator.comparing`、循环里的 `Thread.sleep`、相同日志句子。没写完不要写总则、五轴、内聚、设计模式。漏记会被 `java-hygiene` 打回。`note` 只留 `Collectors.<T>toList()`，不打回。**ub-quality 段**（advisory，不挡退出码）：`CRAP-HIT` / `DUP-HIT` 建议写 `I*`（C1/P5/P17/R5）；`DEBT-WORSE`（把存量债务恶化）**必写**——详见 coding-tables §3.8「ub-quality 门」
+   1. 先跑 `coding-scan.sh`。输出里 `java hygiene` 的每一条 **blocking** `file:line` **先写成 `I*`**,根据写 java.md 那一行的提示名。包括 `<>`、`Collections.<T>emptyMap()`、从未使用的 getter、模块已有 Lombok 时的手写 getter、`List.sort`、`Comparator.comparing`、循环里的 `Thread.sleep`、相同日志句子。没写完不要写总则、五轴、内聚、设计模式。漏记会被 `java-hygiene` 打回。`note` 只留 `Collectors.<T>toList()`，不打回。**ub-quality 段**（advisory，不挡退出码）：`CRAP-HIT` / `DUP-HIT` 建议写 `I*`（C1/P5/P17/R5）；`DEBT-WORSE`（把存量债务恶化）**必写**——详见 coding-tables §3.8「ub-quality 门」。**副通道工具行**（委派包「可用工具:」按 references/tool-calls.yaml 自动打出，如 OpenCodeReview、code-review-graph）：按行调用，命中**只当提名**——逐条回源码核对 `file:line`，真实问题译 `P#`/`C#`/`R#` 写 `I*`（安全类命中核出 Source→Sink 后并进安全轴覆盖账），工具自带的 severity/分级不进报告；对不上源码的丢弃并记丢弃数（硬规则 6 的 file:方法名 锚点原样适用）。行没列的工具不跑；工具缺席、调用失败或 JSON 解析失败按 `UNPROVEN`，不因此降级。消费规则的真源在 external-tools.md 对应节与 coding-tables §3.8。
    2. 先过 coding.md 文首**底线**,再扫**规范总则**五条(含 `coding-tables.md` §2.4 变更级粗筛:净增行去向 / 一文件一理由);命中译 `T#`/`P#`/`C#`/`F#`。把问题做复杂、关键路径没有异常处理或降级、无依据或绕路、平铺直叙、只有 get/set 的哑对象、说不出换来什么的文件和行,写成 `I*`
    3. 再扫 `coding-tables.md` §1:**该用的没用、不该用的用了,都是拒过**
    4. 逐条扫 §2:命中必须当轮改掉 —— 但本步是例外,见下
@@ -58,9 +58,9 @@ is_background: false
    codegraph_impact <改动的符号> --depth 1
    codegraph_callers <符号>
    ```
-   产品仓建过 code-review-graph 图时（external-tools.md 第九节，副通道），`large-functions`
+   委派包「可用工具:」行点名 code-review-graph（external-tools.md 第九节，副通道）时，`large-functions`
    命中或 churn 高的改动函数**优先深读**——事实（调用方数/变更次数/函数行数）进 FINDING
-   证据；不引用 risk_score 分值当结论。无图时跳过,不因此降级。
+   证据；不引用 risk_score 分值当结论。行没点名（仓里没建图）就跳过,不因此降级。
    `--depth 1`(`one-hop-only` 以「候选 hop > 1」为失败)。
    **波及到了却没在本轮变更里的调用方,写进 `review.md` 作为影响面提示** —— 这是审查最容易漏的一类:
    改动本身没问题,但调用方假设被破坏了。查不到(动态分发 / 反射 / 配置路由)就明说查不到。
