@@ -16,6 +16,8 @@
 
 **直接点名也要留痕。** 不经配方、导体自己派执行者（例如人要求「独立审查这块代码」）时，回报照样交给 `python3 scripts/delegation.py write --feature <票>` 落一份记录：`step` 写这次的事（如 `report`），`kind` 写它属于哪一类（如 `review.report`），`started_at` / `finished_at` 照记。没有这份记录，这次工作在耗时、重派和各项检查的统计里都不存在，也就没人能发现它哪里做得慢或做得浅。记录写在票的 `workflow/delegations/` 下，不需要先有配方的运行。
 
+**直接点名也要带回报骨架。** 配方路径的骨架由 `workflow.py step` 打印、重派由 `delegation.py replay` 打印——直接点名首派两边都不经过，新上下文的执行者无从知道 FACTS/ASSUMED/DOC_DRIFT/KNOWLEDGE 哪些行必填（2026-12-24/25 uas-to-pilot 一票 8 份留痕整批缺四行即此：骨架 12-16 上线后配方路径缺行大降，直接点名成了剩余缺口）。组委派包时把 `delegation.py report_lines` 的骨架段原样抄进去：`python3 -c "import sys; sys.path.insert(0,'scripts'); import delegation; print('\n'.join(delegation.report_lines('<kind>','<agent>')))"`。骨架一数一源在 `report_lines`，这里不另列行。
+
 ## skill 与 agent:职责分离,共同合作
 
 本层**同时**用两种机制,各做各不能互相替代的事:
