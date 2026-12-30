@@ -31,6 +31,8 @@ review.report → human.gate → verify.plan → human.gate → review.fix → v
 
 排除：`target` / `node_modules` / `dist` / `.git` / `generatedverify`。不做 Markdown、不做 `.mustache`。
 
+变更基线（`scripts/lib/source_diff.py` 的 `base_ref`）：MR 是「源分支 → 目标分支」，变更代码 = merge-base(目标分支, HEAD)..HEAD 加工作区。基线解析顺序：`IDEV_DIFF_BASE`（MR 目标分支不是远端默认分支时，导体在委派环境里带上）→ `origin/HEAD`（远端自己的默认分支，如 kafka 的 `origin/dev-master`）→ `master`/`main` 兜底。三样都没有时只算工作区，不猜。
+
 深度：先 `coding-scan.sh` 认语言并打开对应规约；机械扫描全仓；**只深读命中文件**。未打开的文件在报告写 **UNPROVEN**，不准写成已审。仓内已有 `.ua/knowledge-graph.json`（或 `.understand-anything/knowledge-graph.json`）时，审查者再打开 `~/.cursor/skills/understand-anything/SKILL.md`，把一跳邻域写进影响面提示。没有这份图就不建。
 
 报告步**只读**：可跑 `coding-scan.sh`（只跑随 idev 带上的插件，不安装工具链）；**不准**执行 `commands.lint_fix`（会改文件）。没有这个键就问人。`problems` 或 `lang` 退出码 2 是 `UNPROVEN`，不要写成已扫干净。

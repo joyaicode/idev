@@ -19,6 +19,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import source_diff
+
 SKIP_DIRS = {
     ".git",
     "target",
@@ -163,13 +165,11 @@ def _names(repo: Path, args: list[str]) -> list[str]:
 
 
 def _merge_base(repo: Path) -> str | None:
-    for base in ("origin/master", "master", "origin/main", "main"):
-        if _git(repo, ["rev-parse", "--verify", "--quiet", base]) is None:
-            continue
-        found = _git(repo, ["merge-base", "HEAD", base])
-        if found:
-            return found.strip()
-    return None
+    base = source_diff.base_ref(repo)
+    if base is None:
+        return None
+    found = _git(repo, ["merge-base", "HEAD", base])
+    return found.strip() if found else None
 
 
 def changed_java(repo: Path) -> tuple[list[str], str]:
