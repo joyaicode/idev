@@ -140,7 +140,7 @@ TERMINAL = re.compile(
 MIDDLE_ONLY = re.compile(
     r"(?i)[\w.-]*(?:service|svc|gateway)\b|\bapi\b|"
     r"[一-鿿]{1,6}服务|网关|中台|接口层|上游服务")
-STATUS = ("open", "proven", "disproven")
+STATUS = ("open", "proven", "disproven", "parked")
 # 数据症状先实测（2026-12-17 zk 教训）：「列表/数字/数据不对」类现象，第一条
 # 假设的证据里应有一次直接的数据面实测（请求/SQL/查询输出）；绕过实测直接立
 # 机制假设（读代码/推理标签语义），就是那轮绕了一小时才结案的形态。
@@ -263,6 +263,20 @@ def cmd_set(args: argparse.Namespace) -> int:
         return 2
     if args.case:
         item["case"] = args.case
+    # --claim: 轮间仲裁的目标调整。Only an open item may be re-aimed —
+    # re-aiming a proven/disproven/parked one rewrites the evidence chain
+    # after the fact. The old claim survives in the note so the audit
+    # trail keeps what the evidence was actually gathered against.
+    if getattr(args, "claim", None):
+        if str(item.get("status", "open")) != "open":
+            print(f"BLOCKED {args.id} is {item.get('status')}, not open — "
+                  "只有 open 假设可以仲裁改写 claim", file=sys.stderr)
+            return 2
+        old_claim = str(item.get("claim") or "")
+        item["claim"] = args.claim
+        prior = str(item.get("note") or "")
+        rewrite = f"claim 重写: 原「{old_claim}」→ 新「{args.claim}」"
+        item["note"] = f"{prior}; {rewrite}" if prior else rewrite
     if args.evidence:
         item.setdefault("evidence", []).extend(args.evidence)
     if args.repro:
@@ -351,7 +365,13 @@ def repl_transcript_missing_receipt(path: str) -> bool:
     return runsc_probe.RUNTIME_MARK not in text
 
 
-def check(data: dict, verbose: bool = True) -> int:
+def _findings(data: dict) -> tuple[list[str], list[str]]:
+    """Every check on the ledger, as data — (errors, warns).
+
+    check() prints these for humans; the fanout assessor reads them
+    programmatically to decide whether a root-cause round is closed,
+    so the findings must not live only on stderr.
+    """
     items = safeyaml.as_list(data.get("items"))
     errors: list[str] = []
     warns: list[str] = []
@@ -386,6 +406,14 @@ def check(data: dict, verbose: bool = True) -> int:
     ev_dir = None
     if feature and data.get("_evidence_dir"):
         ev_dir = Path(str(data["_evidence_dir"]))
+
+    orphans = _orphan_evidence(ev_dir, feature)
+    if orphans:
+        errors.append(
+            f"evidence-orphaned — 证据目录里有 {','.join(orphans)} 的取证文件,"
+            "但假设台账里没有这些条目。旁证在 rootcause-*.md / ops.yaml 里论证,"
+            "机检(case-before-next/sufficiency/two-sources)就一条都没跑到 ——"
+            "这正是「不看证据瞎猜」的形态。先把台账补齐再下结论")
 
     for item in items:
         if not isinstance(item, dict):
@@ -558,6 +586,47 @@ def check(data: dict, verbose: bool = True) -> int:
                     f"but {len(items) - i - 1} later hypothesis(es) were added"
                 )
 
+    # parked-needs-note: parked means「现在不验、留了理由、下轮可捡回」— it
+    # differs from disproven (ruled out) precisely by carrying a reason to
+    # pick it back up. A parked item without a note is an indefinite hang
+    # wearing a state name.
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("status")) == "parked" and not str(item.get("note") or "").strip():
+            errors.append(
+                f"{item.get('id')}: parked-needs-note — parked 必须写 note 说明"
+                "为什么现在不验、什么条件下捡回;没写理由的 parked 是无限期挂起。"
+                "已排除的用 disproven,不要用 parked 冒充")
+
+    # proven 与 parked 并存时,sufficiency 必须点名 parked 未排除 — otherwise
+    # a closed case reads as closed while a candidate was quietly shelved.
+    # WARN, not FAIL: parked with a note is a legitimate deferral; the
+    # sufficiency text just has to admit it.
+    parked_ids = [str(i.get("id")) for i in items
+                  if isinstance(i, dict) and str(i.get("status")) == "parked"]
+    if proven_ids and parked_ids:
+        for pid in proven_ids:
+            proven_item = next(
+                (i for i in items if isinstance(i, dict) and str(i.get("id")) == pid), None)
+            if proven_item is None:
+                continue
+            sufficiency = str(proven_item.get("sufficiency") or "")
+            unmentioned = [p for p in parked_ids if p not in sufficiency]
+            if unmentioned:
+                warns.append(
+                    f"{pid}: sufficiency-parked-unmentioned — 有 parked 条目"
+                    f"({','.join(unmentioned)})未在 sufficiency 里点名。"
+                    "proven 声称候选已收口,parked 的候选要么被 sufficiency 提及"
+                    "(说明为什么可以不排除),要么先别标 proven")
+
+    return errors, warns
+
+
+def check(data: dict, verbose: bool = True) -> int:
+    errors, warns = _findings(data)
+    items = safeyaml.as_list(data.get("items"))
+
     for warn in warns:
         print("WARN " + warn, file=sys.stderr)
     if errors:
@@ -565,8 +634,8 @@ def check(data: dict, verbose: bool = True) -> int:
             print("FAIL " + err, file=sys.stderr)
         return 1
     if verbose:
-        proven = sum(1 for i in items if i.get("status") == "proven")
-        disproven = sum(1 for i in items if i.get("status") == "disproven")
+        proven = sum(1 for i in items if isinstance(i, dict) and i.get("status") == "proven")
+        disproven = sum(1 for i in items if isinstance(i, dict) and i.get("status") == "disproven")
         print(f"hypothesis PASS {len(items)} items ({proven} proven, {disproven} disproven)")
     return 0
 
@@ -587,7 +656,8 @@ def cmd_candidates(args: argparse.Namespace) -> int:
 
     print(f"# 候选原因  {args.feature}   共 {len(items)} 条")
     print()
-    for status, label in (("proven", "已证成"), ("open", "待验"), ("disproven", "已排除")):
+    for status, label in (("proven", "已证成"), ("open", "待验"),
+                          ("parked", "已挂起"), ("disproven", "已排除")):
         group = by_status.get(status, [])
         if not group:
             continue
@@ -935,6 +1005,7 @@ def main() -> int:
     p = sub.add_parser("set", help="update a hypothesis")
     p.add_argument("--feature", required=True)
     p.add_argument("--id", required=True)
+    p.add_argument("--claim", help="轮间仲裁的目标调整:重写 claim(仅 open 可改,旧 claim 自动存进 note)")
     p.add_argument("--case")
     p.add_argument("--evidence", action="append", help="repeatable")
     p.add_argument("--repro", choices=REPRO)

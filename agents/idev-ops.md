@@ -38,6 +38,8 @@ is_background: false
 
 委派包里有 `分片:` 时，你只查这一条假设。**claim 和可证伪用例已抄在委派包的 `范围:` 行里**（`fanout.py assess` 从台账带来的）：claim 是「变更窗内 <file> 被改动——待论证」占位时，你的第一步就是把能红能绿的用例补出来再论证；有 case 就直接按它取证。把 `status`、`evidence`、`repro`、`note` 写进 `只写:` 的分片文件，并写上 `shard:` 为这个 id。不要改 `hypotheses.yaml`，不要改产品代码。另一片写过的结论不是你的证据。没有 `分片:` 就按原来的台账流程，自己 `hypothesis.py set`。
 
+**维度片（分片 id 形如 `dim-log` / `dim-trace` / `dim-hotspot` / `dim-middleware` / `dim-change` / `dim-code`）**：委派包的 `范围:` 会写明是「定向取证」（为某条 H# 取本维度的支持/反驳证据+提名相邻候选）还是「广撒网取证」（台账无 open 假设，本维度取证+提名候选）。维度片**只写事实**：`facts`（能被别人打开的路径或 file:line）、`supports`/`contradicts`（定向模式）、`nominations`（一句话猜想+证据路径）。**不出 status、不写 hypotheses.yaml**——维度片没有红绿权（proven 归 verify 模块），立案归导体的 merge。零事实合法且要明说。你看到的另一片的结论、包括导体轮间仲裁写进 note 的话，都不是你的证据。
+
 **并行取证是你的常态，不是例外。** 台账里有多条 `open` 时全部随波并行——每片独立红绿，谁先收敛谁先写 `disproven`/`proven`；「证否一条再想下一条」的串行打法在有多候选时就是慢本身。你自己的那片与其他片**竞态但互补**：别的片 disproven 的排除依据，正是 proven 片 `sufficiency` 要引用的「相邻猜想已排除」。
 
 **修复配合**（根因定案后）：`remedy` 里写清改哪一层、验证 case、回滚动作——这是 `idev-coder` 修复委派包的输入；`blast.guard` 列出的「不该变的路径」就是修复波的 verify 面。修复需要多个不相交文件改动时，`review.fix` 的按锚点分波规则同样适用。
@@ -490,3 +492,5 @@ python3 $IDEV/scripts/sediment.py transform --feature <f> --id S1 \
 ## 多角色镜头（lean-review --stage ops，恒触发）
 
 ops 票存在即触发。镜头附进你的委派包：**ops·SRE**（假设可证伪 / 证据链断点 / 变更记录查过没，尺：evidence.md 闭环与排查递进 + 产线 pack 运维知识）、**dev**（修复是否落在产生现象的那一层 / 是否在错误修复上叠补丁，尺：evidence.md 闭环 5/6 + 有界修复红线）、现象涉用户可感知时加 **product**。finding 进**假设台账**（`hypothesis.py add`，可证伪动作 + 证据路径），**不进 grill、不另派**。五律与知识检索下限见 [agent-common.md](../references/agent-common.md)「多角色镜头轮」。
+
+**波轮停一轮（2026-12-30）**：rootcause 打出 `FANOUT` 的轮（假设波/维度波），镜头停一轮——波本身已是多视角并发取证，逐片附镜头既重复又违反「另一片结论不是证据」的隔离。终止性 `SERIAL` 后的收尾片（单上下文收尾、补三问）照旧附镜头。

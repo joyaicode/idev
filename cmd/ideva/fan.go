@@ -29,6 +29,14 @@ import (
 
 const fanMaxWaves = 4
 
+// The activity → executor mapping, mirroring fanout.py's AGENTS table. The
+// conductor path reads this from the assess output's SHARD lines; the Go
+// path resolves it here so both hosts pick the same executor per activity.
+var fanActivity = map[string]string{
+	"report":    "idev-reviewer",
+	"rootcause": "idev-ops",
+}
+
 // fanPlan is what the assess line protocol said, parsed.
 type fanPlan struct {
 	serial  bool
@@ -73,6 +81,8 @@ func parseFanLines(out string) fanPlan {
 type fanRunner struct {
 	feature  string
 	step     string
+	activity string
+	executor string
 	cap      int
 	kernel   string
 	repo     string
@@ -188,10 +198,18 @@ func asDone(err error, done *errDone) bool {
 	return true
 }
 
+func (fr *fanRunner) assess() (string, error) {
+	return fr.py("fanout.py", "assess", "--feature", fr.feature, "--activity", fr.activity)
+}
+
+func (fr *fanRunner) merge() (string, error) {
+	return fr.py("fanout.py", "merge", "--feature", fr.feature, "--activity", fr.activity)
+}
+
 // wave runs one assess-plan-execute-land cycle. Returns the count of
 // shards that failed (no auto-retry — the conductor decides).
 func (fr *fanRunner) wave(ctx context.Context) (int, error) {
-	out, err := fr.py("fanout.py", "assess", "--feature", fr.feature, "--activity", "report")
+	out, err := fr.assess()
 	if err != nil {
 		return 0, fmt.Errorf("fan: assess: %v\n%s", err, out)
 	}
@@ -207,7 +225,7 @@ func (fr *fanRunner) wave(ctx context.Context) (int, error) {
 		}
 	}
 	if plan.merge {
-		if _, err := fr.py("fanout.py", "merge", "--feature", fr.feature, "--activity", "report"); err != nil {
+		if _, err := fr.merge(); err != nil {
 			return 0, fmt.Errorf("fan: merge: %v", err)
 		}
 		return 0, errDone{merged: true}
@@ -238,7 +256,7 @@ func (fr *fanRunner) wave(ctx context.Context) (int, error) {
 
 	tasks := make([]parallel.Task, len(works))
 	for i, w := range works {
-		tasks[i] = parallel.Task{Executor: "idev-reviewer", Brief: w.brief}
+		tasks[i] = parallel.Task{Executor: fr.executor, Brief: w.brief}
 	}
 	fmt.Printf("fan: wave of %d shard(s) (cap %d, queued %d)\n", len(tasks), fr.cap, len(plan.queued))
 
@@ -289,8 +307,8 @@ func (fr *fanRunner) wave(ctx context.Context) (int, error) {
 			continue
 		}
 		fmt.Printf("fan: shard %s landed\n", id)
-		if strings.Contains(out, "record the step once") || strings.Contains(out, "MERGE report") {
-			fmt.Println("fan: all shards landed; merge done — review.md is current")
+		if strings.Contains(out, "record the step once") || strings.Contains(out, "MERGE "+fr.activity) {
+			fmt.Println("fan: all shards landed; merge done — the activity ledger is current")
 		}
 	}
 	return failed, nil
@@ -311,8 +329,8 @@ func runFanDispatch(args []string) int {
 	dbPath := fs.String("db", "", "session database path (default: ~/.idev/agent.db)")
 	fanArgs := []string{}
 	providerArgs := []string{}
-	// Split the fan flags (-feature/-step/-cap, all string flags taking
-	// a value) out of the mixed command line, then let the provider
+	// Split the fan flags (-feature/-step/-activity/-cap, string flags
+	// taking a value) out of the mixed command line, then let the provider
 	// flagset parse what remains — flag.Parse cannot handle an
 	// interleaved set with flags it does not define.
 	//
@@ -328,7 +346,7 @@ func runFanDispatch(args []string) int {
 		if name, ok := strings.CutPrefix(arg, "-"); ok {
 			base, _, isEq := strings.Cut(name, "=")
 			switch base {
-			case "feature", "step", "cap":
+			case "feature", "step", "activity", "cap":
 				fanArgs = append(fanArgs, arg)
 				if !isEq && i+1 < len(args) {
 					i++
@@ -430,7 +448,8 @@ func runFanDispatch(args []string) int {
 func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string, repo string) int {
 	fs := flag.NewFlagSet("fan", flag.ContinueOnError)
 	feature := fs.String("feature", "", "the ticket's feature slug (required)")
-	step := fs.String("step", "report", "the review.report step id in the current run")
+	step := fs.String("step", "report", "the fanout step id in the current run")
+	activity := fs.String("activity", "report", "fanout activity: report | rootcause")
 	capFlag := fs.Int("cap", parallel.DefaultCap, "shards per wave (max 8, fanout's ceiling)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -439,7 +458,12 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 		fmt.Fprintln(os.Stderr, "ideva fan: -feature is required")
 		return 2
 	}
-	registry, err := delegate.Load(kernel, []string{"idev-reviewer"})
+	executor, ok := fanActivity[*activity]
+	if !ok {
+		fmt.Fprintf(os.Stderr, "ideva fan: unknown activity %q (have report, rootcause)\n", *activity)
+		return 2
+	}
+	registry, err := delegate.Load(kernel, []string{executor})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ideva fan: %v\n", err)
 		return 1
@@ -451,6 +475,8 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 	fr := &fanRunner{
 		feature:  *feature,
 		step:     *step,
+		activity: *activity,
+		executor: executor,
 		cap:      *capFlag,
 		kernel:   kernel,
 		repo:     repo,
@@ -462,7 +488,7 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 	}
 	// The tool pool mirrors the host's own set; delegate.Run narrows it by
 	// the executor's frontmatter whitelist.
-	pool, err := registry.Pool("idev-reviewer", map[string]loop.Tool{
+	pool, err := registry.Pool(executor, map[string]loop.Tool{
 		"bash":  &tools.Bash{WorkDir: repo, Deny: tools.DefaultDenyRules(), LogDir: filepath.Join(repo, ".idev", "agent-logs")},
 		"read":  &tools.Read{},
 		"write": &tools.Write{},
@@ -481,7 +507,7 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 		var done errDone
 		if asDone(err, &done) {
 			if done.merged {
-				fmt.Println("fan: merged — review.md is current; the conductor records the step")
+				fmt.Printf("fan: merged — %s ledger is current; the conductor records the step\n", fr.activity)
 			} else {
 				fmt.Printf("fan: SERIAL — %s\nthe conductor delegates this one step itself\n", done.reason)
 			}
@@ -497,22 +523,22 @@ func runFanCmd(args []string, rt *runtime, sessions session.Store, kernel string
 		}
 		// One clean wave: assess again — a MERGE follows (drafts all in),
 		// the queued tail becomes the next wave, or SERIAL ends it.
-		out, err := fr.py("fanout.py", "assess", "--feature", fr.feature, "--activity", "report")
+		out, err := fr.assess()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ideva fan: %v\n", err)
 			return 1
 		}
 		next := parseFanLines(out)
 		if next.merge {
-			if _, err := fr.py("fanout.py", "merge", "--feature", fr.feature, "--activity", "report"); err != nil {
+			if _, err := fr.merge(); err != nil {
 				fmt.Fprintf(os.Stderr, "ideva fan: merge: %v\n", err)
 				return 1
 			}
-			fmt.Println("fan: wave complete — review.md current; the conductor records the step and the person reviews it")
+			fmt.Printf("fan: wave complete — %s current; the conductor records the step and the person reviews it\n", fr.activity)
 			return 0
 		}
 		if next.serial && len(next.shardID) == 0 {
-			fmt.Println("fan: wave complete — review.md current; the conductor records the step and the person reviews it")
+			fmt.Printf("fan: wave complete — %s current; the conductor records the step and the person reviews it\n", fr.activity)
 			return 0
 		}
 		fmt.Println("fan: next wave (queued tail)")

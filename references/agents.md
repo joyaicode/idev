@@ -151,7 +151,7 @@
 
 复核对照证据文件和尺。写手的推理不进复核包。`领域约束` 按 `delegation.py` 原样抄进下一份包。下游的 `FACTS` 指向证据文件或命令输出。上游 `GUIDE` 的句子不是来源。
 
-同一模型的第二份意见不是独立证据。合并时各片只交回自己的那一条，并且和派发时的 intent 一致；对不上，`fanout.py merge` 拒绝。各片的 `STATUS` 拼起来不是结论。导体打开证据文件再 `record`，核对范围见「导体回路」第 4 步：只读回报点名的位置。
+同一模型的第二份意见不是独立证据。合并时各片只交回自己的那一条，并且和派发时的 intent 一致；对不上，`fanout.py merge` 拒绝。各片的 `STATUS` 拼起来不是结论。导体打开证据文件再 `record`，核对范围见「导体回路」第 4 步：只读回报点名的位置。轮间仲裁同此：仲裁只调目标（claim/case/note），不充当证据——evidence 只认分片带回的真实路径，`proven-needs-two-sources` 照常机检。
 
 顺序和并行已经写在配方里。`next` 打出的下一步就是这一跳。缺槽位走 `ASK`。片数上限在 `fanout.py`（一轮最多 8），循环上限在 `react_loop.py`（硬顶 16），无正文回合上限在 `turn-budget.py`。执行者改不了这些数，也不自己再派。同一次失败检查反复出现、又没有新证据路径，走现有的同签名三次和连续两次无变化。
 
@@ -242,9 +242,27 @@
 
 `find_run()` 仍拒绝第二份活跃 run。人闸一次只开一步。写路径相交、空路径或 `**` 拒绝第二张写租约；不相交的 include 路径可以各持一张。配方里同一个 `group`、并且 `writes` 两两不相交的 verify 步骤，从第一个未完成成员到组尾同时开放：`next` 打出 `PARALLEL`，`record` 和 `delegate` 接受组内任一未完成步骤。`drive` 会为这一波每个执行者打出委派包，不要再 `delegate --open`。这是先订死写集再并行，对应 `conventions/canon.md` 对「先订接口再并行」的要求。`references/hitl-risk-tiers.md` 说的不内置并行 PR 阶段机仍然成立：组不是一条并行的合并流水线。
 
-自测、用例设计、用例执行、根因，以及写集还没钉死成一份 `review.md` 的审查，可以在**同一步**里按需拆开。审查步的 `next` **默认打 `FANOUT_ASSESS`**：写集是 `review.md`（可含 `review/shards/` 目录条目）或未钉死的 `review.report` 都会进 assess，先评估再决定派法；钉了其它路径的写集仍是围栏，不进。导体先跑 `scripts/fanout.py assess`。少于两片、写集相交、或同一个 Maven 模块没有 `runner.parallel: true`，输出 `SERIAL`，仍然只派一个 agent。用例起草在 `arch.yaml` 里还没有两条 `case_intent` 时，改看 `review.md` 里的 `I*`（待签收与已签收都算）：这些项就是分片，不必等这一步自己把 intent 写出来，也不等人签收。审查分片有两种形态：**多模块**按改动的顶层模块分片深读（每片五轴全过）；**单模块**（含 root）按五轴分片——`lens-correctness` / `lens-readability` / `lens-architecture` / `lens-security` / `lens-performance` 各一片独立深读，正确性片承担机械扫描记账（共享 PREP 日志的 `file:line` 都写成 FINDING）与 lean-review 的 code 镜头清单。`coding-scan.sh` 是 `PREP`，导体先跑完。输出 `FANOUT` 时，同一条消息把每个 `SHARD` 派出去（Cursor 用 Task，Claude Code 用 Agent 工具，Codex 用 spawn_agent），并且对每一片执行 `workflow.py step <step> --shard <id>`。**代码路径**：`ideva fan --feature <f>` 走同一条链（assess → PREP → step --shard → 并行 delegate → land --shard → merge），租约与留痕全部走既有命令，`record` 仍归导体。那张租约只覆盖该片的 `WRITES`，不覆盖整棵票目录。`drive` 在没有 `PREP`，或 `PREP` 是内核脚本并且已经跑完时，已经打出每片委派包并领好租约。扫描日志在 `扫描:`。编译这类 `PREP` 仍由导体先跑。一片回来后 `land <step> --shard <id>`。最后一片记下且没有打回时，这次 `land` 已经跑过 merge。打开证据后再 `record` 这一次。不要对一个 `FANOUT` 步骤再打一张整票租约。每个委派包多三行：`分片`、`只写`、`范围`。分片只写 `WRITES` 里的路径。`verify/plan.yaml`、`arch.yaml`、`review.md` 和 `hypotheses.yaml` 只由导体的 `fanout.py merge` 改。assess 打出 `MERGE` 且没有 `SHARD` 时，草稿已经齐了，跑 merge，不要再派一个执行者去写这些总账。合并之后这一步只 `record` 一次。每一片的留痕用 `shard:`，文件落在 `delegations/<run_id>/<step>-<shard>-<attempt>.yaml`。另一片的结论不是证据。分片是互补工作，先完成的一片不取消其余。默认一轮 4 片，最多 8 片（单模块五轴波恒为 5 片），其余是 `QUEUED`，合并后再 assess。这仍然是一份 run。`deliver.code_pass` 和 `review.fix` 只在 `arch.yaml` 里 `include: true` 的路径分属至少两个顶层模块、且写集不相交时拆开；每片的写租约只覆盖该片路径，`merge` 不改产品源码，只核对 `arch.yaml` 指纹后由导体 `record` 一次。路径相交、空路径或 `**` 仍是 `SERIAL`，也拒绝第二张写租约。再派的条件见「再派一个执行者」。同一波分片被取消或失败时，已跑完的片的留痕和耗时仍进 delegation timeline——轮末的消耗总账按「曾发生」计，不按「被采用」计。
+自测、用例设计、用例执行、根因，以及写集还没钉死成一份 `review.md` 的审查，可以在**同一步**里按需拆开。审查步与根因步（`route.s4`）的 `next` **默认打 `FANOUT_ASSESS`**：审查看 `review.md`（可含 `review/shards/` 目录条目）或未钉死的 `review.report`；根因看 `hypotheses.yaml`（可含 `verify/shards/`）或未钉死写集的 `route.s4`，都会进 assess，先评估再决定派法；钉了其它路径的写集仍是围栏，不进。根因的轮循环协议（三段波、轮间仲裁、round cap）见下节「根因轮循环协议」。导体先跑 `scripts/fanout.py assess`。少于两片、写集相交、或同一个 Maven 模块没有 `runner.parallel: true`，输出 `SERIAL`，仍然只派一个 agent。用例起草在 `arch.yaml` 里还没有两条 `case_intent` 时，改看 `review.md` 里的 `I*`（待签收与已签收都算）：这些项就是分片，不必等这一步自己把 intent 写出来，也不等人签收。审查分片有两种形态：**多模块**按改动的顶层模块分片深读（每片五轴全过）；**单模块**（含 root）按五轴分片——`lens-correctness` / `lens-readability` / `lens-architecture` / `lens-security` / `lens-performance` 各一片独立深读，正确性片承担机械扫描记账（共享 PREP 日志的 `file:line` 都写成 FINDING）与 lean-review 的 code 镜头清单。`coding-scan.sh` 是 `PREP`，导体先跑完。输出 `FANOUT` 时，同一条消息把每个 `SHARD` 派出去（Cursor 用 Task，Claude Code 用 Agent 工具，Codex 用 spawn_agent），并且对每一片执行 `workflow.py step <step> --shard <id>`。**代码路径**：`ideva fan --feature <f>` 走同一条链（assess → PREP → step --shard → 并行 delegate → land --shard → merge），租约与留痕全部走既有命令，`record` 仍归导体。那张租约只覆盖该片的 `WRITES`，不覆盖整棵票目录。`drive` 在没有 `PREP`，或 `PREP` 是内核脚本并且已经跑完时，已经打出每片委派包并领好租约。扫描日志在 `扫描:`。编译这类 `PREP` 仍由导体先跑。一片回来后 `land <step> --shard <id>`。最后一片记下且没有打回时，这次 `land` 已经跑过 merge。打开证据后再 `record` 这一次。不要对一个 `FANOUT` 步骤再打一张整票租约。每个委派包多三行：`分片`、`只写`、`范围`。分片只写 `WRITES` 里的路径。`verify/plan.yaml`、`arch.yaml`、`review.md` 和 `hypotheses.yaml` 只由导体的 `fanout.py merge` 改。assess 打出 `MERGE` 且没有 `SHARD` 时，草稿已经齐了，跑 merge，不要再派一个执行者去写这些总账。合并之后这一步只 `record` 一次。每一片的留痕用 `shard:`，文件落在 `delegations/<run_id>/<step>-<shard>-<attempt>.yaml`。另一片的结论不是证据。分片是互补工作，先完成的一片不取消其余。默认一轮 4 片，最多 8 片（单模块五轴波恒为 5 片），其余是 `QUEUED`，合并后再 assess。这仍然是一份 run。`deliver.code_pass` 和 `review.fix` 只在 `arch.yaml` 里 `include: true` 的路径分属至少两个顶层模块、且写集不相交时拆开；每片的写租约只覆盖该片路径，`merge` 不改产品源码，只核对 `arch.yaml` 指纹后由导体 `record` 一次。路径相交、空路径或 `**` 仍是 `SERIAL`，也拒绝第二张写租约。再派的条件见「再派一个执行者」。同一波分片被取消或失败时，已跑完的片的留痕和耗时仍进 delegation timeline——轮末的消耗总账按「曾发生」计，不按「被采用」计。
 
 `conventions/evidence.md:4` 已经为此留了口子:「复杂问题可并行多个 Agent,但不能用『另一个 Agent 猜过了』代替证据。」—— 所以每个 agent 的回报都必须带证据路径,**agent 说过不算证据**。
+
+## 根因轮循环协议（rootcause 波与轮间仲裁，2026-12-30）
+
+`route.s4` 的 `next` **默认打 `FANOUT_ASSESS rootcause`**（写集钉死 `hypotheses.yaml`/`verify/shards/` 之外路径的仍是围栏，不进；`ops.classify` 是单上下文写 `ops.yaml` 的整票动作，不进）。debug-repro 的 analyze 步从此是一个循环：**assess → 波 → `land --shard` × N → merge → 导体核对/仲裁 → 再 assess……直到 assess 自己打出终止性 `SERIAL`，才 `record` 一次**。轮数记在 `fanout-rootcause.yaml` 的 `rounds` 历史（纯派生：`len(rounds)+1`），上限 3 轮——到顶打出 `SERIAL "round cap"`，带台账问人，不许静默 record PASS。
+
+**三段波，纯台账驱动**（对齐审查的 module/lens 切换）：≥2 条 open → **假设波**（每条假设一片独立取证红绿，现状）；恰 1 条 open 且证据不足（<2 类互证或无 case）→ **维度波·定向**（六片证据维度为该假设取互证事实+提名相邻候选）；0 条 open 且无 proven → **维度波·广撒网**（六片只取证+提名）。维度表机器化自 idev-ops 的工具矩阵：`dim-log`/`dim-trace`/`dim-hotspot`/`dim-middleware`/`dim-change`/`dim-code` 六维。便宜退出：唯一 open 已有两类互证证据且有 case → `SERIAL` 单上下文收尾。终止性 `SERIAL` 有三种：proven 过十条机检且其余全收口（`closed; record`）、proven 缺 impact/remedy/sufficiency 三问（补齐后 record，不再开波）、round cap（问人）。
+
+**维度片只取证，不立案不出 status。** 分片写 `verify/shards/rootcause-dim-<axis>.yaml`（facts/supports/contradicts/nominations），`proven` 不可能由维度波产生——红绿仍在 verify 模块。提名经 **merge 立案**成 open 条目（suspect-changes `--ledger` 同语义，case 空，下一轮第一件事是补可证伪用例）。`hypotheses.yaml` 仍只由导体的 `fanout.py merge` 改。obs-probe 作 `PREP`（ops.yaml 有 appName/window 时 assess 打出），两发定观测通道生死。
+
+**轮间核对与仲裁由导体自做，不新派仲裁 agent**（仲裁的输出只有改目标/派生立案/收口三类，全是台账写操作，而台账单写者就是导体；专派仲裁 agent 等于造第二合并权威+第六执行者）。操作化全走 `hypothesis.py`，note 带 `r<n>` 留痕轮次：
+
+- **调整目标**：`set --id H# --claim "<新>" --case "<新>" --note "r2 仲裁:依 H3 证据 <path>"`（仅 open 可改，旧 claim 自动存进 note 保留审计链）
+- **派生假设**：`add --claim ... --case ...` + `set --evidence <真实路径> --note "r2 派生自 H3"`
+- **收口**：`set --status disproven --note "r2:被 H3 证据 <path> 排除"`（disproven-needs-proof 照常把关）；现在不验、下轮可捡回的用新状态 **`parked`**（必须带 note，`parked-needs-note` 机检；proven 与 parked 并存时 sufficiency 必须点名 parked，否则 WARN）
+
+**仲裁只调目标，不充当证据。** 仲裁动作只写 note/claim/case，从不向 evidence[] 追加「H# 说过」条目——evidence 只能来自分片带回的真实路径，`proven-needs-two-sources` 照常机检。有充分证据的结论可以仲裁其余假设的目标调整，但那条证据本身仍是唯一依据；「另一片的结论不是证据」红线不因仲裁松动。大波/大证据时可把「读全部分片+台账、**提议**仲裁动作」作一次咨询型单委派（留痕 step=`analyze-reconcile`），只提议不执行，导体核过证据后才执行。
+
+**多角色镜头在波轮停一轮**（波本身已是多视角并发，逐片附违反隔离初衷）；终止性 SERIAL 后的收尾片照旧附镜头。
 
 ## 登记表(kind → 委派给)
 
@@ -326,7 +344,7 @@
 2. `DELEGATE none` → 导体自己做这一步;`DELEGATE <agent>` → 组委派包(见下)
 3. **记下 `started_at`**,然后委派:Claude Code 用 Agent 工具,Cursor 用 `/<agent-name>`,Codex 用 spawn_agent(交互 TUI;spawn 工具未暴露时见 [codex-host.md](codex-host.md) 的退化路径)。
    没有 `FANOUT` 时一步只派一个 agent。`fanout.py assess` 打出 `FANOUT` 时,同一条消息派这一波的每个分片,不要等前一个回来再派下一个。`PREP` 由导体先跑完,再派分片。`drive` 已经打出 assess 或 `BRIEF` 时按打出的结果派,不要再跑一遍。一片的回报用 `land <step> --shard <id>`。
-   代码路径等价物:`ideva fan --feature <f>`(见 `cmd/ideva/fan.go`)——同一条链在代码里走(assess → PREP → `step --shard` 领租约 → `parallel.Batch` 并行 delegate → `land --shard` → merge),租约与留痕全部经既有命令,`record` 仍归导体;失败片不自动重试,留给导体处置。
+   代码路径等价物:`ideva fan --feature <f> [-activity report|rootcause]`(见 `cmd/ideva/fan.go`)——同一条链在代码里走(assess → PREP → `step --shard` 领租约 → `parallel.Batch` 并行 delegate → `land --shard` → merge),租约与留痕全部经既有命令,`record` 仍归导体;失败片不自动重试,留给导体处置。`-activity rootcause` 挂 `idev-ops`（映射表 `fanActivity`，与 `fanout.py` 的 `AGENTS` 同源，测试锁住不漂移）;rootcause 的轮间仲裁与再 assess 仍由导体做——`ideva fan` 只跑波这一段，`round cap` 打出 SERIAL 后停下来把台账交还导体。
 4. 收回报，**记下 `finished_at`**。打开 `EVIDENCE` 指向的文件，再核对 `STATUS`。没有证据路径的 PASS 不作数。
    **核对只读回报点名的位置**：`EVIDENCE` 指向的文件、`CHANGED` 点名的 `file:方法名`、带 `[承重]` 的条目所依据的命令输出。不为了「再确认一遍」重读整份 diff 或整个文件。改了产品代码的步骤，`CHANGED` 与实际改动是否一致由 `delegation.py` 的机检对照；`EVIDENCE` 缺失或 `CHANGED` 对不上时打回补证据，不自己补读。写集之外的改动、没点名却影响结论的地方，让复核者或审查者去读。
    做了一部分就说全部做完、只试了一条路就说做不到、口头办成但没有对上尺的产物，都打回给原执行者补证据。

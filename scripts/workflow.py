@@ -1256,8 +1256,10 @@ def _fanout_activity(step: dict) -> str:
     """Which on-demand split applies to this step, or empty when none does.
 
     scope.baseline is the sealed-goal predicate, so root-cause assess is not
-    printed for it. The conductor runs `--activity rootcause` when it is
-    actually locating a cause.
+    printed for it. route.s4 assesses like review.report does (2026-12-30):
+    the analyze step of debug-repro enters the loop assess → wave → merge →
+    reconcile → assess… until assess itself says the ledger is closed —
+    the round protocol lives in agents.md「轮循环协议」.
     """
     kind = step.get("kind")
     if kind == "deliver.code_pass":
@@ -1269,6 +1271,15 @@ def _fanout_activity(step: dict) -> str:
     if kind == "verify.run":
         mode = (step.get("with") or {}).get("mode")
         return "selftest" if mode == "selftest" else "run"
+    if kind == "route.s4":
+        # Same fence shape as review.report: a step pinned to anything
+        # besides the ledger and the shard dir cannot also grow shards, so
+        # it stays a fence — the product's opt-out of the wave.
+        writes = [str(w) for w in (step.get("writes") or []) if str(w).strip()]
+        if any(item != "hypotheses.yaml" and not item.startswith("verify/shards/")
+               for item in writes):
+            return ""
+        return "rootcause"
     if kind == "review.report":
         # A step whose write set is one review.md (optionally plus the
         # shards directory it may fan out into) can be assessed; anything

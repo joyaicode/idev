@@ -63,7 +63,10 @@ DEFAULT_CAP = 4
 MAX_CAP = 8
 SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 CASE_STATUS = ("PASS", "FAIL", "UNPROVEN")
-HYPO_STATUS = ("open", "proven", "disproven")
+HYPO_STATUS = ("open", "proven", "disproven", "parked")
+# 轮数硬顶。A root-cause wave loop that never converges must stop somewhere
+# and ask the person — round cap 3 is that somewhere (agents.md 轮循环协议).
+MAX_ROOTCAUSE_ROUNDS = 3
 
 
 def task_of(feature: str, repo: Path | None) -> Path:
@@ -510,43 +513,235 @@ def assess_cases(task: Path, activity: str, cap: int) -> dict:
     return result
 
 
-def assess_rootcause(task: Path, cap: int) -> dict:
+def assess_rootcause(task: Path, cap: int, feature: str = "", repo: Path | None = None) -> dict:
     path = task / "hypotheses.yaml"
-    items = [row for row in safeyaml.as_list(_load(path).get("items")) if isinstance(row, dict)]
+    data = _load(path)
+    items = [row for row in safeyaml.as_list(data.get("items")) if isinstance(row, dict)]
     open_items = [row for row in items if str(row.get("status") or "open") == "open"]
-    if len(open_items) < 2:
-        return _serial("rootcause", "fewer than two open hypotheses")
-    shards = []
-    for item in open_items:
-        sid = _slug(item.get("id"))
-        if not sid:
-            return _serial("rootcause", f"hypothesis id is not a shard slug: {item.get('id')}")
-        # The claim and case ride in the scope: a fresh-context shard cannot
-        # see the ledger, and "hypothesis H3" alone asks it to guess what to
-        # prove. A claim with no case yet (a --ledger nomination) names the
-        # file so the shard's first job is to write the falsifier.
-        claim = str(item.get("claim") or "").strip()
-        case = str(item.get("case") or "").strip()
-        scope = (
-            f"hypothesis {sid}: {claim or '(claim 未写,先读 hypotheses.yaml)'}。"
-            f"可证伪用例: {case or '(未写——你的第一步就是把能红能绿的用例补出来,再论证)'}。"
-            "写完只写本分片文件,不改 hypotheses.yaml,不改产品代码;另一片的结论不是证据"
+    proven = [row for row in items if str(row.get("status")) == "proven"]
+    # Terminal checks first (agents.md 轮循环协议): the loop ends here, not
+    # in the conductor's judgement. assess itself must be able to say
+    # "closed" — otherwise every round looks like another wave.
+    errors, _warns = hypothesis._findings(data)
+    if proven and not open_items and not errors:
+        others = [row for row in items
+                  if str(row.get("status")) not in ("proven", "disproven", "parked")]
+        if not others:
+            return _serial(
+                "rootcause", "root cause closed; record the step",
+                "proven 过十条机检、其余候选全收口;补 impact/remedy/sufficiency 缺项后 record",
+            )
+    if proven and not open_items and errors:
+        return _serial(
+            "rootcause", "proven still fails ledger checks",
+            "缺 impact/remedy/sufficiency/guard 用例等三问项;单上下文补齐后 record,不再开波",
         )
+    # Round cap: a wave loop that will not converge must become a person's
+    # problem, not a silent PASS.
+    manifest = _load(manifest_path(task, "rootcause"))
+    rounds = [row for row in safeyaml.as_list(manifest.get("rounds")) if isinstance(row, dict)]
+    next_round = len(rounds) + 1
+    if next_round > MAX_ROOTCAUSE_ROUNDS:
+        return _serial(
+            "rootcause", "round cap; take the ledger to the person",
+            f"已到 {MAX_ROOTCAUSE_ROUNDS} 轮仍未收口;带台账问人,不许静默 record PASS",
+        )
+    if len(open_items) >= 2:
+        shards = []
+        for item in open_items:
+            sid = _slug(item.get("id"))
+            if not sid:
+                return _serial("rootcause", f"hypothesis id is not a shard slug: {item.get('id')}")
+            # The claim and case ride in the scope: a fresh-context shard cannot
+            # see the ledger, and "hypothesis H3" alone asks it to guess what to
+            # prove. A claim with no case yet (a --ledger nomination) names the
+            # file so the shard's first job is to write the falsifier.
+            claim = str(item.get("claim") or "").strip()
+            case = str(item.get("case") or "").strip()
+            scope = (
+                f"hypothesis {sid}: {claim or '(claim 未写,先读 hypotheses.yaml)'}。"
+                f"可证伪用例: {case or '(未写——你的第一步就是把能红能绿的用例补出来,再论证)'}。"
+                "写完只写本分片文件,不改 hypotheses.yaml,不改产品代码;另一片的结论不是证据"
+            )
+            shards.append({
+                "id": sid,
+                "agent": AGENTS["rootcause"],
+                "writes": [shard_path("rootcause", sid)],
+                "scope": scope,
+                "units": [sid],
+            })
+        if len({shard["id"] for shard in shards}) != len(shards):
+            return _serial("rootcause", "duplicate hypothesis id")
+        result = _finish(
+            "rootcause", shards, cap,
+            "每个分片独立取证、独立红绿;先完成的一片不取消其余,disproven 的排除依据写给 merge",
+            {"hypotheses.yaml": _fingerprint(path)},
+            "fewer than two open hypotheses",
+        )
+        return _with_round(_with_prep(result, task), next_round, task)
+    # <2 open hypotheses. The axes are the split (same switch as report's
+    # module/lens): one open item means the wave hunts corroborating facts
+    # for it across every evidence dimension plus sibling nominations; zero
+    # open means the wave is a wide net of facts and nominations only.
+    # Cheap exit first: one open item that already rests on two independent
+    # evidence kinds and has a case does not need six shards — the single
+    # agent finishes the red/green tail.
+    if len(open_items) == 1:
+        item = open_items[0]
+        kinds = hypothesis.kinds_of(
+            [str(e) for e in safeyaml.as_list(item.get("evidence"))])
+        if len(kinds) >= 2 and str(item.get("case") or "").strip():
+            return _serial(
+                "rootcause", "evidence already corroborated; one agent closes the tail",
+                "唯一 open 假设已有两类互证证据且有可证伪用例;单上下文收尾,不开维度波",
+            )
+        result = _dimension_shards(task, open_item=item)
+    else:
+        result = _dimension_shards(task, open_item=None)
+    result = _with_round(_with_prep(result, task), next_round, task)
+    if result["decision"] == "FANOUT":
+        # Like the lens wave (five axes always open), the evidence axes are
+        # the split and the cap rises to fit them.
+        result["cap"] = min(MAX_CAP, max(cap, len(EVIDENCE_AXES)))
+        launched, queued = _cap_wave(result["shards"], result["cap"])
+        result["shards"], result["queued"] = launched, queued
+    return result
+
+
+# The six evidence dimensions of a root-cause wave (the machine form of
+# idev-ops.md's tool matrix): one shard per dimension, each independently
+# gathering facts. Mirrors LENS_AXES — a shard sees only its own dimension,
+# and a sibling's conclusion is not evidence.
+EVIDENCE_AXES = {
+    "log": (
+        "日志",
+        "digger AILogDetailQuery/AILocalLogGrep/AIErrorLogStat——按时间窗查错误日志、"
+        "突增、关键词;把原始日志路径(可被别人打开)记进 facts",
+    ),
+    "trace": (
+        "调用链",
+        "sgm get_server_trace + digger trace 族——TraceId 穿透调用链到底,找最深报错 Span;"
+        "注意调用链只证明走到哪里,不证明为什么",
+    ),
+    "hotspot": (
+        "热点",
+        "sgm get_server_trace_hot_code / query_profiler_log——CPU/锁/wall 热点与慢 Span;"
+        "对照现象时间窗",
+    ),
+    "middleware": (
+        "中间件",
+        "joywatch 四工具——中间件(MQ/缓存/DB 连接)状态与配置;配置变更也是线索",
+    ),
+    "change": (
+        "变更",
+        "suspect-changes.py --ledger 模式的取证——时间窗内发布/回滚/配置变更记录;"
+        "只取证与提名,立案归 merge",
+    ),
+    "code": (
+        "代码",
+        "codegraph context/trace + Read——读源码逻辑;code 维度的 fact 必须带 file:line,"
+        "只有端点没有行号的记 UNPROVEN",
+    ),
+}
+EVIDENCE_TAIL = (
+    "; 只做本维度;facts/supports/contradicts 里只写能被别人打开的证据路径,"
+    "nominations 只提名不立案(立案归导体的 merge);零事实合法且要明说;"
+    "另一片的结论不是证据"
+)
+
+
+def _dimension_shards(task: Path, open_item: dict | None) -> dict:
+    """One shard per evidence dimension — corroborate or wide-net.
+
+    `open_item` set: the directed mode. Every shard hunts facts that support
+    or contradict that one hypothesis (feeding proven-needs-two-sources) and
+    nominates sibling candidates (feeding 穷举候选). `open_item` None: the
+    wide-net mode, facts and nominations only — the ledger has nothing open,
+    so the wave's whole job is to fill it with evidence-backed nominations.
+    Shards never write the ledger; merge files them in (suspect-changes
+    --ledger semantics). proven cannot come out of a dimension wave — the
+    red/green switch still lives in the verify module.
+    """
+    shards = []
+    for axis, (zh, rule) in EVIDENCE_AXES.items():
+        if open_item is not None:
+            hid = str(open_item.get("id") or "")
+            claim = str(open_item.get("claim") or "").strip()
+            case = str(open_item.get("case") or "").strip()
+            head = (
+                f"维度「{zh}」定向取证 hypothesis {hid}: {claim or '(claim 未写)'}。"
+                f"可证伪用例: {case or '(未写)'}。"
+                "目标: 本维度里支持或反驳它的可打开证据,以及相邻候选的提名"
+            )
+        else:
+            head = (
+                f"维度「{zh}」广撒网取证: 台账里没有 open 假设。"
+                "目标: 本维度里与现象时间窗相关的可打开证据,以及候选原因的提名"
+            )
         shards.append({
-            "id": sid,
+            "id": f"dim-{axis}",
             "agent": AGENTS["rootcause"],
-            "writes": [shard_path("rootcause", sid)],
-            "scope": scope,
-            "units": [sid],
+            "writes": [shard_path("rootcause", f"dim-{axis}")],
+            "scope": (
+                f"{head}; 尺与工具: {rule}; "
+                f"write {shard_path('rootcause', f'dim-{axis}')}: "
+                "schema: shard: dim-<axis>; facts: [路径或 file:line]; "
+                "supports: [路径](定向模式,支持该假设的证据); "
+                "contradicts: [路径](定向模式,反驳该假设的证据); "
+                "nominations: [{claim: 一句话猜想, evidence: 证据路径}]"
+                f"{EVIDENCE_TAIL}"
+            ),
+            "units": [f"dim-{axis}"],
+            "dimension": "evidence",
         })
-    if len({shard["id"] for shard in shards}) != len(shards):
-        return _serial("rootcause", "duplicate hypothesis id")
+    manifest_guard = {"hypotheses.yaml": _fingerprint(task / "hypotheses.yaml")}
     return _finish(
-        "rootcause", shards, cap,
-        "每个分片独立取证、独立红绿;先完成的一片不取消其余,disproven 的排除依据写给 merge",
-        {"hypotheses.yaml": _fingerprint(path)},
-        "fewer than two open hypotheses",
+        "rootcause", shards, len(EVIDENCE_AXES),
+        "维度波: 每片只取证与提名,立案与并证据归导体的 merge;"
+        "先完成的一片不取消其余",
+        manifest_guard,
+        "no evidence axes",
     )
+
+
+def _with_round(result: dict, round_no: int, task: Path) -> dict:
+    """Stamp the round on a rootcause decision, for render and the manifest.
+
+    The history rides along too: write_manifest rewrites the whole file from
+    the result, so the closed rounds must be carried in the result or every
+    assess would wipe what _append_round recorded (round numbers would reset
+    and the cap would never fire).
+    """
+    result["round"] = round_no
+    manifest = _load(manifest_path(task, "rootcause"))
+    history = [row for row in safeyaml.as_list(manifest.get("rounds")) if isinstance(row, dict)]
+    if history:
+        result["rounds"] = history
+    return result
+
+
+def _with_prep(result: dict, task: Path) -> dict:
+    """obs-probe PREP when the ticket's ops.yaml carries appName/window.
+
+    Two probes decide the observation channel's fate before the wave burns
+    six shards against a dead one (agent-smoke 降轮三件套).
+    """
+    if result.get("decision") != "FANOUT":
+        return result
+    ops = _load(task / "ops.yaml") if (task / "ops.yaml").is_file() else _load(task / "work" / "ops.yaml")
+    app = str(ops.get("app") or ops.get("appName") or "").strip()
+    if not app:
+        return result
+    win = ops.get("window") if isinstance(ops.get("window"), dict) else {}
+    window = f"{win.get('from') or ''}..{win.get('to') or ''}"
+    root = kind_agents.kernel_root()
+    result.setdefault("prep", [])
+    line = f"python3 {root}/scripts/obs-probe.py --app {app}"
+    if win.get("from") or win.get("to"):
+        line += f" --window {window}"
+    if line not in result["prep"]:
+        result["prep"].append(line)
+    return result
 
 
 def _source_path(path: str) -> bool:
@@ -904,7 +1099,7 @@ def assess(feature: str, activity: str, repo: Path | None = None, cap: int = DEF
     if activity == "report":
         return assess_report(place, (repo or Path.cwd()).resolve(), cap)
     if activity == "rootcause":
-        return assess_rootcause(place, cap)
+        return assess_rootcause(place, cap, feature=feature, repo=repo)
     if activity in ("code", "fix"):
         # fix first tries the by-file finding split (2026-12-16): a single
         # module with 8 fixable findings used to be one 7h agent.
@@ -925,6 +1120,8 @@ def render(result: dict, feature: str) -> str:
         ])
     lines = []
     pending = {str(item) for item in (result.get("pending_ids") or [])}
+    if result.get("round"):
+        lines.append(f"ROUND {result['round']} {activity}")
     if result["decision"] == "SERIAL":
         lines.append(f"SERIAL {activity} {result['reason']}")
         lines.append(_dock("DELEGATE", "%s stays one agent: %s" % (activity, result["reason"])))
@@ -1222,8 +1419,8 @@ def _shard_update(task: Path, shard: dict) -> dict | str:
     note = str(body.get("note") or "")
     if status == "proven" and not evidence:
         return f"shard {hid} proven without evidence"
-    if status == "disproven" and not note.strip():
-        return f"shard {hid} disproven without a note"
+    if status in ("disproven", "parked") and not note.strip():
+        return f"shard {hid} {status} without a note"
     repro = str(body.get("repro") or "")
     if repro and repro not in hypothesis.REPRO:
         return f"shard {hid} repro {repro}"
@@ -1272,7 +1469,143 @@ def _merge_rootcause(task: Path, feature: str, result: dict) -> int:
         print(f"BLOCKED no such hypothesis: {exc.hid}", file=sys.stderr)
         return 2
     print(f"OK   merged {len(result['shards'])} rootcause shards -> {path}")
+    _append_round(task, result)
     return 0
+
+
+def _dim_update(task: Path, shard: dict) -> dict | str:
+    """What one evidence-dimension shard may carry back, or an error string.
+
+    Facts only — a dimension shard can never set status: proven is the red/
+    green switch and stays in the verify module, and the ledger's single
+    writer is this merge (suspect-changes --ledger semantics).
+    """
+    body = _load(task / shard["writes"][0])
+    sid = shard["id"]
+    if str(body.get("shard") or "") != sid:
+        return f"shard file does not name {sid}"
+    if str(body.get("status") or "").strip():
+        return f"shard {sid} sets status {body.get('status')!r} — 维度片不出 status,红绿归 verify 模块"
+    facts = [str(x) for x in safeyaml.as_list(body.get("facts")) if str(x).strip()]
+    supports = [str(x) for x in safeyaml.as_list(body.get("supports")) if str(x).strip()]
+    contradicts = [str(x) for x in safeyaml.as_list(body.get("contradicts")) if str(x).strip()]
+    nominations = []
+    for row in safeyaml.as_list(body.get("nominations")):
+        if not isinstance(row, dict):
+            return f"shard {sid} nomination is not a mapping: {row!r}"
+        claim = str(row.get("claim") or "").strip()
+        if not claim:
+            return f"shard {sid} nomination without a claim"
+        nominations.append({
+            "claim": claim,
+            "evidence": [str(x) for x in safeyaml.as_list(row.get("evidence")) if str(x).strip()],
+        })
+    return {
+        "id": sid,
+        "facts": facts,
+        "supports": supports,
+        "contradicts": contradicts,
+        "nominations": nominations,
+    }
+
+
+def _merge_rootcause_dims(task: Path, feature: str, result: dict) -> int:
+    """Fold evidence-dimension shards into the ledger.
+
+    supports/contradicts feed the one open hypothesis (directed mode;
+    supports go into evidence, contradicts land in the note so the
+    conductor sees the counter-facts without them counting as evidence —
+    「仲裁不是证据」的同一红线). nominations become new open items,
+    exactly like suspect-changes --ledger: claim + evidence, case blank —
+    the next round's first job is the falsifier.
+    """
+    path = task / "hypotheses.yaml"
+    updates = []
+    for shard in result["shards"]:
+        update = _dim_update(task, shard)
+        if isinstance(update, str):
+            print(f"BLOCKED {update}", file=sys.stderr)
+            return 2
+        updates.append(update)
+    has_open = any(
+        str(row.get("status") or "open") == "open"
+        for row in safeyaml.as_list(_load(path).get("items")) if isinstance(row, dict)
+    )
+    if not has_open and any(u["supports"] or u["contradicts"] for u in updates):
+        print("BLOCKED directed-mode shards (supports/contradicts) but the ledger "
+              "has no open hypothesis", file=sys.stderr)
+        return 2
+
+    def apply(data: dict) -> dict:
+        data.setdefault("schema_version", 1)
+        data.setdefault("feature", feature)
+        data.setdefault("items", [])
+        items = safeyaml.as_list(data.get("items"))
+        # Directed mode: supports/contradicts all ride onto the one open item.
+        open_ids = [str(i.get("id")) for i in items
+                    if isinstance(i, dict) and str(i.get("status") or "open") == "open"]
+        if open_ids:
+            item = hypothesis.find(items, open_ids[0])
+            have = [str(x) for x in safeyaml.as_list(item.get("evidence"))]
+            counters = []
+            for update in updates:
+                for piece in update["supports"]:
+                    if piece not in have:
+                        have.append(piece)
+                counters.extend(update["contradicts"])
+            item["evidence"] = have
+            if counters:
+                prior = str(item.get("note") or "")
+                joined = "; ".join(counters)
+                item["note"] = f"{prior}; r{result.get('round') or '?'} 反驳事实: {joined}" if prior \
+                    else f"r{result.get('round') or '?'} 反驳事实: {joined}"
+            item["at"] = hypothesis.now()
+            data = hypothesis._merge_item(data, item)
+        # Nominations become open items — every wave, directed or wide-net.
+        for update in updates:
+            for nom in update["nominations"]:
+                data["items"].append({
+                    "id": hypothesis.next_id(safeyaml.as_list(data.get("items"))),
+                    "claim": nom["claim"],
+                    "case": "",
+                    "evidence": nom["evidence"],
+                    "repro": "pending",
+                    "status": "open",
+                    "blast": {"baseline": [], "guard": []},
+                    "window": {"from": "", "to": "", "source": ""},
+                    "impact": "",
+                    "remedy": "",
+                    "at": hypothesis.now(),
+                    "note": f"r{result.get('round') or '?'} 维度波提名(来源分片 {update['id']})",
+                })
+        return data
+
+    safeyaml.save_locked(path, apply)
+    print(f"OK   merged {len(result['shards'])} dimension shards -> {path}")
+    _append_round(task, result)
+    return 0
+
+
+def _append_round(task: Path, result: dict) -> None:
+    """Record the closed round in the manifest's rounds history.
+
+    Purely additive: older readers ignore the key. The next assess derives
+    its round number from len(rounds)+1 — one source of truth, no new state.
+    """
+    path = manifest_path(task, "rootcause")
+    if not path.is_file():
+        return
+    data = _load(path)
+    rounds = [row for row in safeyaml.as_list(data.get("rounds")) if isinstance(row, dict)]
+    rounds.append({
+        "round": int(result.get("round") or len(rounds) + 1),
+        "at": hypothesis.now(),
+        "shards": [str(s.get("id")) for s in safeyaml.as_list(result.get("shards"))],
+        "merged_at": hypothesis.now(),
+    })
+    data["rounds"] = rounds
+    data["round"] = rounds[-1]["round"]
+    path.write_text(safeyaml.dump(data), encoding="utf-8")
 
 
 def merge(feature: str, activity: str, repo: Path | None = None) -> int:
@@ -1302,6 +1635,10 @@ def merge(feature: str, activity: str, repo: Path | None = None) -> int:
     if activity == "report":
         return _merge_report(task, result)
     if activity == "rootcause":
+        if result.get("dimension") or any(
+            str(s.get("dimension")) == "evidence" for s in safeyaml.as_list(result.get("shards"))
+        ):
+            return _merge_rootcause_dims(task, feature, result)
         return _merge_rootcause(task, feature, result)
     return _merge_run(task, result)
 

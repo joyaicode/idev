@@ -65,6 +65,18 @@ func TestParseFanLinesMergeInstructionIsNotAVerdict(t *testing.T) {
 	}
 }
 
+// The activity → executor mapping must mirror fanout.py's AGENTS table:
+// the Go host picks the executor from here, not from the SHARD lines, so
+// the two tables must not drift.
+func TestFanActivityExecutors(t *testing.T) {
+	if fanActivity["report"] != "idev-reviewer" {
+		t.Errorf("report -> %s, want idev-reviewer", fanActivity["report"])
+	}
+	if fanActivity["rootcause"] != "idev-ops" {
+		t.Errorf("rootcause -> %s, want idev-ops", fanActivity["rootcause"])
+	}
+}
+
 // The decision-sidecar insertions in wave() are thin: nil gate or Ask
 // failure keeps the assess verdict (fail open), a serial-forcing second
 // opinion returns errDone{reason}. What deserves unit tests is the
@@ -133,7 +145,7 @@ func TestFanFlagSplit(t *testing.T) {
 			if name, ok := strings.CutPrefix(arg, "-"); ok {
 				base, _, isEq := strings.Cut(name, "=")
 				switch base {
-				case "feature", "step", "cap":
+				case "feature", "step", "activity", "cap":
 					fanArgs = append(fanArgs, arg)
 					if !isEq && i+1 < len(args) {
 						i++
@@ -163,6 +175,12 @@ func TestFanFlagSplit(t *testing.T) {
 			[]string{"-kernel=/k", "-feature=f"},
 			[]string{"-feature=f"},
 			[]string{"-kernel=/k"},
+		},
+		{
+			"activity routes with the fan flags",
+			[]string{"-kernel", "/k", "-feature", "f", "-activity", "rootcause"},
+			[]string{"-feature", "f", "-activity", "rootcause"},
+			[]string{"-kernel", "/k"},
 		},
 		{
 			"fan flags first",

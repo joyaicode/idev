@@ -33,6 +33,41 @@ def param(name: str) -> dict:
 
 
 class Enhance(unittest.TestCase):
+    def test_route_s4_assesses_rootcause_by_default(self):
+        """2026-12-30: route.s4 enters the wave loop like review.report —
+        the analyze step prints FANOUT_ASSESS rootcause unless its writes
+        pin a fence."""
+        step = {"id": "look", "kind": "route.s4", "slots": ["scope"]}
+        lines = workflow._step_lines({"params": {"scope": "api", "feature": "demo"}}, step)
+        self.assertTrue(any("FANOUT_ASSESS rootcause" in line for line in lines))
+
+    def test_route_s4_with_a_pinned_fence_stays_serial(self):
+        step = {
+            "id": "look", "kind": "route.s4", "slots": ["scope"],
+            "writes": ["report.md"],
+        }
+        lines = workflow._step_lines({"params": {"scope": "api", "feature": "demo"}}, step)
+        self.assertFalse(any("FANOUT_ASSESS" in line for line in lines))
+        # The ledger + shard dir form keeps the wave.
+        keep = {
+            "id": "look", "kind": "route.s4", "slots": ["scope"],
+            "writes": ["hypotheses.yaml", "verify/shards/"],
+        }
+        kept = workflow._step_lines({"params": {"scope": "api", "feature": "demo"}}, keep)
+        self.assertTrue(any("FANOUT_ASSESS rootcause" in line for line in kept))
+
+    def test_fanout_activity_maps_route_s4(self):
+        self.assertEqual(workflow._fanout_activity({"kind": "route.s4"}), "rootcause")
+        self.assertEqual(
+            workflow._fanout_activity({"kind": "route.s4", "writes": ["x.md"]}), "")
+        self.assertEqual(
+            workflow._fanout_activity(
+                {"kind": "route.s4", "writes": ["hypotheses.yaml", "verify/shards/"]}),
+            "rootcause")
+        # scope.baseline and ops.classify stay unassessed.
+        self.assertEqual(workflow._fanout_activity({"kind": "scope.baseline"}), "")
+        self.assertEqual(workflow._fanout_activity({"kind": "ops.classify"}), "")
+
     def test_a_missing_slot_asks_before_any_delegate(self):
         step = {"id": "look", "kind": "route.s4", "slots": ["scope"]}
         lines = workflow._step_lines({"params": {"feature": "demo"}}, step)

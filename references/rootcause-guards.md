@@ -92,6 +92,25 @@ python3 scripts/hypothesis.py set --feature <f> --id H1 \
 `--sufficiency` 写明:**现有证据排除了哪些相邻猜想、还缺什么才敢下这个结论**。
 排除不了的退回 `open`,不要标 `proven` —— 一个恰好装得下这个故事的说法,
 和一个其余候选都关上了的结论,在外观上没有区别,充分性说明就是那个区别。
+现在不验、留了理由、下轮可捡回的候选用 `parked`(必须带 note,`parked-needs-note`
+机检);proven 与 parked 并存时,sufficiency 必须点名 parked 未排除及理由,否则 WARN。
+
+### 仲裁不充当证据（2026-12-30，轮循环协议）
+
+根因轮之间的核对由导体做:有充分证据的结论可以**仲裁**其余假设的目标调整——
+`set --claim` 改写命题(仅 open 可改,旧 claim 自动存进 note)、`add` 派生立案、
+`disproven`/`parked` 收口,note 带 `r<n>` 留痕轮次。但**仲裁只调目标,不充当证据**:
+仲裁动作只写 note/claim/case,从不向 `evidence[]` 追加「H# 说过」的条目——
+evidence 只能来自分片带回、能被别人打开的真实路径,`proven-needs-two-sources`
+照常机检。「另一片的结论不是证据」红线不因仲裁松动。
+
+### 维度提名必须经 merge 立案
+
+维度波分片(`dim-log`/`dim-trace`/`dim-hotspot`/`dim-middleware`/`dim-change`/`dim-code`)
+只取证与提名,**不立案、不出 status**——分片写 `nominations`,立案由导体的
+`fanout.py merge` 落成 open 条目(suspect-changes `--ledger` 同语义)。维度片没有
+红绿权:proven 归 verify 模块。分片碰 `hypotheses.yaml` 由 guards 指纹拒绝。
+零事实合法且要明说——「本维度查不到」本身是事实,写明它,不要凑。
 
 ---
 

@@ -465,12 +465,123 @@ class Assess(unittest.TestCase):
         result2 = fanout.assess("feat", "rootcause", self.root)
         self.assertIn("curl with header", result2["shards"][1]["scope"])
 
-    def test_one_hypothesis_stays_serial(self) -> None:
+    def test_one_hypothesis_opens_the_directed_dimension_wave(self) -> None:
+        """2026-12-30 语义翻转: 单 open 假设不再串行。
+
+        一条假设没有互证证据时,波切换到维度形态(对齐 report 的 module/lens
+        切换): 六片证据维度为该假设取互证事实 + 提名相邻候选。
+        """
         (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
-            "items": [{"id": "H1", "status": "open"}],
+            "items": [{"id": "H1", "status": "open", "claim": "a", "case": "", "evidence": []}],
+        }), encoding="utf-8")
+        result = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(result["decision"], "FANOUT")
+        self.assertEqual(
+            [s["id"] for s in result["shards"]],
+            [f"dim-{axis}" for axis in fanout.EVIDENCE_AXES],
+        )
+        self.assertTrue(all(s["agent"] == "idev-ops" for s in result["shards"]))
+        self.assertTrue(all(s.get("dimension") == "evidence" for s in result["shards"]))
+        # The one open item's claim rides in every shard's scope (directed).
+        self.assertIn("hypothesis H1: a", result["shards"][0]["scope"])
+        self.assertIn("只提名不立案", result["shards"][0]["scope"])
+        # Round stamp: first wave is round 1.
+        self.assertEqual(result["round"], 1)
+
+    def test_one_hypothesis_with_corroboration_stays_serial(self) -> None:
+        """便宜退出: 唯一 open 已有两类互证证据且有 case,不开 6 片."""
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "items": [{
+                "id": "H1", "status": "open", "claim": "a",
+                "case": "curl and assert", "evidence": ["src/A.java:12", "logs/x.log"],
+            }],
         }), encoding="utf-8")
         result = fanout.assess("feat", "rootcause", self.root)
         self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("corroborated", result["reason"])
+
+    def test_zero_open_hypotheses_opens_the_wide_net_wave(self) -> None:
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "items": [{"id": "H1", "status": "disproven", "claim": "a", "note": "x"}],
+        }), encoding="utf-8")
+        result = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(result["decision"], "FANOUT")
+        self.assertEqual(len(result["shards"]), len(fanout.EVIDENCE_AXES))
+        # Wide-net scope names no hypothesis id.
+        self.assertNotIn("hypothesis H", result["shards"][0]["scope"])
+        self.assertIn("广撒网", result["shards"][0]["scope"])
+
+    def test_closed_ledger_is_a_terminal_serial(self) -> None:
+        """proven 过机检、其余全收口 → 终止性 SERIAL,record 一次."""
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "schema_version": 1, "feature": "feat",
+            "items": [
+                {"id": "H1", "status": "proven", "claim": "数据库连接池耗尽",
+                 "case": "c", "evidence": ["src/A.java:12", "logs/x.log"],
+                 "repro": "yes", "blast": {"baseline": [], "guard": ["g1"]},
+                 "impact": "i", "remedy": "r", "sufficiency": "排除了 H2"},
+                {"id": "H2", "status": "disproven", "claim": "b",
+                 "evidence": ["y.log"], "note": "ruled out"},
+            ],
+        }), encoding="utf-8")
+        result = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("closed", result["reason"])
+
+    def test_proven_missing_the_three_questions_is_a_serial_closeout(self) -> None:
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "schema_version": 1, "feature": "feat",
+            "items": [
+                {"id": "H1", "status": "proven", "claim": "x",
+                 "case": "c", "evidence": ["src/A.java:12", "logs/x.log"],
+                 "repro": "yes", "blast": {"baseline": [], "guard": ["g1"]},
+                 "impact": "", "remedy": "", "sufficiency": ""},
+                {"id": "H2", "status": "disproven", "claim": "b",
+                 "evidence": ["y.log"], "note": "ruled out"},
+            ],
+        }), encoding="utf-8")
+        result = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("fails ledger checks", result["reason"])
+
+    def test_round_cap_takes_the_ledger_to_the_person(self) -> None:
+        manifest = fanout.manifest_path(self.task, "rootcause")
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        rounds = [{"round": n} for n in range(1, fanout.MAX_ROOTCAUSE_ROUNDS + 1)]
+        manifest.write_text(safeyaml.dump({"decision": "FANOUT", "rounds": rounds}), encoding="utf-8")
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "items": [
+                {"id": "H1", "status": "open", "claim": "a", "evidence": []},
+                {"id": "H2", "status": "open", "claim": "b", "evidence": []},
+            ],
+        }), encoding="utf-8")
+        result = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(result["decision"], "SERIAL")
+        self.assertIn("round cap", result["reason"])
+
+    def test_rounds_survive_write_manifest_and_merge_appends(self) -> None:
+        """The round accounting must survive the full loop: assess writes the
+        manifest (rewriting it from the result — history must ride along),
+        merge appends one closed round, and the cap fires on the assess
+        after MAX_ROOTCAUSE_ROUNDS merges."""
+        (self.task / "hypotheses.yaml").write_text(safeyaml.dump({
+            "items": [{"id": "H1", "status": "open", "claim": "a", "evidence": []}],
+        }), encoding="utf-8")
+        for _ in range(fanout.MAX_ROOTCAUSE_ROUNDS):
+            result = fanout.assess("feat", "rootcause", self.root)
+            self.assertEqual(result["decision"], "FANOUT")
+            fanout.write_manifest("feat", result, self.root)
+            for shard in result["shards"]:
+                path = self.task / shard["writes"][0]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(safeyaml.dump({
+                    "shard": shard["id"], "facts": [], "supports": [],
+                    "contradicts": [], "nominations": [],
+                }), encoding="utf-8")
+            self.assertEqual(fanout.merge("feat", "rootcause", self.root), 0)
+        final = fanout.assess("feat", "rootcause", self.root)
+        self.assertEqual(final["decision"], "SERIAL")
+        self.assertIn("round cap", final["reason"])
 
 
 class Merge(unittest.TestCase):

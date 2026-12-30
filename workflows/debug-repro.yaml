@@ -41,7 +41,7 @@ steps:
     label: 复现与根因红绿（agent 自驱；环境不可达 BLOCKED(env) 请人）
   - id: analyze
     kind: route.s4
-    label: 根因分析（读运行时证据，hypothesis set --status proven，补 impact/remedy）
+    label: 根因分析（多轮波直至收口：assess→波→merge→仲裁→再 assess，终止性 SERIAL 才 record；hypothesis set --status proven，补 impact/remedy）
   - id: cleanup
     kind: ops.instrument
     with: { phase: cleanup }
